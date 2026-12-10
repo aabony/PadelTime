@@ -50,7 +50,7 @@ import { waitingToStart } from "../../shared/swap";
 import { courtBoard } from "../../shared/courtBoard";
 import type { CourtView } from "../../shared/courtBoard";
 import { newbiesIn } from "../../shared/newbieCap";
-import { TEST_BATCH, nextTestPlayers } from "../../shared/testPlayers";
+import { TEST_BATCH, isTestPlayerName, nextTestPlayers } from "../../shared/testPlayers";
 import { NightSummary } from "../components/NightSummary";
 import { formatMeta } from "../../shared/formatMeta";
 
@@ -2589,9 +2589,13 @@ function BeginnerGamesCard({ d, nameOf, isOrganizer, run, busyKey }: ViewProps &
  * "Add test players": a full-width button under the add-a-player box, in the
  * roster before the tournament starts and during it. Each tap adds the next
  * stand-ins (women and men at every level) until all sixteen are on.
+ * Only on dry-run sessions: "test" (or 🧪) in the name, or test players
+ * already on the roster. Real nights never show it.
  */
 function TestPlayersButton({ d, run, busyKey }: { d: SessionDetail; run: Run; busyKey: string | null }) {
   const onRoster = d.players.filter((p) => p.status !== "dropped" && p.isGuest).map((p) => p.name);
+  const dryRun = /test|🧪/i.test(d.name) || onRoster.some((n) => isTestPlayerName(n));
+  if (!dryRun) return null;
   const left = nextTestPlayers(onRoster, 99).length;
   if (left === 0) return null;
   const adding = Math.min(TEST_BATCH, left);
