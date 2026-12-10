@@ -150,19 +150,27 @@ function ShareIcon() {
 function useShare(d: SessionDetail) {
   const [copied, setCopied] = useState(false);
   const results = d.status === "complete";
+  const joinUrl = `${window.location.origin}/join/${d.inviteCode}`;
   const share = async () => {
-    const payload = results
-      ? { title: `${d.name} — results`, text: resultsText({ name: d.name, standings: d.teamStandings ?? d.standings, beginnerStandings: d.beginnerStandings }, `${window.location.origin}/join/${d.inviteCode}`) }
-      : { title: d.name, text: `Join "${d.name}" on PadelTime`, url: `${window.location.origin}/join/${d.inviteCode}` };
-    if (typeof navigator.share === "function") {
+    // The link goes inside the text (no separate url field): WhatsApp and the
+    // macOS share sheet drop one of the two when both are given, so players got
+    // the line without the link.
+    const text = results
+      ? resultsText({ name: d.name, standings: d.teamStandings ?? d.standings, beginnerStandings: d.beginnerStandings }, joinUrl)
+      : `Join "${d.name}" on PadelTime: ${joinUrl}`;
+    const title = results ? `${d.name} — results` : d.name;
+    // Share sheet on phones only; on a computer the button just copies.
+    const phone = window.matchMedia?.("(pointer: coarse)").matches;
+    if (phone && typeof navigator.share === "function") {
       try {
-        await navigator.share(payload);
+        await navigator.share({ title, text });
         return;
       } catch (e) {
         if ((e as Error).name === "AbortError") return; // closed the sheet — nothing to do
       }
     }
-    const copy = payload.url ?? payload.text;
+    // On a computer the invite copies just the link (what the card shows).
+    const copy = results ? text : joinUrl;
     try {
       await navigator.clipboard.writeText(copy);
       setCopied(true);
