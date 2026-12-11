@@ -49,9 +49,18 @@ export function competitiveBenching(ctx: EngineContext): boolean {
   return (!!ctx.finals || !!ctx.competitive) && ctx.players.length > 0;
 }
 
-/** Sit-out order key: sit-outs so far, then still busy on court (0) before free (1), then last sit-out round. */
+/**
+ * Sit-out order key: sit-outs so far, then still busy on court (0) before free (1), then last sit-out round.
+ *
+ * Rounds someone missed (arrived late, or was on the beginner court) are credited as a
+ * fraction of a sit-out — 0.45 for a night where 10 of 22 sit. For dealing, that share
+ * is rounded up to a whole sit-out: a fraction slots them between the "sat last round"
+ * and "just played" groups, which breaks the every-other-round rhythm and puts extra
+ * people on two games in a row (Dec 10: 22 such pairs where 14 was the floor; simulated
+ * with 3 newbies back from the beginner court and 2 latecomers, 21 → 17 a night).
+ */
 export function byeFairness(ctx: EngineContext, id: string): [number, number, number] {
-  return [ctx.byeCounts[id] ?? 0, ctx.busy?.includes(id) ? 0 : 1, ctx.lastByeRound[id] ?? 0];
+  return [Math.ceil((ctx.byeCounts[id] ?? 0) - 1e-9), ctx.busy?.includes(id) ? 0 : 1, ctx.lastByeRound[id] ?? 0];
 }
 
 /** Courts in a plan that would have to wait for a player still finishing elsewhere. */

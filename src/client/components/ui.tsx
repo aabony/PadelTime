@@ -153,17 +153,29 @@ export function Modal({
   onClose,
   title,
   children,
+  sheet = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** On a phone: a sheet pinned to the bottom of the screen, full width, within thumb reach. */
+  sheet?: boolean;
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-3 backdrop-blur-sm" onClick={onClose}>
+    <div
+      className={cls(
+        "fixed inset-0 z-50 flex justify-center bg-navy/50 backdrop-blur-sm",
+        sheet ? "items-end sm:items-center sm:p-3" : "items-center p-3",
+      )}
+      onClick={onClose}
+    >
       <div
-        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl"
+        className={cls(
+          "w-full max-w-md overflow-y-auto bg-white shadow-2xl",
+          sheet ? "max-h-[94dvh] rounded-t-3xl px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:rounded-3xl sm:p-5" : "max-h-[92dvh] rounded-3xl p-5",
+        )}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">

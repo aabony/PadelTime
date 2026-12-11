@@ -49,6 +49,8 @@ import { NEWBIE, isNewbie, levelMeta } from "../../shared/levels";
 import { waitingToStart } from "../../shared/swap";
 import { courtBoard } from "../../shared/courtBoard";
 import type { CourtView } from "../../shared/courtBoard";
+import { onCourtNow, swapChoices } from "../../shared/swapChoices";
+import type { SwapChoice } from "../../shared/swapChoices";
 import { newbiesIn } from "../../shared/newbieCap";
 import { TEST_BATCH, nextTestPlayers } from "../../shared/testPlayers";
 import { NightSummary } from "../components/NightSummary";
@@ -1762,7 +1764,9 @@ function CourtBoard({
 }: ViewProps & { playing: RoundRow; est: number | null; nameOf: (id: string) => string }) {
   const [scoring, setScoring] = useState<MatchRow | null>(null);
   const [swapping, setSwapping] = useState<{ m: MatchRow; round: RoundRow } | null>(null);
-  const courts = courtBoard(d.rounds, Date.now());
+  const nowMs = Date.now();
+  const courts = courtBoard(d.rounds, nowMs);
+  const live = onCourtNow(d.rounds, nowMs);
   const scored = playing.matches.filter((m) => m.status === "confirmed").length;
   const label = (court: number) => `Court ${courtLabel(d.courtLabels, court)}`;
   // The dialogs follow the freshest copy of their game (the page re-polls underneath them).
@@ -1794,6 +1798,7 @@ function CourtBoard({
             isOrganizer={isOrganizer}
             onScore={setScoring}
             onSwap={(m, round) => setSwapping({ m, round })}
+            live={live}
           />
         ))}
       </div>
@@ -1831,6 +1836,7 @@ function BoardCourt({
   isOrganizer,
   onScore,
   onSwap,
+  live,
 }: {
   d: SessionDetail;
   c: CourtView;
@@ -1839,6 +1845,8 @@ function BoardCourt({
   isOrganizer: boolean;
   onScore: (m: MatchRow) => void;
   onSwap: (m: MatchRow, round: RoundRow) => void;
+  /** Who is on a court right now, and which. */
+  live: Map<string, number>;
 }) {
   const { state, game, round, next, nextRound, last } = c;
   const loud = state === "go" || state === "hold";
@@ -1847,16 +1855,11 @@ function BoardCourt({
   const waiting = new Set(c.waitingFor.map((w) => w.id));
   const shown = game ?? last;
   const canSwap = (m: MatchRow) => isOrganizer && m.scoreA == null && m.status === "pending";
-  const tapToScore = isOrganizer && !!shown && state !== "hold";
-  // A button inside the card does its own thing, not the card's.
-  const only = (act: () => void) => (e: { stopPropagation: () => void }) => {
-    e.stopPropagation();
-    act();
-  };
+  const courtName = (n: number) => `Court ${courtLabel(d.courtLabels, n)}`;
   // "Kevin is still playing on Court 2." — or two names, or more than one court.
   const holdLine = () => {
     const names = c.waitingFor.map((w) => nameOf(w.id));
-    const where = [...new Set(c.waitingFor.map((w) => w.court))].map((n) => `Court ${courtLabel(d.courtLabels, n)}`);
+    const where = [...new Set(c.waitingFor.map((w) => w.court))].map(courtName);
     const who = names.length > 2 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join(" and ");
     return `${who} ${names.length === 1 ? "is" : "are"} still playing on ${where.join(" and ")}.`;
   };
@@ -1868,15 +1871,33 @@ function BoardCourt({
         {waiting.has(id) ? <span className={cls("rounded-md px-1.5 text-white", HOLD.band)}>{nameOf(id)}</span> : nameOf(id)}
       </Fragment>
     ));
+  // Up next: a player still in a game right now comes straight off it — two in a row.
+  const nextName = (id: string) => {
+    const on = live.get(id);
+    return (
+      <span key={id} className="inline-flex flex-wrap items-center gap-x-1.5">
+        <span>{nameOf(id)}</span>
+        {on != null && (
+          <span className="rounded-md bg-amber-soft px-1.5 py-0.5 text-[11px] font-black uppercase tracking-wide text-[#6b3f00]" data-testid="back-to-back">
+            {on === c.court ? "stays on · 2 in a row" : "2 in a row"}
+          </span>
+        )}
+      </span>
+    );
+  };
+  const nextTeam = (ids: [string, string]) => (
+    <p className="flex flex-wrap items-center gap-x-1.5 text-[17px] font-extrabold leading-snug text-white">
+      {nextName(ids[0])}
+      <span className="font-bold text-white/60">+</span>
+      {nextName(ids[1])}
+    </p>
+  );
   return (
     <section
       className={cls(
         "overflow-hidden rounded-2xl",
         loud ? cls("border-2", tone.border, state === "go" ? "bg-mint-soft" : "bg-amber-soft") : "border border-line bg-white",
-        tapToScore && "cursor-pointer",
       )}
-      // For the organizer the whole court is a tap target for the score sheet (not while it's held: nothing to score).
-      onClick={tapToScore ? () => onScore(shown!) : undefined}
       data-testid="court"
       data-court={courtLabel(d.courtLabels, c.court)}
       data-state={state}
@@ -1908,7 +1929,7 @@ function BoardCourt({
           <div className="space-y-1.5">
             {[shown.a, shown.b].map((side, t) => (
               <div key={t} className={cls("flex items-center justify-between gap-2 border-l-4 pl-2.5", TEAM_BAND[t])}>
-                <p className={cls("min-w-0 text-navy", loud ? "text-[22px] font-extrabold leading-tight" : "truncate text-[17px] font-bold")}>{team(side)}</p>
+                <p className={cls("min-w-0 text-navy", loud ? "text-[22px] font-extrabold leading-tight" : "text-[19px] font-bold leading-snug")}>{team(side)}</p>
                 {shown.scoreA != null && shown.scoreB != null && (
                   <span className="tabular text-2xl font-black text-navy">{t === 0 ? shown.scoreA : shown.scoreB}</span>
                 )}
@@ -1916,46 +1937,80 @@ function BoardCourt({
             ))}
           </div>
         )}
+        {/* Two big, separate buttons: only they act — tapping the rest of the card does nothing. */}
         {isOrganizer && shown && (
-          <div className="flex gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {/* A held game hasn't started, so there's no score to enter yet. */}
             {state !== "hold" && (
-              <Button
-                className="flex-1"
-                variant={game ? (state === "go" ? "secondary" : "primary") : "subtle"}
+              <button
+                type="button"
+                className={cls(
+                  "flex min-h-14 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl px-2 text-base font-black transition-colors select-none",
+                  game ? "bg-royal text-white shadow-[0_6px_18px_-8px_rgba(47,91,255,0.7)] active:bg-royal-dark" : "border-2 border-line bg-white text-ink active:bg-line",
+                  !(game && round && canSwap(game)) && "col-span-2",
+                )}
                 aria-label={`${game ? "Enter" : "Edit"} score, ${name}`}
-                onClick={only(() => onScore(shown))}
+                onClick={() => onScore(shown)}
               >
+                <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 20h4L19 9l-4-4L4 16z" />
+                </svg>
                 {game ? "Enter score" : "Edit score"}
-              </Button>
+              </button>
             )}
             {game && round && canSwap(game) && (
-              <Button className={state === "hold" ? "flex-1" : ""} variant="secondary" aria-label={`Swap a ${swapWhat}, ${name}`} onClick={only(() => onSwap(game, round))}>
-                ⇄ Swap {swapWhat}
-              </Button>
+              <button
+                type="button"
+                className={cls(
+                  "flex min-h-14 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border-2 border-navy bg-white px-2 text-base font-black text-navy transition-colors select-none active:bg-line",
+                  state === "hold" && "col-span-2",
+                )}
+                aria-label={`Swap a ${swapWhat}, ${name}`}
+                onClick={() => onSwap(game, round)}
+              >
+                <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
+                </svg>
+                Swap {swapWhat}
+              </button>
             )}
           </div>
         )}
-        {/* Under a game that's playing: who walks on when it ends. */}
-        {next && nextRound && (
-          <div className="border-t border-line pt-2.5" data-testid="next-on-court">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">Next on this court</p>
-            <div className="mt-0.5 flex items-center justify-between gap-2">
-              <p className="min-w-0 text-sm font-semibold text-ink">
-                {teamNames(next.a, nameOf)} <span className="font-medium text-muted">vs</span> {teamNames(next.b, nameOf)}
-              </p>
-              {canSwap(next) && (
-                <button
-                  type="button"
-                  className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-extrabold text-royal hover:bg-royal-soft"
-                  aria-label={`Swap a ${swapWhat}, next game, ${name}`}
-                  onClick={only(() => onSwap(next, nextRound))}
-                >
-                  ⇄ Swap
-                </button>
-              )}
+        {/* Up next on this court: the same strong panel on every court, so you can call the next four over. */}
+        {game && next && nextRound ? (
+          <div className="rounded-2xl bg-navy p-3.5" data-testid="next-on-court">
+            <p className="text-[12px] font-black uppercase tracking-[0.14em] text-lime">Up next on {name}</p>
+            <div className="mt-1.5 space-y-1">
+              {nextTeam(next.a)}
+              <p className="text-[11px] font-black uppercase tracking-widest text-white/50">vs</p>
+              {nextTeam(next.b)}
             </div>
+            {canSwap(next) && (
+              <button
+                type="button"
+                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white/15 text-[15px] font-black text-white active:bg-white/25"
+                aria-label={`Swap a ${swapWhat}, next game, ${name}`}
+                onClick={() => onSwap(next, nextRound)}
+              >
+                <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
+                </svg>
+                Swap someone in the next game
+              </button>
+            )}
           </div>
+        ) : (
+          game &&
+          state !== "hold" && (
+            <div className="rounded-2xl border-2 border-dashed border-line-strong px-3.5 py-3" data-testid="next-pending">
+              <p className="text-[12px] font-black uppercase tracking-[0.14em] text-muted">Up next on {name}</p>
+              <p className="mt-0.5 text-[15px] font-bold text-ink">
+                {c.nextAfter.length
+                  ? `Picked when ${c.nextAfter.map(courtName).join(" and ")} finish${c.nextAfter.length === 1 ? "es" : ""}.`
+                  : "Picked as soon as a court finishes."}
+              </p>
+            </div>
+          )
         )}
         {/* On a court that has just changed over: the result that went in, in case it needs fixing. */}
         {loud && last && last.scoreA != null && last.scoreB != null && (
@@ -1964,7 +2019,7 @@ function BoardCourt({
               Last game: {teamNames(last.a, nameOf)} {last.scoreA}, {teamNames(last.b, nameOf)} {last.scoreB}
             </p>
             {isOrganizer && (
-              <button type="button" className={cls("shrink-0 text-[13px] font-extrabold underline", tone.title)} aria-label={`Edit last score, ${name}`} onClick={only(() => onScore(last))}>
+              <button type="button" className={cls("shrink-0 rounded-lg px-2 py-2 text-[14px] font-extrabold underline", tone.title)} aria-label={`Edit last score, ${name}`} onClick={() => onScore(last)}>
                 Edit
               </button>
             )}
@@ -2092,7 +2147,6 @@ function CourtCard({
 // Each game's two teams get a colour band — on the court card and in the swap
 // sheet — so whoever runs the night can tell who's partnered with whom at a glance.
 const TEAM_BAND = ["border-royal", "border-amber-dark"] as const;
-const TEAM_TEXT = ["text-royal", "text-amber-dark"] as const;
 const TEAM_DOT = ["bg-royal", "bg-amber-dark"] as const;
 
 /** One choice in the swap sheet: a player, or (keeping teams together) a whole team. */
@@ -2104,8 +2158,12 @@ interface SwapUnit {
 }
 
 /**
- * Swap someone in a game: tap who's going off, then who's coming on. On a
- * Keep-teams-together night whole teams swap, so nobody loses their partner.
+ * Swap someone in a game, built for one thumb at a busy court: a bottom sheet,
+ * step 1 "who's going off" as four big tiles, step 2 "who's coming on" as big
+ * rows with the rested players first — games played and minutes resting on
+ * each, and anyone still playing a game right now set apart and flagged, since
+ * putting them on means a court waits and they play two in a row.
+ * On a Keep-teams-together night whole teams swap, so nobody loses their partner.
  */
 function SwapModal({
   open,
@@ -2135,101 +2193,170 @@ function SwapModal({
   const samePool = (id: string) => !(d.poolsActive || d.coachedActive) || newbie(id) === newbie(m.a[0]);
   const late = d.players.filter((p) => p.status === "checked_in" && !inRound.has(p.id) && samePool(p.id)).map((p) => p.id);
   const otherGames = round.matches.filter((x) => x.id !== m.id && x.scoreA == null && x.status === "pending" && samePool(x.a[0]));
-  // Players or teams off court, paired by their partner on the roster.
-  const offCourtTeams = (ids: string[], note: string): SwapUnit[] => {
-    const seen = new Set<string>();
-    const out: SwapUnit[] = [];
-    for (const id of ids) {
-      const partner = d.players.find((p) => p.id === id)?.partnerId;
-      if (seen.has(id) || !partner || !(round.byes.includes(partner) || late.includes(partner))) continue;
-      seen.add(id).add(partner);
-      out.push({ ids: [id, partner], note, team: null });
-    }
-    return out;
-  };
-  // Who can come on: sitting out first, then those on other courts without a score yet, then late arrivals.
-  const candidates: SwapUnit[] = teams
-    ? [
-        ...offCourtTeams(round.byes, "sitting out"),
-        ...otherGames.flatMap((x) => [
-          { ids: x.a, note: label(x.court), team: 0 },
-          { ids: x.b, note: label(x.court), team: 1 },
-        ]),
-        ...offCourtTeams(late, "just arrived"),
-      ]
-    : [
-        ...round.byes.filter(samePool).map((id) => ({ ids: [id], note: "sitting out", team: null })),
-        ...otherGames.flatMap((x) => [...x.a, ...x.b].map((id) => ({ ids: [id], note: label(x.court), team: x.a.includes(id) ? 0 : 1 }))),
-        ...late.map((id) => ({ ids: [id], note: "just arrived", team: null })),
-      ];
-  const outSide = out == null ? null : m.a.includes(out) ? 0 : 1;
   const close = () => {
     setOut(null);
     onClose();
   };
-  const pickBtn = (ids: string[], key: string) => (
+  const doSwap = (inn: string) =>
+    run("swap", async () => {
+      await Api.swapPlayer(d.id, round.id, out!, inn);
+      close();
+    });
+  const busy = busyKey === "swap";
+
+  // Step 1: who's going off — four big tiles in their teams.
+  const offTile = (ids: string[], key: string) => (
     <button
       key={key}
       type="button"
-      aria-pressed={out === ids[0]}
       onClick={() => setOut(ids[0])}
-      className={cls(
-        "truncate rounded-xl border px-3 py-2 text-left text-sm font-bold",
-        out === ids[0] ? "border-royal bg-royal text-white" : "border-line bg-white text-navy hover:border-line-strong",
-      )}
+      className="flex min-h-16 items-center rounded-2xl border-2 border-line bg-white px-3.5 py-2 text-left text-[18px] font-extrabold leading-tight text-navy active:border-royal active:bg-royal-soft"
     >
       {ids.map(nameOf).join(" + ")}
     </button>
   );
-  return (
-    <Modal open={open} onClose={close} title={`${label(m.court)} — swap ${teams ? "a team" : "a player"}`}>
-      <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">Going off</p>
-      <div className="space-y-1">
+  const stepOne = (
+    <>
+      <p className="mb-2 text-[13px] font-black uppercase tracking-wider text-muted">Step 1 · Who's going off?</p>
+      <div className="space-y-2">
         {[m.a, m.b].map((side, t) => (
-          <Fragment key={t}>
-            {t === 1 && <p className="text-center text-[11px] font-black uppercase tracking-widest text-faint">vs</p>}
-            <div className={cls("rounded-xl border-l-4 bg-canvas/60 p-2", TEAM_BAND[t])}>
-              <p className={cls("mb-1.5 text-[11px] font-bold uppercase tracking-wider", TEAM_TEXT[t])}>Team {t + 1}</p>
-              <div className={cls("grid gap-2", teams ? "grid-cols-1" : "grid-cols-2")}>
-                {teams ? pickBtn(side, side.join()) : side.map((id) => pickBtn([id], id))}
-              </div>
+          <div key={t} className={cls("rounded-2xl border-l-[6px] bg-canvas p-2", TEAM_BAND[t])}>
+            <div className={cls("grid gap-2", teams ? "grid-cols-1" : "grid-cols-2")}>
+              {teams ? offTile(side, side.join()) : side.map((id) => offTile([id], id))}
             </div>
-          </Fragment>
+          </div>
         ))}
       </div>
-      {out && outSide != null && (
+    </>
+  );
+
+  // Step 2, keep teams together: the old list of whole teams.
+  const offCourtTeams = (ids: string[], note: string): SwapUnit[] => {
+    const seen = new Set<string>();
+    const res: SwapUnit[] = [];
+    for (const id of ids) {
+      const partner = d.players.find((p) => p.id === id)?.partnerId;
+      if (seen.has(id) || !partner || !(round.byes.includes(partner) || late.includes(partner))) continue;
+      seen.add(id).add(partner);
+      res.push({ ids: [id, partner], note, team: null });
+    }
+    return res;
+  };
+  const teamCandidates: SwapUnit[] = [
+    ...offCourtTeams(round.byes, "sitting out"),
+    ...otherGames.flatMap((x) => [
+      { ids: x.a, note: label(x.court), team: 0 },
+      { ids: x.b, note: label(x.court), team: 1 },
+    ]),
+    ...offCourtTeams(late, "just arrived"),
+  ];
+
+  // Step 2, players: rested first.
+  const genders = Object.fromEntries(d.players.map((p) => [p.id, p.gender]));
+  const choices =
+    out && !teams
+      ? swapChoices({
+          rounds: d.rounds,
+          round,
+          game: m,
+          out,
+          here: late,
+          allowed: samePool,
+          genders,
+          mixedPairs: d.mixedPairs,
+          now: Date.now(),
+        })
+      : [];
+  const detail = (c: SwapChoice) => {
+    const bits: string[] = [];
+    if (c.group === "busy") bits.push(`playing on ${label(c.onCourt!)} now`);
+    else if (c.group === "trade") bits.push(`trades places · ${label(c.tradeCourt!)}`);
+    else if (c.late) bits.push("just arrived");
+    bits.push(`${c.games} game${c.games === 1 ? "" : "s"}`);
+    if (c.group !== "busy" && c.restMin != null) bits.push(`resting ${c.restMin} min`);
+    if (c.upNextOn != null && c.group !== "busy") bits.push(`also up next on ${label(c.upNextOn)}`);
+    if (c.sameGender === false) bits.push("other gender");
+    return bits.join(" · ");
+  };
+  const choiceRow = (c: SwapChoice) => (
+    <button
+      key={`${c.group}-${c.ids.join()}`}
+      type="button"
+      disabled={busy}
+      onClick={() => doSwap(c.ids[0])}
+      className={cls(
+        "flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-2 text-left disabled:opacity-50",
+        c.group === "busy" ? "border-amber-soft bg-amber-soft/60 active:border-amber-dark" : "border-line bg-white active:border-royal active:bg-royal-soft",
+      )}
+    >
+      {c.team != null && <span aria-hidden className={cls("h-9 w-1.5 shrink-0 rounded-full", TEAM_DOT[c.team])} />}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[18px] font-extrabold leading-tight text-navy">{c.ids.map(nameOf).join(" + ")}</span>
+        <span className={cls("mt-0.5 block text-[13px] font-semibold", c.group === "busy" ? "text-[#6b3f00]" : "text-muted")}>{detail(c)}</span>
+      </span>
+      <span aria-hidden className="shrink-0 text-xl font-black text-royal">→</span>
+    </button>
+  );
+  const section = (title: string, list: SwapChoice[], hint?: string) =>
+    list.length > 0 && (
+      <div className="space-y-2">
+        <p className="mt-3 text-[13px] font-black uppercase tracking-wider text-muted">
+          {title}
+          {hint && <span className="ml-1 font-semibold normal-case tracking-normal text-faint">{hint}</span>}
+        </p>
+        {list.map(choiceRow)}
+      </div>
+    );
+  const outSide = out == null ? null : m.a.includes(out) ? 0 : 1;
+  const stepTwo = out && (
+    <>
+      {/* Who's going off, pinned at the top with a way back. */}
+      <div className={cls("flex items-center justify-between gap-2 rounded-2xl border-l-[6px] bg-canvas px-3.5 py-2.5", TEAM_BAND[outSide ?? 0])}>
+        <div className="min-w-0">
+          <p className="text-[12px] font-black uppercase tracking-wider text-muted">Going off</p>
+          <p className="text-[18px] font-extrabold leading-tight text-navy">{(teams ? [out, ...(m.a.includes(out) ? m.a : m.b).filter((x) => x !== out)] : [out]).map(nameOf).join(" + ")}</p>
+        </div>
+        <button type="button" className="min-h-11 shrink-0 rounded-xl px-3 text-[15px] font-extrabold text-royal active:bg-royal-soft" onClick={() => setOut(null)}>
+          Change
+        </button>
+      </div>
+      <p className="mb-1 mt-4 text-[13px] font-black uppercase tracking-wider text-muted">Step 2 · Who's coming on? Tap to swap.</p>
+      {teams ? (
+        teamCandidates.length === 0 ? (
+          <p className="text-sm text-muted">No other team free to swap in.</p>
+        ) : (
+          <div className="space-y-2">
+            {teamCandidates.map((c) => (
+              <button
+                key={c.ids.join()}
+                type="button"
+                disabled={busy}
+                onClick={() => doSwap(c.ids[0])}
+                className="flex min-h-16 w-full items-center justify-between gap-2 rounded-2xl border-2 border-line bg-white px-3.5 py-2 text-left active:border-royal disabled:opacity-50"
+              >
+                <span className="text-[18px] font-extrabold leading-tight text-navy">{c.ids.map(nameOf).join(" + ")}</span>
+                <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-muted">
+                  {c.team != null && <span aria-hidden className={cls("size-2.5 rounded-full", TEAM_DOT[c.team])} />}
+                  {c.note}
+                </span>
+              </button>
+            ))}
+          </div>
+        )
+      ) : choices.length === 0 ? (
+        <p className="text-sm text-muted">Nobody free to swap in.</p>
+      ) : (
         <>
-          {/* Who's going off is highlighted above; this only needs to say what the list is. */}
-          <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wider text-muted">Coming on</p>
-          {candidates.length === 0 ? (
-            <p className="text-sm text-muted">{teams ? "No other team free to swap in." : "Nobody free to swap in."}</p>
-          ) : (
-            <div className="max-h-72 space-y-1 overflow-y-auto">
-              {candidates.map((c) => (
-                <button
-                  key={c.ids.join()}
-                  type="button"
-                  disabled={busyKey === "swap"}
-                  onClick={() =>
-                    run("swap", async () => {
-                      await Api.swapPlayer(d.id, round.id, out, c.ids[0]);
-                      close();
-                    })
-                  }
-                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-white px-3 py-2 text-left text-sm hover:border-royal disabled:opacity-50"
-                >
-                  <span className="truncate font-bold text-navy">{c.ids.map(nameOf).join(" + ")}</span>
-                  <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
-                    {c.team != null && <span aria-hidden className={cls("size-2 rounded-full", TEAM_DOT[c.team])} />}
-                    {c.note}
-                    {c.team != null && ` · Team ${c.team + 1}`}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+          {section("Ready now", choices.filter((c) => c.group === "ready"), "most rested first")}
+          {section("Still playing a game", choices.filter((c) => c.group === "busy"), "court waits for them")}
+          {section("Trade with another court", choices.filter((c) => c.group === "trade"))}
         </>
       )}
+    </>
+  );
+  return (
+    <Modal sheet open={open} onClose={close} title={`${label(m.court)} · swap ${teams ? "a team" : "a player"}`}>
+      {out ? stepTwo : stepOne}
     </Modal>
   );
 }

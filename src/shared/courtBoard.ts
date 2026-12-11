@@ -26,6 +26,11 @@ export interface CourtView {
   nextRound: RoundRow | null;
   /** The last game finished on this court. */
   last: MatchRow | null;
+  /**
+   * No game dealt to follow yet: the courts still finishing the older round. The
+   * next round is dealt once they're done (rounds are dealt one ahead).
+   */
+  nextAfter: number[];
 }
 
 const done = (m: MatchRow) => m.status === "confirmed";
@@ -59,7 +64,9 @@ export function courtBoard(rounds: RoundRow[], now: number, goMs = GO_WINDOW_MS)
   return courts.map((court): CourtView => {
     const now1 = playing.matches.find((m) => m.court === court);
     const next1 = upNext?.matches.find((m) => m.court === court);
-    const base = { court, waitingFor: [], next: null, nextRound: null };
+    // Courts still on the round being played: the round after the one on deck is dealt when they finish.
+    const finishing = [...new Set(playing.matches.filter((m) => !done(m)).map((m) => m.court))].sort((a, b) => a - b);
+    const base = { court, waitingFor: [], next: null, nextRound: null, nextAfter: [] as number[] };
     if (now1 && !done(now1)) {
       const state: CourtState = now - readyAt(now1, playing) < goMs ? "go" : "live";
       const follows = next1 && !done(next1) ? next1 : null;
@@ -68,7 +75,7 @@ export function courtBoard(rounds: RoundRow[], now: number, goMs = GO_WINDOW_MS)
     if (next1 && upNext && !done(next1)) {
       const waitingFor = four(next1).flatMap((id) => (busyOn.has(id) ? [{ id, court: busyOn.get(id)! }] : []));
       const state: CourtState = waitingFor.length > 0 ? "hold" : now - readyAt(next1, upNext) < goMs ? "go" : "live";
-      return { ...base, state, game: next1, round: upNext, waitingFor, last: lastOn(court) };
+      return { ...base, state, game: next1, round: upNext, waitingFor, last: lastOn(court), nextAfter: finishing };
     }
     return { ...base, state: "final", game: null, round: null, last: lastOn(court) };
   });
