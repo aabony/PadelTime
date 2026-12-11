@@ -106,6 +106,24 @@ describe("the beginner court's own games", () => {
     expect(Math.max(...sat) - Math.min(...sat)).toBeLessThanOrEqual(1);
   });
 
+  it("with exactly eight, the two groups of four mix from the third game (Dec 10 dry run)", () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const newbies = names(8);
+      const night = playNight((ctx) => planBeginnerGame(ctx), { players: newbies, courts: 1, rounds: 8, seed });
+      const fours = night.map((r) => [...r.plan.matches[0].a, ...r.plan.matches[0].b].sort().join(","));
+      // Not just the same two foursomes alternating.
+      expect(new Set(fours).size).toBeGreaterThan(2);
+      // Everyone meets more than the three people in their first group.
+      for (const id of newbies) {
+        const met = new Set(night.flatMap((r) => { const f = [...r.plan.matches[0].a, ...r.plan.matches[0].b]; return f.includes(id) ? f : []; }));
+        expect(met.size - 1).toBeGreaterThan(3);
+      }
+      // Still fair: everyone plays four of the eight games.
+      const played = newbies.map((id) => night.filter((r) => !r.plan.byes.includes(id)).length);
+      expect(Math.max(...played) - Math.min(...played)).toBeLessThanOrEqual(1);
+    }
+  });
+
   it("ignore the ladder's standings, levels and who's busy on other courts", () => {
     const ctx = { ...ctxOf(names(5), 1, [], ladder(names(5)), 4), levels: { p1: 4, p2: 4, p3: 2, p4: 2, p5: 2 }, groupByLevel: true, busy: ["p1", "p2"] };
     const plan = planBeginnerGame(ctx);

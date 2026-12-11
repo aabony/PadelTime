@@ -1374,11 +1374,38 @@ function isBeginnerCourt(d: SessionDetail, m: MatchRow): boolean {
  * a ladder player without a win. The tap is the organizer's; the app only points.
  */
 function NudgesCard({ d, nameOf, run, busyKey }: { d: SessionDetail; nameOf: (id: string) => string; run: Run; busyKey: string | null }) {
+  // The beginner court is the wrong size: one suggestion, one tap for the lot.
+  const balance = d.nudges!.filter((n) => n.balance);
+  const singles = d.nudges!.filter((n) => !n.balance);
+  const down = balance[0]?.kind === "down";
   return (
     <Card className="border-mint-dark/30 bg-mint-soft/40" data-testid="nudges">
       <SectionHeader title="Worth a look" />
+      {balance.length > 0 && (
+        <div className="border-b border-line/60 pb-3" data-testid="balance-nudge">
+          <p className="font-bold text-navy">{balance[0].reason.split(". After:")[0]}</p>
+          <p className="mt-1 text-sm text-ink">
+            {down ? "Move down to the beginner court: " : "Move up to the ladder: "}
+            <span className="font-bold">{balance.map((n) => nameOf(n.playerId)).join(", ")}</span>
+          </p>
+          <p className="mt-1 text-xs text-muted">After:{balance[0].reason.split(". After:")[1]}</p>
+          <Button
+            className="mt-2"
+            size="sm"
+            busy={busyKey === "nb-balance"}
+            onClick={() =>
+              run("nb-balance", async () => {
+                // Anyone mid-game finishes it first, then moves.
+                for (const n of balance) await Api.playerAction(d.id, n.playerId, "set_newbie", { newbie: n.kind === "down", now: false });
+              })
+            }
+          >
+            {down ? `Move ${balance.length} down` : `Move ${balance.length} up`}
+          </Button>
+        </div>
+      )}
       <ul className="divide-y divide-line/60">
-        {d.nudges!.map((n) => (
+        {singles.map((n) => (
           <li key={n.playerId} className="flex items-center justify-between gap-3 py-2">
             <span className="min-w-0">
               <span className="block truncate font-bold text-navy">

@@ -8,7 +8,7 @@ import * as schema from "../db/schema";
 import { gameSessions, groupMembers, groups, matches, rounds, sessionPlayers, user } from "../db/schema";
 import { buildHistory, creditAbsences } from "../../shared/history";
 import { poolRounds, poolsActive } from "../../shared/formats/pools";
-import { computeNudges } from "../../shared/nudges";
+import { allNudges } from "../../shared/nudges";
 import { BEGINNER_TRACK_BASE, beginnerCourtOf, coachedActive } from "../../shared/formats/pools";
 import { computeStandings, computeTeamStandings } from "../../shared/standings";
 import type {
@@ -426,7 +426,7 @@ export async function buildDetail(
     standings,
     teamStandings: session.fixedTeams ? computeTeamStandings(players, roundRows) : undefined,
     beginnerStandings: beginnerTable(coached, tables?.beginner),
-    nudges: myRole === "organizer" && split && !coached ? computeNudges(players, bothTracks, beginnerCourt) : undefined,
+    nudges: myRole === "organizer" && split && !coached ? allNudges(players, bothTracks, session.courts, beginnerCourt) : undefined,
     warnings: myRole === "organizer" ? computeWarnings(players, roundRows, session.fixedTeams, parseCourtLabels(session.courtLabels ?? ""), false, coached || pools, session.finals || dropStarted) : [],
     counts,
     createdAt: session.createdAt,

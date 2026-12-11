@@ -255,6 +255,8 @@ export interface Nudge {
   playerId: string;
   kind: "up" | "down";
   reason: string;
+  /** Part of a "the beginner court is the wrong size" suggestion: the card offers to move them all in one tap. */
+  balance?: boolean;
 }
 
 export interface ApiError {

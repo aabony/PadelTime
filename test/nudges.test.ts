@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeNudges } from "../src/shared/nudges";
+import { balanceNudges, computeNudges } from "../src/shared/nudges";
 import type { RoundRow } from "../src/shared/types";
 
 const round = (n: number, ms: { court: number; a: [string, string]; b: [string, string]; scoreA: number; scoreB: number }[]): RoundRow => ({
@@ -44,5 +44,47 @@ describe("nudges", () => {
     const rounds = [1, 2, 3].map((n) => round(n, [{ court: 2, a: ["e", "f"], b: ["g", "h"], scoreA: 9, scoreB: 7 }]));
     const ps = players([]).map((p) => (p.id === "g" ? { ...p, status: "dropped" } : p));
     expect(computeNudges(ps, rounds).map((n) => n.playerId)).toEqual(["h"]);
+  });
+});
+
+describe("balanceNudges (the beginner court's size)", () => {
+  const roster = (newbies: number, beginners: number, others: number) => [
+    ...Array.from({ length: newbies }, (_, i) => ({ id: `n${i}`, status: "checked_in", newbie: true, level: 1 })),
+    ...Array.from({ length: beginners }, (_, i) => ({ id: `b${i}`, status: "checked_in", newbie: false, level: 2 })),
+    ...Array.from({ length: others }, (_, i) => ({ id: `o${i}`, status: "checked_in", newbie: false, level: 3 })),
+  ];
+
+  it("Dec 10: 4 newbies vs 17 on two courts suggests moving 3 Beginners down", () => {
+    const nudges = balanceNudges(roster(4, 8, 9), [], 3, 3);
+    expect(nudges).toHaveLength(3);
+    expect(nudges.every((n) => n.kind === "down" && n.balance && n.playerId.startsWith("b"))).toBe(true);
+    expect(nudges[0].reason).toContain("7 on the beginner court, 14 sharing 2 other courts");
+  });
+
+  it("3 newbies (court not running yet) suggests enough Beginners to start it", () => {
+    const nudges = balanceNudges(roster(3, 8, 9), [], 3);
+    expect(nudges.length).toBeGreaterThanOrEqual(1);
+    expect(3 + nudges.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("the weakest Beginners on the ladder go first", () => {
+    const rounds = [round(1, [{ court: 1, a: ["b0", "b1"], b: ["b2", "b3"], scoreA: 13, scoreB: 3 }])];
+    const nudges = balanceNudges(roster(4, 4, 13), rounds, 3, 3);
+    expect(nudges.map((n) => n.playerId).slice(0, 2).sort()).toEqual(["b2", "b3"]);
+  });
+
+  it("never pulls down Intermediate players", () => {
+    expect(balanceNudges(roster(4, 0, 17), [], 3)).toEqual([]);
+  });
+
+  it("a crowded beginner court suggests moving newbies up", () => {
+    const nudges = balanceNudges(roster(12, 0, 9), [], 3);
+    expect(nudges.length).toBe(5);
+    expect(nudges.every((n) => n.kind === "up")).toBe(true);
+  });
+
+  it("about right: nothing to suggest", () => {
+    expect(balanceNudges(roster(6, 4, 11), [], 3)).toEqual([]);
+    expect(balanceNudges(roster(8, 4, 12), [], 3)).toEqual([]);
   });
 });

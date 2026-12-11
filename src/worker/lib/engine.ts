@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getFormat } from "../../shared/formats/registry";
 import { BEGINNER_TRACK_BASE, beginnerCourtOf, coachedActive, planBeginnerGame, planCoached, poolRounds, poolsActive } from "../../shared/formats/pools";
 import { autoPair } from "../../shared/formats/teams";
+import { americano } from "../../shared/formats/americano";
 import { waitingToStart } from "../../shared/swap";
 import type { EngineContext, PlannedMatch } from "../../shared/formats/types";
 import type { MatchRow, RoundRow } from "../../shared/types";
@@ -313,6 +314,96 @@ export async function redealUpNext(db: DB, session: SessionRow): Promise<boolean
   await db.delete(rounds).where(eq(rounds.id, upNext.id));
   await generateNextRound(db, session, { force: true });
   return true;
+}
+
+/**
+ * The beginner court's settings just changed mid-night (switched off, moved,
+ * coaching on/off, courts changed). The main rounds were dealt for the old
+ * layout, so without this a freed beginner court sits empty — and its newbies
+ * stand around — until the round in play ends and the next one is dealt
+ * (Dec 10: switched off ~20 minutes in, the court stayed empty until the
+ * organizer forced a new round).
+ *
+ * - A round on deck that nobody has started is dealt again for the new layout.
+ * - No round on deck yet, and the beginner court is now a normal court that
+ *   the round in play doesn't use: the next round is dealt now, so a game made
+ *   of people sitting out starts on that court straight away (the others wait
+ *   for their players, as with any round dealt ahead).
+ */
+export async function refillAfterCourtChange(db: DB, session: SessionRow): Promise<void> {
+  if (session.status !== "active") return;
+  const { main, beginner } = await loadTracks(db, session.id);
+  const latest = main[main.length - 1];
+  const before = main[main.length - 2];
+  if (!latest) return;
+  if (before && !before.complete) {
+    if (await redealUpNext(db, session)) return;
+  }
+  if (await beginnerCourtActive(db, session)) return;
+  // A beginner game with a score on it is still being played there: the court isn't free yet.
+  const game = beginner[beginner.length - 1];
+  if (game && !game.complete) return;
+  const freed = beginnerCourtOf(session);
+  if (freed > session.courts || latest.matches.some((m) => m.court === freed)) return;
+  if (before && !before.complete) {
+    // The round on deck has a game that may already be under way, so it can't be dealt again:
+    // the freed court gets a game of its own, added to that round from the people sitting it out.
+    await addGameOnCourt(db, session, main, freed);
+    return;
+  }
+  if (latest.complete) return;
+  try {
+    await generateNextRound(db, session, { force: true });
+  } catch {
+    // A score landing at the same moment dealt it first.
+  }
+}
+
+/** A game for `court` in the round on deck, from that round's sit-outs who aren't still on court. */
+async function addGameOnCourt(db: DB, session: SessionRow, main: RoundRow[], court: number): Promise<void> {
+  const upNext = main[main.length - 1];
+  const playing = main[main.length - 2];
+  const players = await db.select().from(sessionPlayers).where(eq(sessionPlayers.sessionId, session.id));
+  const here = new Set(players.filter((p) => p.status === "checked_in").map((p) => p.id));
+  const onCourt = new Set(playing.matches.filter((m) => m.status !== "confirmed").flatMap((m) => [...m.a, ...m.b]));
+  const dealt = new Set(upNext.matches.flatMap((m) => [...m.a, ...m.b]));
+  const free = players
+    .sort((a, b) => a.joinedAt - b.joinedAt)
+    .map((p) => p.id)
+    .filter((id) => here.has(id) && !dealt.has(id) && !onCourt.has(id));
+  if (free.length < 4) return;
+  const genders: Record<string, "woman" | "man"> = {};
+  for (const p of players) if (p.gender === "woman" || p.gender === "man") genders[p.id] = p.gender;
+  // Fair sit-outs and fresh partners from the night so far; one court's worth.
+  const plan = americano.planRound({
+    players: free,
+    courts: 1,
+    roundNumber: upNext.number,
+    ...creditAbsences(buildHistory(main.slice(0, -1)), main.slice(0, -1), free),
+    standings: [],
+    groupByLevel: false,
+    genders,
+    mixedPairs: session.mixedPairs,
+    rng: Math.random,
+  });
+  const m = plan.matches[0];
+  if (!m) return;
+  const four = new Set([...m.a, ...m.b]);
+  await db.insert(matches).values({
+    id: newId(),
+    sessionId: session.id,
+    roundId: upNext.id,
+    court,
+    a1: m.a[0],
+    a2: m.a[1],
+    b1: m.b[0],
+    b2: m.b[1],
+    status: "pending" as const,
+  });
+  await db
+    .update(rounds)
+    .set({ byesJson: JSON.stringify(upNext.byes.filter((id) => !four.has(id))) })
+    .where(eq(rounds.id, upNext.id));
 }
 
 /** Finishing the night: rounds dealt at the end that nobody played (no scores) are dropped. */
