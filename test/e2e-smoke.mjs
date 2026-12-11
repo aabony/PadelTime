@@ -362,12 +362,12 @@ const court3 = r2.matches.find((m) => m.court === 1);
 const goingOff = court3.a[0];
 const nameIn = (id) => lateView.players.find((p) => p.id === id).name;
 await org.getByTestId("court-board").getByRole("button", { name: "Swap a player, next game, Court 3" }).click();
-// The sheet shows who's partnered with whom: Team 1 / Team 2 bands.
-for (const t of ["Team 1", "Team 2"]) await org.locator(".fixed").getByText(t, { exact: true }).waitFor({ timeout: 5000 });
+// A bottom sheet: step 1 is who's going off, as big tiles in their teams.
+await org.locator(".fixed").getByText(/Step 1 · Who's going off\?/).waitFor({ timeout: 5000 });
 await org.locator(".fixed").getByRole("button", { name: nameIn(goingOff), exact: true }).click();
-await org.locator(".fixed").getByText("Coming on", { exact: true }).waitFor({ timeout: 5000 });
+await org.locator(".fixed").getByText(/Step 2 · Who's coming on\?/).waitFor({ timeout: 5000 });
 await shot(org, "08d-swap-sheet");
-await org.locator(".fixed").getByRole("button", { name: new RegExp(`^${nameIn(sitter)}\\s*sitting out`) }).click();
+await org.locator(".fixed").getByRole("button", { name: new RegExp(`^${nameIn(sitter)}\\s*(\\d+ games?|playing on|just arrived)`) }).click();
 await org.locator(".fixed").waitFor({ state: "detached", timeout: 10000 });
 const swapped = (await orgApi("GET", `/sessions/${sessionId}`)).rounds.at(-1);
 const c3 = swapped.matches.find((m) => m.id === court3.id);
@@ -637,8 +637,11 @@ await org.goto(`${BASE}/app/sessions/${tn.id}`);
 await org.getByText(/1 court of 3 in play: 6 players \(3 teams\) fill one/).waitFor({ timeout: 10000 });
 await org.getByText(/2 more players \(1 team\) open Court 2/).waitFor();
 await shot(org, "16b-idle-courts");
-// The whole court tile opens the score sheet, not just the button.
+// Only the Enter score button opens the score sheet: a stray tap on the court card does nothing (Dec 10).
 await org.getByText("Court 1", { exact: true }).first().click();
+await org.waitForTimeout(300);
+if (await org.getByRole("heading", { name: "Court 1 — score" }).isVisible()) fail("tapping the court card itself should not open the score sheet");
+await org.getByRole("button", { name: "Enter score, Court 1" }).click();
 await org.getByRole("heading", { name: "Court 1 — score" }).waitFor({ timeout: 5000 });
 await org.getByRole("button", { name: "Close" }).click();
 // Keep teams together: the sitting team comes on as a team.
@@ -657,7 +660,7 @@ if (satNow !== satBefore) fail(`the team going off (${satBefore}) should sit tog
 if (nowOn === satBefore) fail("a new team should be on court");
 const onPair = td.rounds[1].matches[0].a;
 if (td.players.find((p) => p.id === onPair[0]).partnerId !== onPair[1]) fail("the team coming on should be a real pair");
-log("6 players in teams: '1 court of 3 in play' explained; tapping the court opens the score sheet; a whole team swaps on");
+log("6 players in teams: '1 court of 3 in play' explained; only Enter score opens the score sheet; a whole team swaps on");
 // Points can change until the first score; Keep teams together any time.
 await api("PATCH", `/sessions/${tn.id}`, { pointsPerMatch: 18 });
 await api("POST", `/matches/${td.rounds[0].matches[0].id}/score`, { scoreA: 10, scoreB: 8 });
@@ -1304,7 +1307,7 @@ const dryName = (id) => dryRun.players.find((p) => p.id === id).name;
 await org.goto(`${BASE}/app/sessions/${dry.id}`);
 await org.getByTestId("court-board").getByRole("button", { name: "Swap a player, Court 1" }).click();
 await org.locator(".fixed").getByRole("button", { name: dryName(comingOff), exact: true }).click();
-await org.locator(".fixed").getByRole("button", { name: new RegExp(`^${dryName(comingOn)}\\s*sitting out`) }).click();
+await org.locator(".fixed").getByRole("button", { name: new RegExp(`^${dryName(comingOn)}\\s*(\\d+ games?|playing on|just arrived)`) }).click();
 await org.locator(".fixed").waitFor({ state: "detached", timeout: 10000 });
 const afterSwap = await api("GET", `/sessions/${dry.id}`);
 const liveAfter = afterSwap.rounds[0];

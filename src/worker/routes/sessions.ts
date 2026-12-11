@@ -1,7 +1,7 @@
 import { fitCourtLabels, parseCourtLabels } from "../../shared/courts";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { Hono } from "hono";
-import { gameSessions, groupMembers, matches, rounds, sessionPlayers, user } from "../db/schema";
+import { gameSessions, groupMembers, matches, rounds, scoreAudit, sessionPlayers, user } from "../db/schema";
 import type { DB, SessionRow } from "../lib/detail";
 import { buildDetail, isGroupMember, isGroupOrganizer, loadRounds, loadSession, loadTracks } from "../lib/detail";
 import { beginnerCourtActive, dropUnplayedUpNext, dropUnscoredBeginnerGame, generateNextRound, keepBeginnerGame, keepUpNext, redealUpNext, refillAfterCourtChange } from "../lib/engine";
@@ -888,6 +888,21 @@ sessionRoutes.post("/sessions/:id/rounds/:roundId/swap", async (c) => {
     .update(rounds)
     .set({ byesJson: JSON.stringify(result.byes) })
     .where(eq(rounds.id, latest.id));
+  // Keep a record of every swap (who went off, who came on), so a night can be
+  // replayed afterwards: what the dealer dealt versus what was actually played.
+  const ts = Date.now();
+  await db.insert(scoreAudit).values(
+    result.matches.map((m) => ({
+      id: crypto.randomUUID(),
+      sessionId: session.id,
+      matchId: m.id,
+      actorUserId: u.id,
+      action: `swap:${out}>${inn}`,
+      scoreA: null,
+      scoreB: null,
+      createdAt: ts,
+    })),
+  );
   return c.json({ ok: true });
 });
 
