@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
 import { Api, ApiError, withTimeout } from "../lib/api";
-import { Button, Card, ErrorNote, Field, FieldGroup, Input } from "../components/ui";
-import { PhoneField } from "../components/PhoneField";
-import { canTextSignInCode, formatPhone, phoneProblem } from "../../shared/phone";
+import { Button, Card, ErrorNote, Field, Input } from "../components/ui";
+import { canTextSignInCode, formatPhone, normalizePhone, phoneProblem } from "../../shared/phone";
 import { Logo } from "../App";
 import { safeNext } from "./ProfilePage";
 
@@ -36,21 +35,14 @@ const COPY: Record<AuthMode, { title: string; blurb: (how: string) => string; fo
   },
 };
 
-// Remember how this device signed in last, so an email person isn't asked for a phone every time.
-const VIA_KEY = "pt.signin.via";
-function lastVia(): Via {
-  try {
-    return localStorage.getItem(VIA_KEY) === "email" ? "email" : "phone";
-  } catch {
-    return "phone";
-  }
-}
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const [step, setStep] = useState<"start" | "code" | "notAdmin">("start");
-  const [via, setVia] = useState<Via>(lastVia);
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  // One box: an email address or a mobile number. An "@" means email; anything else is a phone.
+  const [entry, setEntry] = useState("");
+  const via: Via = entry.includes("@") ? "email" : "phone";
+  const email = entry;
+  const phone = normalizePhone(entry);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,22 +71,15 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   // Who the code went to, for reading: "+1 (512) 555-0123" or the email.
   const who = via === "phone" ? formatPhone(phone) : email.trim();
 
-  const switchVia = (to: Via) => {
-    setVia(to);
-    setError(null);
-    try {
-      localStorage.setItem(VIA_KEY, to);
-    } catch {
-      // Private mode: just don't remember.
-    }
-  };
-
   const sendCode = async () => {
+    if (!entry.trim()) {
+      setError("Enter your email or mobile number");
+      return;
+    }
     if (via === "phone" && !canTextSignInCode(phone)) {
       setError(
-        phone
-          ? phoneProblem(phone) ?? "We can't text that number yet — pick its country, or use email instead"
-          : "Enter your mobile number",
+        (phone.startsWith("+") && phoneProblem(phone)) ||
+          "Enter a 10-digit US mobile number, or + and the country code for anywhere else. Or use your email.",
       );
       return;
     }
@@ -179,7 +164,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           {step === "start" && (
             <>
               <h1 className="mb-1 text-xl font-black text-navy">{copy.title}</h1>
-              <p className="mb-5 text-sm text-muted">{copy.blurb(via === "phone" ? "text" : "email")}</p>
+              <p className="mb-5 text-sm text-muted">{copy.blurb("text or email")}</p>
               <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -187,35 +172,25 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                   void sendCode();
                 }}
               >
-                {via === "phone" ? (
-                  <FieldGroup label="Mobile number">
-                    <PhoneField value={phone} onChange={setPhone} autoComplete="tel-national" required />
-                  </FieldGroup>
-                ) : (
-                  <Field label="Email">
-                    <Input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      autoComplete="email"
-                      required
-                      autoFocus
-                    />
-                  </Field>
-                )}
+                <Field label="Email or mobile number">
+                  <Input
+                    type="text"
+                    value={entry}
+                    onChange={(e) => setEntry(e.target.value)}
+                    placeholder="you@example.com or 512 555 0123"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    required
+                    autoFocus
+                  />
+                </Field>
                 <ErrorNote message={error} />
                 <Button className="w-full" size="lg" busy={busy} type="submit">
-                  {via === "phone" ? "Text me a code" : "Email me a code"}
+                  {!entry.trim() ? "Send me a code" : via === "phone" ? "Text me a code" : "Email me a code"}
                 </Button>
               </form>
-              <button
-                type="button"
-                className="mt-4 w-full text-center text-sm font-semibold text-royal hover:text-royal-dark"
-                onClick={() => switchVia(via === "phone" ? "email" : "phone")}
-              >
-                {via === "phone" ? "Use email instead" : "Use my phone number instead"}
-              </button>
             </>
           )}
 
@@ -252,7 +227,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               </form>
               <div className="mt-4 flex items-center justify-between text-sm">
                 <button className="font-semibold text-muted hover:text-royal" onClick={() => { setStep("start"); setError(null); }}>
-                  {via === "phone" ? "← Different number" : "← Different email"}
+                  ← Use a different one
                 </button>
                 <button
                   className="font-semibold text-royal hover:text-royal-dark disabled:opacity-40"
@@ -280,7 +255,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         </Card>
         {step === "start" && (
           <p className="mt-4 text-center text-xs text-faint">
-            {copy.foot(via === "phone" ? "number" : "email")}
+            {copy.foot("email or number")}
             {mode === "admin" && (
               <>
                 {" "}

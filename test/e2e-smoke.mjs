@@ -42,11 +42,8 @@ const niaPhone = `512${run}0`; // a plain 10-digit US number, unique per run
 const nextPhone = () => `+34 6${run} ${String(++phones).padStart(2, "0")}`;
 
 async function otpSignIn(page, name, email, level = "Intermediate", phone = nextPhone()) {
-  // Sign-in starts on phone (texted code); these test players use email.
-  const useEmail = page.getByRole("button", { name: "Use email instead" });
-  const emailBox = page.getByPlaceholder("you@example.com");
-  await useEmail.or(emailBox).first().waitFor({ timeout: 15000 });
-  if (await useEmail.isVisible()) await useEmail.click();
+  // One box takes an email or a mobile number; these test players use email.
+  const emailBox = page.getByLabel("Email or mobile number");
   await emailBox.fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByPlaceholder("••••••").waitFor({ timeout: 10000 });
