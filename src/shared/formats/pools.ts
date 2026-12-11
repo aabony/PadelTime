@@ -1,4 +1,5 @@
 import type { EngineContext, FormatStrategy, RoundPlan } from "./types";
+import { pairKey } from "./types";
 import { americano } from "./americano";
 import type { MatchRow, RoundRow } from "../types";
 
@@ -118,9 +119,15 @@ export function planCoached(
  * The beginner court's next game: four of the newbies (`ctx.players`), dealt
  * Americano-style from the beginner track's own history — fresh partners,
  * sit-outs shared fairly — with no level grouping and no ladder standings.
+ *
+ * Who plays is chosen here, not by the general sit-out rule. That rule breaks
+ * ties by "sat longest ago", which on a single court with 8 newbies sends the
+ * same two groups of four on and off forever (Dec 10 dry run). Instead, among
+ * everyone tied on games sat out, the four who have shared a court least play
+ * together, so the group mixes from the third game on.
  */
 export function planBeginnerGame(ctx: EngineContext, beginnerCourt = BEGINNER_COURT): RoundPlan {
-  const plan = americano.planRound({
+  const base: EngineContext = {
     ...ctx,
     courts: 1,
     levels: undefined,
@@ -128,6 +135,52 @@ export function planBeginnerGame(ctx: EngineContext, beginnerCourt = BEGINNER_CO
     standings: [],
     teams: undefined,
     busy: undefined,
-  });
-  return { matches: plan.matches.map((m) => ({ ...m, court: beginnerCourt })), byes: plan.byes };
+  };
+  const four = ctx.players.length > 4 ? pickBeginnerFour(base) : null;
+  const plan = americano.planRound(four ? { ...base, players: four } : base);
+  const playing = new Set(plan.matches.flatMap((m) => [...m.a, ...m.b]));
+  const byes = four ? ctx.players.filter((p) => !playing.has(p)) : plan.byes;
+  return { matches: plan.matches.map((m) => ({ ...m, court: beginnerCourt })), byes };
+}
+
+/** Too many to weigh every four: fall back to the general rule. */
+const MAX_BEGINNER_POOL = 16;
+
+/**
+ * The four to put on the beginner court. Fair first: nobody plays while
+ * someone with more sit-outs waits. Among the fair fours, the one whose
+ * players have shared a court least (as partners count most), with a small
+ * nudge against sitting the same person out twice in a row.
+ */
+export function pickBeginnerFour(ctx: EngineContext): string[] | null {
+  const players = ctx.players;
+  if (players.length <= 4 || players.length > MAX_BEGINNER_POOL) return null;
+  const byes = (p: string) => ctx.byeCounts[p] ?? 0;
+  const satLast = (p: string) => (ctx.lastByeRound[p] ?? 0) === ctx.roundNumber - 1 && ctx.roundNumber > 1;
+  const met = (x: string, y: string) => {
+    const k = pairKey(x, y);
+    return 3 * (ctx.partnerCounts[k] ?? 0) + (ctx.opponentCounts[k] ?? 0);
+  };
+  let best: string[] | null = null;
+  let bestCost = Infinity;
+  const n = players.length;
+  for (let a = 0; a < n; a++)
+    for (let b = a + 1; b < n; b++)
+      for (let c = b + 1; c < n; c++)
+        for (let d = c + 1; d < n; d++) {
+          const four = [players[a], players[b], players[c], players[d]];
+          const inFour = new Set(four);
+          const sitting = players.filter((p) => !inFour.has(p));
+          // Fair: every sitter has sat out no more than every player on court.
+          if (Math.max(...sitting.map(byes)) > Math.min(...four.map(byes))) continue;
+          let cost = 0;
+          for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) cost += met(four[i], four[j]) ** 2;
+          cost += 2 * sitting.filter(satLast).length;
+          cost += ctx.rng() * 0.5; // equal fours: any of them
+          if (cost < bestCost) {
+            bestCost = cost;
+            best = four;
+          }
+        }
+  return best;
 }

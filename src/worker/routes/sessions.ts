@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { gameSessions, groupMembers, matches, rounds, sessionPlayers, user } from "../db/schema";
 import type { DB, SessionRow } from "../lib/detail";
 import { buildDetail, isGroupMember, isGroupOrganizer, loadRounds, loadSession, loadTracks } from "../lib/detail";
-import { beginnerCourtActive, dropUnplayedUpNext, dropUnscoredBeginnerGame, generateNextRound, keepBeginnerGame, keepUpNext, redealUpNext } from "../lib/engine";
+import { beginnerCourtActive, dropUnplayedUpNext, dropUnscoredBeginnerGame, generateNextRound, keepBeginnerGame, keepUpNext, redealUpNext, refillAfterCourtChange } from "../lib/engine";
 import { getFormat } from "../../shared/formats/registry";
 import { beginnerCourtOf } from "../../shared/formats/pools";
 import { normalizeDropAfter } from "../../shared/drop";
@@ -138,8 +138,11 @@ sessionRoutes.patch("/sessions/:id", async (c) => {
   const courtChanged = ["beginnerCourt", "beginnerCourtNo", "beginnerCourtCoached", "courts", "fixedTeams"].some(
     (k) => k in patch && (patch as Record<string, unknown>)[k] !== (session as Record<string, unknown>)[k],
   );
-  if (courtChanged && session.status === "active" && (await dropUnscoredBeginnerGame(db, session.id))) {
-    await keepBeginnerGame(db, { ...session, ...patch } as SessionRow);
+  if (courtChanged && session.status === "active") {
+    const updated = { ...session, ...patch } as SessionRow;
+    if (await dropUnscoredBeginnerGame(db, session.id)) await keepBeginnerGame(db, updated);
+    // The main rounds were dealt for the old layout: re-deal or deal ahead so no court sits empty.
+    await refillAfterCourtChange(db, updated);
   }
   return c.json({ ok: true });
 });
