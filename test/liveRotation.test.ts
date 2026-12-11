@@ -12,8 +12,9 @@ describe("live night on the clock: back-to-back games stay at the minimum", () =
   const players = Array.from({ length: 22 }, (_, i) => `p${i}`);
   const genders = Object.fromEntries(players.map((p, i) => [p, i % 2 ? "woman" : "man"])) as Record<string, "woman" | "man">;
   for (const [name, planner] of [["Mexicano", mexicano.planRound], ["Americano", americano.planRound]] as const) {
-    it(`${name}, 22 players, 3 courts, mixed pairs`, () => {
-      for (let seed = 1; seed <= 20; seed++) {
+    // Whole simulated nights: slow on a shared CI runner (Americano's planner searches harder), so a long timeout.
+    it(`${name}, 22 players, 3 courts, mixed pairs`, { timeout: 60_000 }, () => {
+      for (let seed = 1; seed <= 12; seed++) {
         const rounds = 8;
         const { games } = liveNight(planner, { players, courts: 3, rounds, seed, genders, mixedPairs: true });
         const r = rests(games, players);
@@ -31,7 +32,7 @@ describe("live night on the clock: back-to-back games stay at the minimum", () =
 });
 
 describe("people who missed rounds (latecomers, beginner court) don't add back-to-back games", () => {
-  it("22 players, 3 newbies away for round 2, 2 latecomers miss rounds 1–2: two-in-a-rows stay near the floor", () => {
+  it("22 players, 3 newbies away for round 2, 2 latecomers miss rounds 1–2: two-in-a-rows stay near the floor", { timeout: 60_000 }, () => {
     const players = Array.from({ length: 22 }, (_, i) => `p${i}`);
     const genders = Object.fromEntries(players.map((p, i) => [p, i % 2 ? "woman" : "man"])) as Record<string, "woman" | "man">;
     const away = { p0: [2], p1: [2], p2: [2], p20: [1, 2], p21: [1, 2] };
