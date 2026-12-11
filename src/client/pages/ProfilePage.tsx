@@ -7,6 +7,7 @@ import { GenderToggle } from "../components/GenderSelect";
 import { PhoneField } from "../components/PhoneField";
 import { LevelToggle } from "../components/LevelSelect";
 import { Logo } from "../App";
+import { formatPhone, isPhoneAccountEmail } from "../../shared/phone";
 import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, namesFromLegacy, validateProfile } from "../../shared/profile";
 import type { Gender } from "../../shared/genders";
 import type { UserInfo } from "../../shared/types";
@@ -121,12 +122,20 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
             <Input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} placeholder="Abony" autoComplete="family-name" required />
           </Field>
         </div>
-        <Field label="Email">
-          <Input value={user.email} readOnly className="bg-canvas text-muted" />
-        </Field>
-        <FieldGroup label="Phone" hint="So the organizer can reach you on the night.">
-          <PhoneField value={form.phone} onChange={(phone) => set("phone", phone)} autoComplete="tel-national" required />
-        </FieldGroup>
+        {isPhoneAccountEmail(user.email) ? (
+          <Field label="Phone" hint="How you sign in. Your codes are texted here.">
+            <Input value={formatPhone(form.phone)} readOnly className="bg-canvas text-muted" />
+          </Field>
+        ) : (
+          <>
+            <Field label="Email">
+              <Input value={user.email} readOnly className="bg-canvas text-muted" />
+            </Field>
+            <FieldGroup label="Phone" hint="So the organizer can reach you on the night. You can also sign in with it.">
+              <PhoneField value={form.phone} onChange={(phone) => set("phone", phone)} autoComplete="tel-national" required />
+            </FieldGroup>
+          </>
+        )}
         <Field label="Date of birth">
           <Input type="date" value={form.dob} onChange={(e) => set("dob", e.target.value)} autoComplete="bday" required max={new Date().toISOString().slice(0, 10)} />
         </Field>

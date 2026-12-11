@@ -79,6 +79,22 @@ describe("ensureSchema", () => {
     expect(log.filter((l) => l.startsWith("INSERT OR IGNORE INTO d1_migrations"))).toHaveLength(2);
   });
 
+  it("adding phone_verified also gives old US phone numbers their +1, once", async () => {
+    const tables = complete();
+    tables.user = tables.user.filter((c) => c !== "phone_verified");
+    const { ensureSchema, NORMALIZE_US_PHONES } = await load();
+    const { db, log } = fakeDb(tables);
+    await ensureSchema(db);
+    const alter = log.indexOf("ALTER TABLE user ADD COLUMN phone_verified integer NOT NULL DEFAULT 0");
+    expect(alter).toBeGreaterThanOrEqual(0);
+    expect(log.slice(alter + 1, alter + 3)).toEqual(NORMALIZE_US_PHONES);
+    // Up to date: the data fix never runs again.
+    const again = fakeDb(complete());
+    const fresh = await load();
+    await fresh.ensureSchema(again.db);
+    expect(again.log.some((l) => l.startsWith("UPDATE"))).toBe(false);
+  });
+
   it("a cancelled first request doesn't leave the next one hanging", async () => {
     // The regression: request A is cancelled mid-check (its promise never
     // settles); request B used to await A's promise and spin forever.

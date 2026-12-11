@@ -64,3 +64,25 @@ describe("phone numbers default to the USA", () => {
     expect(patch.ok && patch.profile.phone).toBe("+15129923681");
   });
 });
+
+import { canTextSignInCode, isPhoneAccountEmail, phoneAccountEmail, realEmail } from "../src/shared/phone";
+
+describe("phone sign-in", () => {
+  it("texts codes only to valid numbers from listed countries", () => {
+    expect(canTextSignInCode("+15125550123")).toBe(true);
+    expect(canTextSignInCode("+34600123456")).toBe(true);
+    expect(canTextSignInCode("5125550123")).toBe(false); // not international form
+    expect(canTextSignInCode("+1512555")).toBe(false); // too short
+    expect(canTextSignInCode("+8821234567")).toBe(false); // not a listed country
+    expect(canTextSignInCode("")).toBe(false);
+  });
+
+  it("gives phone-only accounts a placeholder email that is never shown", () => {
+    const email = phoneAccountEmail("+15125550123");
+    expect(email).toBe("15125550123@phone.padeltime.invalid");
+    expect(isPhoneAccountEmail(email)).toBe(true);
+    expect(isPhoneAccountEmail("player@example.com")).toBe(false);
+    expect(realEmail(email)).toBe("");
+    expect(realEmail("player@example.com")).toBe("player@example.com");
+  });
+});

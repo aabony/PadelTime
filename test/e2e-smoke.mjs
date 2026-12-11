@@ -36,8 +36,18 @@ const contextOpts = { ignoreHTTPSErrors: !!(process.env.HTTPS_PROXY || process.e
 // Passwordless sign-in: request a code, read it from the DEV_MODE-only
 // endpoint (stands in for the inbox), verify, then fill in the profile the
 // first time (first/last name, phone, DOB, gender, level — Playtomic optional).
-async function otpSignIn(page, name, email, level = "Intermediate", phone = "+34 600 123 456") {
-  await page.getByPlaceholder("you@example.com").fill(email);
+// Each player needs their own number: two accounts can't share one (it signs them in).
+let phones = 0;
+const niaPhone = `512${run}0`; // a plain 10-digit US number, unique per run
+const nextPhone = () => `+34 6${run} ${String(++phones).padStart(2, "0")}`;
+
+async function otpSignIn(page, name, email, level = "Intermediate", phone = nextPhone()) {
+  // Sign-in starts on phone (texted code); these test players use email.
+  const useEmail = page.getByRole("button", { name: "Use email instead" });
+  const emailBox = page.getByPlaceholder("you@example.com");
+  await useEmail.or(emailBox).first().waitFor({ timeout: 15000 });
+  if (await useEmail.isVisible()) await useEmail.click();
+  await emailBox.fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByPlaceholder("••••••").waitFor({ timeout: 10000 });
   const res = await page.request.get(`${BASE}/api/dev/otp?email=${encodeURIComponent(email)}`);
@@ -790,7 +800,7 @@ const nia = await niaCtx.newPage();
 await nia.goto(`${BASE}/join/${bd.inviteCode}`);
 await nia.getByRole("button", { name: "Register to join →" }).click();
 await nia.waitForURL("**/register**");
-await otpSignIn(nia, "Nia", `nia${run}@test.com`, "Newbie", "(512) 992-3681");
+await otpSignIn(nia, "Nia", `nia${run}@test.com`, "Newbie", `(512) ${niaPhone.slice(3, 6)}-${niaPhone.slice(6)}`);
 await nia.waitForURL("**/join/**", { timeout: 15000 });
 if ((await nia.getByRole("group", { name: "Your level" }).getByRole("button", { name: /Newbie/ }).getAttribute("aria-pressed")) !== "true") fail("the join page should preselect the profile's Newbie level");
 await nia.getByRole("button", { name: /Join — deal me in/ }).click({ timeout: 15000 });
@@ -1353,18 +1363,18 @@ const [dl] = await Promise.all([org.waitForEvent("download"), org.getByRole("but
 if (!/^padeltime-members-\d{4}-\d{2}-\d{2}\.csv$/.test(dl.suggestedFilename())) fail(`unexpected export name ${dl.suggestedFilename()}`);
 // Editing a member: the admin fills in what they know; nothing is required, but what's given must be valid.
 const niaMember = membersList.members.find((m) => m.email === `nia${run}@test.com`);
-if (niaMember.phone !== "+15129923681") fail(`a plain 10-digit number should be stored as a US number, got ${niaMember.phone}`);
+if (niaMember.phone !== `+1${niaPhone}`) fail(`a plain 10-digit number should be stored as a US number, got ${niaMember.phone}`);
 if (membersList.members.some((m) => m.name.startsWith("Test-"))) fail("test players are roster stand-ins and must never appear as members");
 const put = (page, id, data) => page.request.put(`${BASE}/api/admin/members/${id}`, { data });
 if ((await put(paula, niaMember.id, { level: 4 })).status() !== 403) fail("a player must not edit members");
 if ((await put(org, niaMember.id, { phone: "12" })).status() !== 400) fail("a bad phone number should be refused");
 await org.getByRole("searchbox", { name: "Search members" }).fill(`nia${run}`);
-await org.getByTestId("members").locator("li").first().getByRole("link", { name: "+1 (512) 992-3681" }).waitFor({ timeout: 10000 });
+await org.getByTestId("members").locator("li").first().getByRole("link", { name: `+1 (512) ${niaPhone.slice(3, 6)}-${niaPhone.slice(6)}` }).waitFor({ timeout: 10000 });
 await org.getByRole("button", { name: "Edit Nia Test" }).click();
 await org.getByRole("heading", { name: "Edit member" }).waitFor();
 const editForm = org.locator("form", { hasText: "Fill in what you know" });
 if ((await editForm.getByLabel("First name").inputValue()) !== "Nia") fail("the edit form should start from the member's details");
-if ((await editForm.getByLabel("Country code").inputValue()) !== "1" || (await editForm.getByLabel("Phone").inputValue()) !== "5129923681") fail("the edit form should show a US number as +1 and its 10 digits");
+if ((await editForm.getByLabel("Country code").inputValue()) !== "1" || (await editForm.getByLabel("Phone").inputValue()) !== niaPhone) fail("the edit form should show a US number as +1 and its 10 digits");
 await editForm.getByLabel("Last name").fill("Navarro");
 await editForm.getByLabel("Phone").fill("+34 699 888 777");
 await editForm.getByLabel("Date of birth").fill("");
