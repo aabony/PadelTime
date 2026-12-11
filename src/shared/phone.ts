@@ -96,3 +96,33 @@ export function formatPhone(stored: string | null | undefined): string {
   const us = phone.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
   return us ? `+1 (${us[1]}) ${us[2]}-${us[3]}` : phone;
 }
+
+/**
+ * May this number get a sign-in code by text? It must be a valid number in
+ * international form from a country on our list: codes cost money to send,
+ * so we don't text the whole world (premium-rate "SMS pumping" fraud).
+ */
+export function canTextSignInCode(phone: string): boolean {
+  if (!/^\+\d+$/.test(phone) || !isValidPhone(phone)) return false;
+  return splitPhone(phone).code !== "";
+}
+
+/**
+ * Accounts made by phone sign-in have no email yet, but an account needs one,
+ * so they get a placeholder on a reserved domain that can never receive mail.
+ */
+export const PHONE_ACCOUNT_EMAIL_DOMAIN = "phone.padeltime.invalid";
+
+export function phoneAccountEmail(phone: string): string {
+  return `${digitsOf(phone)}@${PHONE_ACCOUNT_EMAIL_DOMAIN}`;
+}
+
+/** Is this a placeholder email from phone sign-in (so: not a real address to show or write to)? */
+export function isPhoneAccountEmail(email: string | null | undefined): boolean {
+  return !!email && email.toLowerCase().endsWith(`@${PHONE_ACCOUNT_EMAIL_DOMAIN}`);
+}
+
+/** The email to show or write to: the real one, or "" for a phone sign-in placeholder. */
+export function realEmail(email: string | null | undefined): string {
+  return email && !isPhoneAccountEmail(email) ? email : "";
+}

@@ -15,7 +15,10 @@ export const user = sqliteTable("user", {
   // Player profile (src/shared/profile.ts) — null until registration is finished.
   firstName: text("first_name"),
   lastName: text("last_name"),
+  /** International form, "+15129923681". Also the phone sign-in identity (Better Auth phone number plugin). */
   phone: text("phone"),
+  /** Set once the player has signed in with a code texted to `phone`; cleared when the number changes. */
+  phoneVerified: integer("phone_verified", { mode: "boolean" }).notNull().default(false),
   /** ISO date "YYYY-MM-DD". */
   dob: text("dob"),
   /** "woman" | "man". */

@@ -41,7 +41,7 @@ import { PartnerSelect } from "../components/PartnerSelect";
 import { CourtNumbersField } from "../components/CourtNumbersField";
 import { courtLabel, fitCourtLabels, parseCourtLabels } from "../../shared/courts";
 import { ladderCourts } from "../../shared/formats/pools";
-import { formatPhone, normalizePhone } from "../../shared/phone";
+import { formatPhone, normalizePhone, realEmail } from "../../shared/phone";
 import { playerSuggestions } from "../../shared/members";
 import type { MemberRow } from "../../shared/members";
 import { genderMeta } from "../../shared/genders";
@@ -2854,7 +2854,7 @@ function AddPlayerForm({ d, run, busyKey, pools, placeholder }: { d: SessionDeta
           data-testid="player-suggestions"
         >
           {suggestions.map((m) => {
-            const label = m.name.trim() || m.email;
+            const label = m.name.trim() || realEmail(m.email) || "New player";
             const level = levelMeta(m.level);
             const gender = genderMeta(m.gender);
             const key = `m-${m.id}`;
@@ -2869,7 +2869,7 @@ function AddPlayerForm({ d, run, busyKey, pools, placeholder }: { d: SessionDeta
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-navy">{label}</span>
-                    <span className="block truncate text-xs text-muted">{m.email}</span>
+                    <span className="block truncate text-xs text-muted">{realEmail(m.email) || "Signs in by phone"}</span>
                   </span>
                   <span className="shrink-0 text-xs font-semibold text-muted">
                     {gender?.emoji} {level ? `${level.emoji} ${level.short}` : ""}

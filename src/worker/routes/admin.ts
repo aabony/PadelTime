@@ -8,6 +8,7 @@ import type { MemberRow, MemberStats, MembersResponse } from "../../shared/membe
 import { isProfileComplete, validateProfilePatch } from "../../shared/profile";
 import { gameSessions, groups, playerResults, sessionPlayers, user } from "../db/schema";
 import { isAdminEmail } from "./admins";
+import { PHONE_TAKEN, phoneTakenByAnother } from "../lib/phoneOwner";
 import type { ApiCtx } from "./context";
 
 export const adminRoutes = new Hono<ApiCtx>();
@@ -160,9 +161,11 @@ adminRoutes.put("/admin/members/:id", async (c) => {
   const p = result.profile;
   // The name shown on court follows the first and last name; with neither given, the one already there stays.
   const name = [p.firstName, p.lastName].filter(Boolean).join(" ") || target.name;
+  const phoneChanged = p.phone !== target.phone;
+  if (phoneChanged && (await phoneTakenByAnother(db, p.phone, target.id))) return c.json({ error: PHONE_TAKEN }, 400);
   await db
     .update(user)
-    .set({ ...p, name, updatedAt: new Date() })
+    .set({ ...p, ...(phoneChanged ? { phoneVerified: false } : {}), name, updatedAt: new Date() })
     .where(eq(user.id, target.id));
   return c.json({ ok: true, name, profileComplete: isProfileComplete(p) });
 });

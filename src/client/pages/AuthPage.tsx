@@ -3,37 +3,46 @@ import { Link, useSearchParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
 import { Api, ApiError, withTimeout } from "../lib/api";
 import { Button, Card, ErrorNote, Field, Input } from "../components/ui";
+import { canTextSignInCode, formatPhone, normalizePhone, phoneProblem } from "../../shared/phone";
 import { Logo } from "../App";
 import { safeNext } from "./ProfilePage";
 
-// Passwordless sign-in: email → 6-digit emailed code. Accounts are created on
+// Passwordless sign-in: a 6-digit code by text (the default) or by email.
+// Accounts are created on
 // the first code; a new player then fills in their profile (/profile) before
 // landing where they were headed. /login, /register and /admin share this
 // screen — "admin" additionally checks the account may run tournaments.
 
 export type AuthMode = "login" | "register" | "admin";
 
-const COPY: Record<AuthMode, { title: string; blurb: string; foot: string }> = {
+type Via = "phone" | "email";
+
+const COPY: Record<AuthMode, { title: string; blurb: (how: string) => string; foot: (what: string) => string }> = {
   register: {
     title: "Register to play",
-    blurb: "No passwords — we'll email you a 6-digit code. Then a few details so the organizer can place you.",
-    foot: "Already registered? Use the same email — one code signs you in.",
+    blurb: (how) => `No passwords — we'll ${how} you a 6-digit code. Then a few details so the organizer can place you.`,
+    foot: (what) => `Already registered? Use the same ${what} — one code signs you in.`,
   },
   login: {
     title: "Sign in",
-    blurb: "No passwords here — we'll email you a 6-digit code. New emails get an account automatically.",
-    foot: "One code signs you in and creates your account if you're new.",
+    blurb: (how) => `No passwords here — we'll ${how} you a 6-digit code. New players get an account automatically.`,
+    foot: () => "One code signs you in and creates your account if you're new.",
   },
   admin: {
     title: "Admin sign in",
-    blurb: "For whoever runs the tournaments. Same email code as everyone else; only admin accounts get the organizer tools.",
-    foot: "Just here to play? Use Sign in instead.",
+    blurb: () => "For whoever runs the tournaments. Same code as everyone else; only admin accounts get the organizer tools.",
+    foot: () => "Just here to play? Use Sign in instead.",
   },
 };
 
+
 export function AuthPage({ mode }: { mode: AuthMode }) {
-  const [step, setStep] = useState<"email" | "code" | "notAdmin">("email");
-  const [email, setEmail] = useState("");
+  const [step, setStep] = useState<"start" | "code" | "notAdmin">("start");
+  // One box: an email address or a mobile number. An "@" means email; anything else is a phone.
+  const [entry, setEntry] = useState("");
+  const via: Via = entry.includes("@") ? "email" : "phone";
+  const email = entry;
+  const phone = normalizePhone(entry);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,12 +67,29 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   // thrown error — the button comes back with a message. It never just spins.
   const problem = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
+  const cleanEmail = () => email.trim().toLowerCase();
+  // Who the code went to, for reading: "+1 (512) 555-0123" or the email.
+  const who = via === "phone" ? formatPhone(phone) : email.trim();
+
   const sendCode = async () => {
+    if (!entry.trim()) {
+      setError("Enter your email or mobile number");
+      return;
+    }
+    if (via === "phone" && !canTextSignInCode(phone)) {
+      setError(
+        (phone.startsWith("+") && phoneProblem(phone)) ||
+          "Enter a 10-digit US mobile number, or + and the country code for anywhere else. Or use your email.",
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const res = await withTimeout(
-        authClient.emailOtp.sendVerificationOtp({ email: email.trim().toLowerCase(), type: "sign-in" }),
+      const res = await withTimeout<{ error: { message?: string } | null }>(
+        via === "phone"
+          ? authClient.phoneNumber.sendOtp({ phoneNumber: phone })
+          : authClient.emailOtp.sendVerificationOtp({ email: cleanEmail(), type: "sign-in" }),
       );
       if (res.error) {
         setError(res.error.message ?? "Couldn't send the code — try again");
@@ -84,9 +110,13 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     verifying.current = true;
     setBusy(true);
     setError(null);
-    let res: Awaited<ReturnType<typeof authClient.signIn.emailOtp>>;
+    let res: { error: { message?: string } | null };
     try {
-      res = await withTimeout(authClient.signIn.emailOtp({ email: email.trim().toLowerCase(), otp }));
+      res = await withTimeout<{ error: { message?: string } | null }>(
+        via === "phone"
+          ? authClient.phoneNumber.verify({ phoneNumber: phone, code: otp })
+          : authClient.signIn.emailOtp({ email: cleanEmail(), otp }),
+      );
     } catch (e) {
       setBusy(false);
       verifying.current = false;
@@ -131,10 +161,10 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           <Logo to="/" />
         </div>
         <Card>
-          {step === "email" && (
+          {step === "start" && (
             <>
               <h1 className="mb-1 text-xl font-black text-navy">{copy.title}</h1>
-              <p className="mb-5 text-sm text-muted">{copy.blurb}</p>
+              <p className="mb-5 text-sm text-muted">{copy.blurb("text or email")}</p>
               <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -142,20 +172,23 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                   void sendCode();
                 }}
               >
-                <Field label="Email">
+                <Field label="Email or mobile number">
                   <Input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    autoComplete="email"
+                    type="text"
+                    value={entry}
+                    onChange={(e) => setEntry(e.target.value)}
+                    placeholder="you@example.com or 512 555 0123"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     required
                     autoFocus
                   />
                 </Field>
                 <ErrorNote message={error} />
                 <Button className="w-full" size="lg" busy={busy} type="submit">
-                  Email me a code
+                  {!entry.trim() ? "Send me a code" : via === "phone" ? "Text me a code" : "Email me a code"}
                 </Button>
               </form>
             </>
@@ -163,9 +196,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
           {step === "code" && (
             <>
-              <h1 className="mb-1 text-xl font-black text-navy">Check your inbox</h1>
+              <h1 className="mb-1 text-xl font-black text-navy">
+                {via === "phone" ? "Check your texts" : "Check your inbox"}
+              </h1>
               <p className="mb-5 text-sm text-muted">
-                We sent a 6-digit code to <span className="font-bold text-navy">{email.trim()}</span>.
+                We sent a 6-digit code to <span className="font-bold text-navy">{who}</span>.
               </p>
               <form
                 className="space-y-4"
@@ -191,8 +226,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                 </Button>
               </form>
               <div className="mt-4 flex items-center justify-between text-sm">
-                <button className="font-semibold text-muted hover:text-royal" onClick={() => { setStep("email"); setError(null); }}>
-                  ← Different email
+                <button className="font-semibold text-muted hover:text-royal" onClick={() => { setStep("start"); setError(null); }}>
+                  ← Use a different one
                 </button>
                 <button
                   className="font-semibold text-royal hover:text-royal-dark disabled:opacity-40"
@@ -209,8 +244,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             <>
               <h1 className="mb-1 text-xl font-black text-navy">This account can't run tournaments</h1>
               <p className="mb-5 text-sm text-muted">
-                You're signed in as <span className="font-bold text-navy">{email.trim()}</span>, but that email isn't on
-                the admin list. You can still join tournaments as a player.
+                You're signed in as <span className="font-bold text-navy">{who}</span>, but that account isn't on the
+                admin list. You can still join tournaments as a player.
               </p>
               <Button className="w-full" size="lg" onClick={() => enter("/app")}>
                 Go to my tournaments
@@ -218,9 +253,9 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             </>
           )}
         </Card>
-        {step === "email" && (
+        {step === "start" && (
           <p className="mt-4 text-center text-xs text-faint">
-            {copy.foot}
+            {copy.foot("email or number")}
             {mode === "admin" && (
               <>
                 {" "}

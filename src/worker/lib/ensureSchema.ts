@@ -22,7 +22,18 @@ interface Column {
   table: (typeof TABLES)[number];
   column: string;
   type: string;
+  /** Data fixes that go with the column, run once right after it is added (same as in the migration file). */
+  after?: string[];
 }
+
+/**
+ * Phone sign-in looks a player up by the exact stored number, so numbers saved
+ * before every form normalized them ("5129923681", "15129923681") get their +1.
+ */
+export const NORMALIZE_US_PHONES = [
+  "UPDATE user SET phone = '+1' || phone WHERE phone GLOB '[2-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'",
+  "UPDATE user SET phone = '+' || phone WHERE phone GLOB '1[2-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'",
+];
 
 const NN0 = "integer NOT NULL DEFAULT 0";
 
@@ -52,6 +63,7 @@ export const COLUMNS: Column[] = [
   { migration: "0014_finals.sql", table: "game_sessions", column: "finals", type: NN0 },
   { migration: "0015_drop_round.sql", table: "game_sessions", column: "competitive_after_round", type: "integer NOT NULL DEFAULT 3" },
   { migration: "0016_max_newbies.sql", table: "game_sessions", column: "max_newbies", type: "integer" },
+  { migration: "0017_phone_sign_in.sql", table: "user", column: "phone_verified", type: NN0, after: NORMALIZE_US_PHONES },
 ];
 
 export async function ensureSchema(db: Env["DB"]): Promise<void> {
@@ -90,6 +102,8 @@ async function apply(db: Env["DB"]): Promise<void> {
       // Another request (or isolate) added it between our read and our write.
       if (!/duplicate column/i.test(String((e as Error)?.message ?? e))) throw e;
     }
+    // Idempotent by design, so a second request racing the first does no harm.
+    for (const statement of c.after ?? []) await db.prepare(statement).run();
     applied.add(c.migration);
   }
   for (const name of applied) {
