@@ -52,7 +52,6 @@ import type { CourtView } from "../../shared/courtBoard";
 import { onCourtNow, swapChoices } from "../../shared/swapChoices";
 import type { SwapChoice } from "../../shared/swapChoices";
 import { newbiesIn } from "../../shared/newbieCap";
-import { TEST_BATCH, isTestPlayerName, nextTestPlayers } from "../../shared/testPlayers";
 import { NightSummary } from "../components/NightSummary";
 import { formatMeta } from "../../shared/formatMeta";
 
@@ -901,7 +900,6 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
         </div>
       )}
       {isOrganizer && <AddPlayerForm d={d} run={run} busyKey={busyKey} pools={pools} placeholder="Add player by name" />}
-      {isOrganizer && <TestPlayersButton d={d} run={run} busyKey={busyKey} />}
       {isOrganizer && pools && visible.length > 0 && <NewbieHint d={d} players={visible} />}
     </Card>
   );
@@ -1675,7 +1673,6 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
       )}
 
       {isOrganizer && <AddPlayerForm d={d} run={run} busyKey={busyKey} pools={pools} placeholder="Add a late arrival by name" />}
-      {isOrganizer && <TestPlayersButton d={d} run={run} busyKey={busyKey} />}
       {isOrganizer && (
         <p className="mt-2 text-xs text-muted">Player changes apply to rounds not dealt yet — 🔀 Reshuffle the round up next to include them now.</p>
       )}
@@ -2740,34 +2737,8 @@ function BeginnerGamesCard({ d, nameOf, isOrganizer, run, busyKey }: ViewProps &
 }
 
 /**
- * "Add test players": a full-width button under the add-a-player box, in the
- * roster before the tournament starts and during it. Each tap adds the next
- * stand-ins (women and men at every level) until all sixteen are on.
- * Only on dry-run sessions: "test" (or 🧪) in the name, or test players
- * already on the roster. Real nights never show it.
- */
-function TestPlayersButton({ d, run, busyKey }: { d: SessionDetail; run: Run; busyKey: string | null }) {
-  const onRoster = d.players.filter((p) => p.status !== "dropped" && p.isGuest).map((p) => p.name);
-  const dryRun = /test|🧪/i.test(d.name) || onRoster.some((n) => isTestPlayerName(n));
-  if (!dryRun) return null;
-  const left = nextTestPlayers(onRoster, 99).length;
-  if (left === 0) return null;
-  const adding = Math.min(TEST_BATCH, left);
-  return (
-    <div className="mt-3">
-      <Button variant="outline" className="w-full" busy={busyKey === "testp"} onClick={() => run("testp", () => Api.addTestPlayers(d.id))}>
-        🧪 Add {adding} test players
-      </Button>
-      <p className="mt-1.5 text-center text-xs text-muted">
-        Test-Jessica, Test-Adam and so on: women and men at every level, for a dry run. No accounts, nobody is notified.
-      </p>
-    </div>
-  );
-}
-
-/**
  * The roster's add-a-player box. As the organizer types, registered members
- * (and the stand-in test players) matching the name appear underneath: tapping
+ * matching the name appear underneath: tapping
  * one puts that person on the roster — a member with their own account and the
  * level and gender from their profile. Pressing Add with a name nobody matches
  * adds a guest, as before.

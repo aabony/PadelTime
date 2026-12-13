@@ -101,8 +101,6 @@ export const Api = {
   deleteSession: (id: string) => req(`/sessions/${id}`, { method: "DELETE" }),
   sessionAction: (id: string, action: string) => req(`/sessions/${id}/status`, post({ action })),
 
-  /** A dry run's roster: adds the next stand-in players (mixed genders and levels) not on the roster yet. */
-  addTestPlayers: (id: string) => req<{ ok: true; added: number }>(`/sessions/${id}/test-players`, post({})),
   /** Put a registered member on the roster (their own account, with their profile's level and gender). */
   addMember: (id: string, userId: string, newbie = false) => req(`/sessions/${id}/players`, post({ userId, newbie })),
   addGuest: (id: string, guestName: string, newbie = false) => req(`/sessions/${id}/players`, post({ guestName, newbie })),
