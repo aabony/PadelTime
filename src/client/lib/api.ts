@@ -9,6 +9,7 @@ import type {
   UserInfo,
 } from "../../shared/types";
 import type { MembersResponse } from "../../shared/members";
+import type { WhatsAppSummary } from "../../shared/whatsapp";
 
 export class ApiError extends Error {
   status: number;
@@ -100,6 +101,12 @@ export const Api = {
   updateSession: (id: string, body: Record<string, unknown>) => req(`/sessions/${id}`, patch(body)),
   deleteSession: (id: string) => req(`/sessions/${id}`, { method: "DELETE" }),
   sessionAction: (id: string, action: string) => req(`/sessions/${id}/status`, post({ action })),
+  whatsapp: (id: string) => req<WhatsAppSummary>(`/sessions/${id}/whatsapp`),
+  sendReminder: (id: string, again = false) =>
+    req<{ sent: number; failed: { name: string; error: string }[]; noPhone: string[]; alreadySent: number }>(
+      `/sessions/${id}/whatsapp/remind`,
+      post({ again }),
+    ),
 
   /** Put a registered member on the roster (their own account, with their profile's level and gender). */
   addMember: (id: string, userId: string, newbie = false) => req(`/sessions/${id}/players`, post({ userId, newbie })),

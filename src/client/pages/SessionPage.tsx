@@ -54,6 +54,7 @@ import type { SwapChoice } from "../../shared/swapChoices";
 import { newbiesIn } from "../../shared/newbieCap";
 import { NightSummary } from "../components/NightSummary";
 import { formatMeta } from "../../shared/formatMeta";
+import { WhatsAppCard } from "../components/WhatsAppCard";
 
 type Run = (key: string, fn: () => Promise<unknown>) => Promise<void>;
 type ViewProps = { d: SessionDetail; isOrganizer: boolean; run: Run; busyKey: string | null };
@@ -1056,6 +1057,7 @@ function OpenView({ d, isOrganizer, run, busyKey }: ViewProps) {
         </Card>
       )}
       <PlayersCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />
+      {isOrganizer && <WhatsAppCard d={d} />}
     </div>
   );
 }
@@ -1109,6 +1111,7 @@ function CheckinView({ d, isOrganizer, run, busyKey }: ViewProps) {
         </Card>
       )}
       <InviteCard d={d} />
+      {isOrganizer && !paused && <WhatsAppCard d={d} />}
     </div>
   );
 }

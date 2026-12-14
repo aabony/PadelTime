@@ -11,8 +11,17 @@
     "MAIL_FROM": "PadelTime <login@padeltime.andrewabony.com>",
     // Who can run tournaments. Everyone else who signs in is a player.
     // Comma-separated emails; "*@example.com" allows a whole domain.
-    "ADMIN_EMAILS": "andrew@adbloom.com, andrewabony@gmail.com"
+    "ADMIN_EMAILS": "andrew@adbloom.com, andrewabony@gmail.com",
+    // WhatsApp game reminders go out automatically this many hours before a
+    // night starts, to everyone signed up with a phone ("0" turns it off).
+    // The WhatsApp keys themselves are Cloudflare secrets (see src/worker/env.ts).
+    "WHATSAPP_AUTO_REMIND_HOURS": "4",
+    // Times in messages ("Thu Dec 17 at 7:00 PM") are in this time zone.
+    "TIME_ZONE": "America/New_York",
+    "APP_URL": "https://padeltime.andrewabony.com"
   },
+  // Checks every 15 minutes for nights that need their WhatsApp reminder.
+  "triggers": { "crons": ["*/15 * * * *"] },
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",

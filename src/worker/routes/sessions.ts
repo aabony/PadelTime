@@ -1,6 +1,6 @@
 import { fitCourtLabels, parseCourtLabels } from "../../shared/courts";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { gameSessions, groupMembers, matches, rounds, scoreAudit, sessionPlayers, user } from "../db/schema";
 import type { DB, SessionRow } from "../lib/detail";
 import { buildDetail, isGroupMember, isGroupOrganizer, loadRounds, loadSession, loadTracks } from "../lib/detail";
@@ -16,24 +16,39 @@ import { pickReplacement, swapInRound, swapTeamsInRound, waitingToStart } from "
 import type { RoundRow } from "../../shared/types";
 import { asInt, newId, now, trimmed } from "../lib/util";
 import type { ApiCtx, AuthedUser } from "./context";
+import { notifyOffWaitlist } from "../lib/whatsapp";
 
 export const sessionRoutes = new Hono<ApiCtx>();
 
-async function canManage(db: DB, session: SessionRow, u: AuthedUser | null): Promise<boolean> {
+export async function canManage(db: DB, session: SessionRow, u: AuthedUser | null): Promise<boolean> {
   if (!u) return false;
   // Admins run every tournament; crew organizers (hidden today) keep theirs.
   return u.isAdmin || session.createdBy === u.id || (await isGroupOrganizer(db, session.groupId, u.id));
 }
 
-/** Fill freed confirmed spots from the waitlist, oldest joiners first. */
-async function promoteWaitlist(db: DB, session: SessionRow): Promise<void> {
+/** Fill freed confirmed spots from the waitlist, oldest joiners first, and tell them on WhatsApp (in the background). */
+async function promoteWaitlist(c: Context<ApiCtx>, db: DB, session: SessionRow): Promise<void> {
   const players = await db
     .select()
     .from(sessionPlayers)
     .where(eq(sessionPlayers.sessionId, session.id));
   // A waitlisted newbie only comes in while a newbie place is open (the cap).
+  const promoted: string[] = [];
   for (const p of promotable(players, session.maxPlayers, newbieSpotsLeft(session, players))) {
     await db.update(sessionPlayers).set({ status: "confirmed" }).where(eq(sessionPlayers.id, p.id));
+    promoted.push(p.id);
+  }
+  tellOffWaitlist(c, session.id, promoted);
+}
+
+/** WhatsApp "a spot opened up" to players just moved off the waitlist; never holds up the response. */
+function tellOffWaitlist(c: Context<ApiCtx>, sessionId: string, playerIds: string[]): void {
+  if (playerIds.length === 0) return;
+  const work = notifyOffWaitlist(c.env, c.get("db"), sessionId, playerIds, new URL(c.req.url).origin);
+  try {
+    c.executionCtx.waitUntil(work);
+  } catch {
+    // No execution context (tests): let it run on its own.
   }
 }
 
@@ -131,7 +146,7 @@ sessionRoutes.patch("/sessions/:id", async (c) => {
   patch.updatedAt = now();
   await db.update(gameSessions).set(patch).where(eq(gameSessions.id, session.id));
   if (patch.maxPlayers != null && patch.maxPlayers > session.maxPlayers) {
-    await promoteWaitlist(db, { ...session, maxPlayers: patch.maxPlayers });
+    await promoteWaitlist(c, db, { ...session, maxPlayers: patch.maxPlayers });
   }
   // The beginner court changed under its game in waiting (another court, coaching, switched off, teams):
   // that game is re-dealt under the new settings, or dropped. A game with a score on it stays.
@@ -553,7 +568,7 @@ sessionRoutes.patch("/sessions/:id/players/:pid", async (c) => {
       } else {
         await db.delete(sessionPlayers).where(eq(sessionPlayers.id, player.id));
       }
-      if (["draft", "open", "checkin"].includes(session.status)) await promoteWaitlist(db, session);
+      if (["draft", "open", "checkin"].includes(session.status)) await promoteWaitlist(c, db, session);
       break;
     }
     case "restore": {
@@ -567,6 +582,7 @@ sessionRoutes.patch("/sessions/:id/players/:pid", async (c) => {
     case "promote":
       if (player.status !== "waitlist") return c.json({ error: "Player isn't waitlisted" }, 400);
       await db.update(sessionPlayers).set({ status: "confirmed" }).where(eq(sessionPlayers.id, player.id));
+      if (["draft", "open", "checkin"].includes(session.status)) tellOffWaitlist(c, session.id, [player.id]);
       break;
     case "set_gender":
       await db.update(sessionPlayers).set({ gender: parseGender(body.gender) }).where(eq(sessionPlayers.id, player.id));
@@ -761,7 +777,7 @@ sessionRoutes.post("/sessions/:id/leave", async (c) => {
     .set({ status: "dropped", checkedInAt: null })
     .where(eq(sessionPlayers.id, me.id));
   await unpair(db, session.id, [me.id]);
-  await promoteWaitlist(db, session);
+  await promoteWaitlist(c, db, session);
   return c.json({ ok: true });
 });
 

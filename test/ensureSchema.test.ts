@@ -45,7 +45,7 @@ async function load() {
 
 /** Every table with every column the app expects. */
 const complete = () => {
-  const tables: Record<string, string[]> = { session_players: ["id"], game_sessions: ["id"], user: ["id"], rounds: ["id"] };
+  const tables: Record<string, string[]> = { session_players: ["id"], game_sessions: ["id"], user: ["id"], rounds: ["id"], wa_messages: ["id"] };
   for (const c of COLUMNS) tables[c.table].push(c.column);
   return tables;
 };
@@ -63,6 +63,25 @@ describe("ensureSchema", () => {
     await fresh.ensureSchema(db);
     await fresh.ensureSchema(db);
     expect(log.length).toBe(before);
+  });
+
+  it("creates a missing new table (WhatsApp log) and records its migration", async () => {
+    const tables = complete();
+    delete tables.wa_messages;
+    const { ensureSchema } = await load();
+    const { db, log } = fakeDb(tables);
+    await ensureSchema(db);
+    expect(log.some((l) => l.startsWith("CREATE TABLE IF NOT EXISTS wa_messages"))).toBe(true);
+    expect(log.filter((l) => l.startsWith("CREATE INDEX IF NOT EXISTS"))).toHaveLength(2);
+    expect(log.filter((l) => l.startsWith("INSERT OR IGNORE INTO d1_migrations"))).toHaveLength(1);
+    expect(log.some((l) => l.startsWith("ALTER"))).toBe(false);
+  });
+
+  it("leaves new tables alone on a database before 0001", async () => {
+    const { ensureSchema } = await load();
+    const { db, log } = fakeDb({});
+    await ensureSchema(db);
+    expect(log.some((l) => l.startsWith("CREATE"))).toBe(false);
   });
 
   it("adds what's missing and records the migration", async () => {
@@ -108,7 +127,7 @@ describe("ensureSchema", () => {
     const { ensureSchema } = await load();
     const { db, log } = fakeDb(tables, { noBatch: true });
     await ensureSchema(db);
-    expect(log.filter((l) => l.startsWith("PRAGMA"))).toHaveLength(4);
+    expect(log.filter((l) => l.startsWith("PRAGMA"))).toHaveLength(5);
   });
 
   it("a real failure is thrown and retried by the next request", async () => {
