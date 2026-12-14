@@ -63,7 +63,7 @@ export const COLUMNS: Column[] = [
   { migration: "0014_finals.sql", table: "game_sessions", column: "finals", type: NN0 },
   { migration: "0015_drop_round.sql", table: "game_sessions", column: "competitive_after_round", type: "integer NOT NULL DEFAULT 3" },
   { migration: "0016_max_newbies.sql", table: "game_sessions", column: "max_newbies", type: "integer" },
-  { migration: "0017_phone_sign_in.sql", table: "user", column: "phone_verified", type: NN0, after: NORMALIZE_US_PHONES },
+  { migration: "0018_phone_sign_in.sql", table: "user", column: "phone_verified", type: NN0, after: NORMALIZE_US_PHONES },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */
