@@ -1,3 +1,4 @@
+import { LegalFooter } from "../components/LegalFooter";
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { authClient } from "../lib/auth";
@@ -131,6 +132,7 @@ export function Landing() {
             Admin sign in
           </Link>
         </p>
+        <LegalFooter className="mt-3" />
       </footer>
     </div>
   );

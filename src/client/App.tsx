@@ -10,6 +10,8 @@ import { PrintSheetPage } from "./pages/PrintSheetPage";
 import { PlanPage } from "./pages/PlanPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { MembersPage } from "./pages/MembersPage";
+import { PrivacyPage, TermsPage } from "./pages/LegalPage";
+import { LegalFooter } from "./components/LegalFooter";
 import { firstName } from "./lib/format";
 
 export function Logo({ to = "/app" }: { to?: string }) {
@@ -61,6 +63,7 @@ function AppLayout() {
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6 pb-28">
         <Outlet />
+        <LegalFooter className="mt-10" />
       </main>
     </div>
   );
@@ -79,6 +82,8 @@ export function App() {
       <Route path="/board/:code" element={<ToJoin />} />
       <Route path="/print" element={<PrintSheetPage />} />
       <Route path="/plan" element={<PlanPage />} />
+      <Route path="/terms" element={<TermsPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
       <Route element={<AppLayout />}>
         <Route path="/app" element={<Home />} />
         <Route path="/app/sessions/:id" element={<SessionPage />} />
