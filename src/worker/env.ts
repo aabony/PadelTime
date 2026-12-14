@@ -17,4 +17,20 @@ export interface Env {
    * domain. Matched case-insensitively on sign-in; anyone else is a player.
    */
   ADMIN_EMAILS?: string;
+  // WhatsApp reminders (Meta WhatsApp Cloud API). All four are Cloudflare secrets;
+  // without the token and phone number id nothing is sent and the organizer sees "not connected".
+  /** Permanent system-user access token (whatsapp_business_messaging). */
+  WHATSAPP_TOKEN?: string;
+  /** The business number's Phone number ID from the app's API Setup page. */
+  WHATSAPP_PHONE_NUMBER_ID?: string;
+  /** App secret (App settings > Basic): checks that webhooks really come from Meta. */
+  WHATSAPP_APP_SECRET?: string;
+  /** Any string the organizer picks, typed into Meta's webhook setup too. */
+  WHATSAPP_VERIFY_TOKEN?: string;
+  /** Send each player a game reminder this many hours before the night starts ("0" or unset = off). */
+  WHATSAPP_AUTO_REMIND_HOURS?: string;
+  /** The organizer's time zone, for the time in messages, e.g. "America/New_York". */
+  TIME_ZONE?: string;
+  /** The app's public address, for links in messages sent outside a request (the hourly reminder check). */
+  APP_URL?: string;
 }

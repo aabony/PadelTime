@@ -12,6 +12,7 @@ import { groupRoutes } from "./groups";
 import { matchRoutes } from "./matches";
 import { publicRoutes } from "./publicRoutes";
 import { sessionRoutes } from "./sessions";
+import { whatsappRoutes } from "./whatsapp";
 
 export const api = new Hono<ApiCtx>();
 
@@ -53,3 +54,4 @@ api.route("/", adminRoutes);
 api.route("/", sessionRoutes);
 api.route("/", matchRoutes);
 api.route("/", publicRoutes);
+api.route("/", whatsappRoutes);

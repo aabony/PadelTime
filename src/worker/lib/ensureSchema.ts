@@ -66,6 +66,19 @@ export const COLUMNS: Column[] = [
   { migration: "0017_phone_sign_in.sql", table: "user", column: "phone_verified", type: NN0, after: NORMALIZE_US_PHONES },
 ];
 
+/** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */
+export const NEW_TABLES: { migration: string; table: string; statements: string[] }[] = [
+  {
+    migration: "0017_whatsapp.sql",
+    table: "wa_messages",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS wa_messages (id text PRIMARY KEY NOT NULL, session_id text, player_id text, user_id text, kind text NOT NULL, phone text NOT NULL, status text NOT NULL DEFAULT 'queued', wa_id text, error text, created_at integer NOT NULL, updated_at integer NOT NULL)",
+      "CREATE INDEX IF NOT EXISTS ix_wa_session ON wa_messages (session_id, kind)",
+      "CREATE INDEX IF NOT EXISTS ix_wa_wa_id ON wa_messages (wa_id)",
+    ],
+  },
+];
+
 export async function ensureSchema(db: Env["DB"]): Promise<void> {
   if (upToDate) return;
   await apply(db);
@@ -74,7 +87,8 @@ export async function ensureSchema(db: Env["DB"]): Promise<void> {
 
 /** The columns each table has now — one round trip, falling back to one per table. */
 async function existingColumns(db: Env["DB"]): Promise<Map<string, Set<string>>> {
-  const statements = TABLES.map((t) => db.prepare(`PRAGMA table_info(${t})`));
+  const names = [...TABLES, ...NEW_TABLES.map((t) => t.table)];
+  const statements = names.map((t) => db.prepare(`PRAGMA table_info(${t})`));
   let rows: { name: string }[][];
   try {
     rows = (await db.batch<{ name: string }>(statements)).map((r) => r.results);
@@ -82,19 +96,26 @@ async function existingColumns(db: Env["DB"]): Promise<Map<string, Set<string>>>
     rows = [];
     for (const s of statements) rows.push((await s.all<{ name: string }>()).results);
   }
-  return new Map(TABLES.map((t, i) => [t, new Set(rows[i].map((c) => c.name))]));
+  return new Map(names.map((t, i) => [t, new Set(rows[i].map((c) => c.name))]));
 }
 
 async function apply(db: Env["DB"]): Promise<void> {
   const have = await existingColumns(db);
+  const applied = new Set<string>();
+  // A whole new table: only once the original tables exist (a database before 0001 is left to the real migrations).
+  if ((have.get("game_sessions")?.size ?? 0) > 0) {
+    for (const t of NEW_TABLES) {
+      if ((have.get(t.table)?.size ?? 0) > 0) continue;
+      for (const sql of t.statements) await db.prepare(sql).run();
+      applied.add(t.migration);
+    }
+  }
   // A table with no columns doesn't exist yet (a database before 0001): leave it to the real migrations.
   const missing = COLUMNS.filter((c) => {
     const columns = have.get(c.table);
     return columns && columns.size > 0 && !columns.has(c.column);
   });
-  if (missing.length === 0) return;
 
-  const applied = new Set<string>();
   for (const c of missing) {
     try {
       await db.prepare(`ALTER TABLE ${c.table} ADD COLUMN ${c.column} ${c.type}`).run();
@@ -106,6 +127,7 @@ async function apply(db: Env["DB"]): Promise<void> {
     for (const statement of c.after ?? []) await db.prepare(statement).run();
     applied.add(c.migration);
   }
+  if (applied.size === 0) return;
   for (const name of applied) {
     try {
       await db.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES (?)").bind(name).run();

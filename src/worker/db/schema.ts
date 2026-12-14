@@ -272,3 +272,27 @@ export const scoreAudit = sqliteTable(
   },
   (t) => [index("ix_audit_session").on(t.sessionId)],
 );
+
+// WhatsApp messages the app sent (src/shared/whatsapp.ts), kept up to date by Meta's status webhooks.
+export const waMessages = sqliteTable(
+  "wa_messages",
+  {
+    id: text("id").primaryKey(),
+    /** The night it's about; null for a message not tied to one. No FK: the log outlives a deleted night. */
+    sessionId: text("session_id"),
+    playerId: text("player_id"),
+    userId: text("user_id"),
+    /** The template: game_reminder | waitlist_spot_open | payment_reminder. */
+    kind: text("kind").notNull(),
+    /** Digits with the country code, as sent to Meta. */
+    phone: text("phone").notNull(),
+    /** queued | sent | delivered | read | failed */
+    status: text("status").notNull().default("queued"),
+    /** Meta's message id (wamid…), to match the status webhooks. */
+    waId: text("wa_id"),
+    error: text("error"),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [index("ix_wa_session").on(t.sessionId, t.kind), index("ix_wa_wa_id").on(t.waId)],
+);
