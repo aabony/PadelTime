@@ -6,6 +6,7 @@ import { ensureSchema } from "./lib/ensureSchema";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./db/schema";
 import { previewFor } from "./lib/preview";
+import { sendDueReminders } from "./lib/whatsapp";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -70,4 +71,16 @@ app.onError((err, c) => {
 
 // Static assets (the React app) are served by the Workers runtime for all
 // non-/api routes — see "assets" in wrangler.jsonc (SPA fallback enabled).
-export default app;
+export default {
+  fetch: app.fetch,
+  // Every 15 minutes (wrangler.jsonc "triggers"): WhatsApp game reminders for nights starting soon.
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(
+      (async () => {
+        await ensureSchema(env.DB);
+        const sent = await sendDueReminders(env, drizzle(env.DB, { schema }));
+        if (sent > 0) console.log(`WhatsApp: sent ${sent} game reminder(s)`);
+      })().catch((e) => console.error("WhatsApp reminder check failed:", e)),
+    );
+  },
+} satisfies ExportedHandler<Env>;

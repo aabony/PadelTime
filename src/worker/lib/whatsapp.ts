@@ -9,7 +9,6 @@ import {
   nextStatus,
   reminderTargets,
   templateMessage,
-  waRecipient,
   whenText,
   type WaCandidate,
   type WaKind,
@@ -100,13 +99,16 @@ export async function candidatesFor(db: DB, sessionId: string, playerIds?: strin
   }));
 }
 
-/** Players who've already been sent this kind of message for this night (anything but a failed send). */
-export async function alreadySent(db: DB, sessionId: string, kind: WaKind): Promise<Set<string>> {
+/**
+ * Players who've already been sent this kind of message for this night. A failed send doesn't count, so
+ * the organizer's button tries them again; the automatic check passes `countFailed` so it tries once.
+ */
+export async function alreadySent(db: DB, sessionId: string, kind: WaKind, countFailed = false): Promise<Set<string>> {
   const rows = await db
     .select({ playerId: waMessages.playerId, status: waMessages.status })
     .from(waMessages)
     .where(and(eq(waMessages.sessionId, sessionId), eq(waMessages.kind, kind)));
-  return new Set(rows.filter((r) => r.playerId && r.status !== "failed").map((r) => r.playerId as string));
+  return new Set(rows.filter((r) => r.playerId && (countFailed || r.status !== "failed")).map((r) => r.playerId as string));
 }
 
 type Night = { id: string; name: string; startsAt: number | null; inviteCode: string };
@@ -161,7 +163,7 @@ export async function notifyOffWaitlist(env: Env, db: DB, sessionId: string, pla
     const [night] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId)).limit(1);
     if (!night) return;
     const players = await candidatesFor(db, sessionId, playerIds);
-    const { send } = reminderTargets(players, await alreadySent(db, sessionId, "waitlist_spot_open"));
+    const { send } = reminderTargets(players, await alreadySent(db, sessionId, "waitlist_spot_open", true));
     await sendToPlayers(env, db, night, "waitlist_spot_open", send, appUrl);
   } catch (e) {
     console.error("WhatsApp waitlist notice failed:", e);
@@ -179,7 +181,7 @@ export async function sendDueReminders(env: Env, db: DB, at = now()): Promise<nu
   let total = 0;
   for (const night of soon.filter((s) => dueForAutoReminder(s, at, hours))) {
     const players = await candidatesFor(db, night.id);
-    const { send } = reminderTargets(players, await alreadySent(db, night.id, "game_reminder"));
+    const { send } = reminderTargets(players, await alreadySent(db, night.id, "game_reminder", true));
     if (send.length === 0) continue;
     const { sent } = await sendToPlayers(env, db, night, "game_reminder", send, env.APP_URL || "https://padeltime.andrewabony.com");
     total += sent;
@@ -239,5 +241,3 @@ export async function applyStatuses(db: DB, updates: StatusUpdate[]): Promise<nu
   }
   return changed;
 }
-
-export { waRecipient };
