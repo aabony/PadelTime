@@ -1,13 +1,19 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { emailOTP } from "better-auth/plugins";
+import { emailOTP, phoneNumber } from "better-auth/plugins";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./db/schema";
 import type { Env } from "./env";
 import { sendOtpEmail } from "./lib/email";
+import { checkPhoneVerification, startPhoneVerification, twilioVerifyConfig } from "./lib/sms";
+import { canTextSignInCode, phoneAccountEmail } from "../shared/phone";
 
-// Passwordless auth: a 6-digit one-time code emailed on every sign-in.
-// First-time emails auto-create an account; the client then collects the
+// Passwordless auth: a 6-digit one-time code, texted to a phone (the main way
+// in) or emailed (the backup). Phone codes come from Twilio Verify, which
+// makes and checks the code itself; without Twilio secrets (local dev) Better
+// Auth's own code is used and logged. A phone signs in to the account whose
+// profile already has that number, so existing players keep their history.
+// First-time phones and emails auto-create an account; the client then collects the
 // player profile (name, phone, DOB, gender, level — src/shared/profile.ts) via
 // PUT /api/me/profile. OTPs live in the existing `verification` table.
 // Who is an admin (may run tournaments) comes from ADMIN_EMAILS, see
@@ -23,9 +29,14 @@ import { sendOtpEmail } from "./lib/email";
 // client disconnecting.
 export function makeAuth(env: Env, origin: string, waitUntil?: (p: Promise<unknown>) => void) {
   const db = drizzle(env.DB, { schema });
+  const twilio = twilioVerifyConfig(env);
   return betterAuth({
     baseURL: origin,
-    advanced: waitUntil ? { backgroundTasks: { handler: waitUntil } } : undefined,
+    advanced: {
+      ...(waitUntil ? { backgroundTasks: { handler: waitUntil } } : {}),
+      // Rate limits count per visitor: Cloudflare puts the real address in this header.
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+    },
     secret: env.BETTER_AUTH_SECRET || "insecure-dev-secret-change-me",
     database: drizzleAdapter(db, {
       provider: "sqlite",
@@ -37,6 +48,28 @@ export function makeAuth(env: Env, origin: string, waitUntil?: (p: Promise<unkno
       },
     }),
     plugins: [
+      phoneNumber({
+        otpLength: 6,
+        expiresIn: 600, // 10 minutes, like Twilio Verify's own codes
+        allowedAttempts: 5,
+        // The number already on the profile ("+15129923681") is the sign-in identity.
+        schema: { user: { fields: { phoneNumber: "phone", phoneNumberVerified: "phoneVerified" } } },
+        phoneNumberValidator: (phone) => canTextSignInCode(phone),
+        async sendOTP({ phoneNumber: phone, code }) {
+          if (twilio) {
+            await startPhoneVerification(twilio, phone);
+          } else {
+            console.log(`[dev] sign-in code for ${phone}: ${code}`);
+          }
+        },
+        // With Twilio, Twilio's code is the real one; Better Auth's (never sent) is ignored.
+        verifyOTP: twilio ? ({ phoneNumber: phone, code }) => checkPhoneVerification(twilio, phone, code) : undefined,
+        signUpOnVerification: {
+          getTempEmail: (phone) => phoneAccountEmail(phone),
+          // The profile form asks for the real name before anything else.
+          getTempName: () => "",
+        },
+      }),
       emailOTP({
         otpLength: 6,
         expiresIn: 600, // 10 minutes
@@ -46,6 +79,16 @@ export function makeAuth(env: Env, origin: string, waitUntil?: (p: Promise<unkno
         },
       }),
     ],
+    // Texts cost money, so asking for phone codes is limited per visitor when
+    // Better Auth's rate limiting is on. Loose enough for a group registering
+    // at once on the venue's wifi (one address); Twilio Verify also caps codes
+    // per number and screens fraud, and only listed countries can get one.
+    rateLimit: {
+      customRules: {
+        "/phone-number/send-otp": { window: 60, max: 10 },
+        "/phone-number/verify": { window: 60, max: 20 },
+      },
+    },
     session: {
       // Phone-first, played weekly: regulars should rarely see the code screen.
       expiresIn: 60 * 60 * 24 * 90, // 90 days

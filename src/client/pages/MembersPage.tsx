@@ -4,7 +4,7 @@ import { Api, useLoad } from "../lib/api";
 import { Badge, Button, Card, EmptyState, ErrorNote, Field, FieldGroup, Input, Modal, PageSpinner, cls } from "../components/ui";
 import { GenderToggle } from "../components/GenderSelect";
 import { PhoneField } from "../components/PhoneField";
-import { formatPhone, normalizePhone } from "../../shared/phone";
+import { formatPhone, normalizePhone, realEmail } from "../../shared/phone";
 import { LevelToggle } from "../components/LevelSelect";
 import type { Gender } from "../../shared/genders";
 import { genderMeta } from "../../shared/genders";
@@ -188,7 +188,7 @@ export function MembersPage() {
         {deleting && (
           <div className="space-y-4">
             <p className="text-sm text-ink">
-              Delete <b className="text-navy">{deleting.name.trim() || deleting.email}</b> ({deleting.email})?
+              Delete <b className="text-navy">{deleting.name.trim() || realEmail(deleting.email) || formatPhone(deleting.phone)}</b> ({realEmail(deleting.email) || formatPhone(deleting.phone)})?
             </p>
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
               <li>Their account, profile and sign-in are removed. They'd have to register again.</li>
@@ -205,7 +205,7 @@ export function MembersPage() {
                 Cancel
               </Button>
               <Button variant="danger" className="flex-1" busy={deleteBusy} onClick={() => void confirmDelete()}>
-                Delete {(deleting.name.trim() || deleting.email).split(" ")[0]}
+                Delete {(deleting.name.trim() || realEmail(deleting.email) || formatPhone(deleting.phone)).split(" ")[0]}
               </Button>
             </div>
           </div>
@@ -239,7 +239,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
   return (
     <Card className="p-4!">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <p className="min-w-0 truncate text-base font-black text-navy">{m.name.trim() || m.email}</p>
+        <p className="min-w-0 truncate text-base font-black text-navy">{m.name.trim() || realEmail(m.email) || formatPhone(m.phone)}</p>
         {gender && (
           <span title={gender.label} aria-label={gender.label}>
             {gender.emoji}
@@ -256,9 +256,11 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
       </div>
 
       <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <a href={`mailto:${m.email}`} className="min-w-0 truncate font-semibold text-royal hover:text-royal-dark">
-          {m.email}
-        </a>
+        {realEmail(m.email) && (
+          <a href={`mailto:${m.email}`} className="min-w-0 truncate font-semibold text-royal hover:text-royal-dark">
+            {m.email}
+          </a>
+        )}
         {m.phone && (
           <a href={`tel:${normalizePhone(m.phone)}`} className="font-semibold text-royal hover:text-royal-dark">
             {formatPhone(m.phone)}
@@ -291,7 +293,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
           <button
             type="button"
             onClick={onEdit}
-            aria-label={`Edit ${m.name.trim() || m.email}`}
+            aria-label={`Edit ${m.name.trim() || realEmail(m.email) || formatPhone(m.phone)}`}
             className="rounded-full px-2.5 py-1 text-xs font-semibold text-royal hover:bg-royal-soft"
           >
             ✏️ Edit
@@ -301,7 +303,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
             <button
               type="button"
               onClick={onDelete}
-              aria-label={`Delete ${m.name.trim() || m.email}`}
+              aria-label={`Delete ${m.name.trim() || realEmail(m.email) || formatPhone(m.phone)}`}
               className="rounded-full px-2.5 py-1 text-xs font-semibold text-rose-dark hover:bg-rose-soft"
             >
               🗑 Delete
@@ -365,9 +367,13 @@ function MemberEditForm({ m, onCancel, onSaved }: { m: MemberRow; onCancel: () =
           <Input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} />
         </Field>
       </div>
-      <Field label="Email" hint="How they sign in — it can't be changed here.">
-        <Input value={m.email} readOnly className="bg-canvas text-muted" />
-      </Field>
+      {realEmail(m.email) ? (
+        <Field label="Email" hint="How they sign in — it can't be changed here.">
+          <Input value={m.email} readOnly className="bg-canvas text-muted" />
+        </Field>
+      ) : (
+        <p className="text-sm text-muted">Signs in with a code texted to their phone.</p>
+      )}
       <FieldGroup label="Phone">
         <PhoneField value={form.phone} onChange={(phone) => set("phone", phone)} />
       </FieldGroup>

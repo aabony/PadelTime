@@ -25,12 +25,14 @@ export const publicRoutes = new Hono<ApiCtx>();
 publicRoutes.get("/dev/otp", async (c) => {
   if (c.env.DEV_MODE !== "1") return c.json({ error: "Not found" }, 404);
   const email = (c.req.query("email") ?? "").toLowerCase();
-  if (!email) return c.json({ error: "email required" }, 400);
+  // Phone codes are stored under the number itself ("+15125550123"); a "+" in a query string arrives as a space.
+  const phone = (c.req.query("phone") ?? "").trim().replace(/^(\d)/, "+$1");
+  if (!email && !phone) return c.json({ error: "email or phone required" }, 400);
   const db = c.get("db");
   const [row] = await db
     .select()
     .from(verification)
-    .where(like(verification.identifier, `%otp%${email}%`))
+    .where(phone ? eq(verification.identifier, phone) : like(verification.identifier, `%otp%${email}%`))
     .orderBy(desc(verification.createdAt))
     .limit(1);
   if (!row) return c.json({ error: "No code found" }, 404);
