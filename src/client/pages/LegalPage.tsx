@@ -1,0 +1,174 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { Logo } from "../App";
+import { LegalFooter } from "../components/LegalFooter";
+import { LEGAL } from "../../shared/legal";
+
+const { product: P, company: C, contactEmail: EMAIL } = LEGAL;
+
+function H({ children }: { children: ReactNode }) {
+  return <h2 className="mt-8 mb-2 text-lg font-black text-navy">{children}</h2>;
+}
+
+const Mail = () => (
+  <a className="font-semibold text-royal" href={`mailto:${EMAIL}`}>
+    {EMAIL}
+  </a>
+);
+
+function Shell({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-canvas">
+      <header className="border-b border-line bg-white">
+        <div className="mx-auto flex max-w-3xl items-center px-4 py-3">
+          <Logo to="/" />
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl px-5 py-8">
+        <article className="rounded-3xl bg-white p-6 text-sm leading-relaxed text-ink shadow-sm sm:p-8 [&_li]:mt-1 [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5">
+          <h1 className="text-2xl font-black text-navy">{title}</h1>
+          <p className="text-xs text-muted">
+            Last updated {LEGAL.updated}. {P} is operated by {C}.
+          </p>
+          {children}
+        </article>
+        <LegalFooter className="mt-6" />
+      </main>
+    </div>
+  );
+}
+
+export function TermsPage() {
+  return (
+    <Shell title="Terms of Service">
+      <p>
+        These terms cover your use of {P} ({LEGAL.site}), an app for signing up to and running padel game nights. {P} is
+        operated by {C} ("we", "us"). By creating an account or joining a game night you agree to these terms.
+      </p>
+
+      <H>Your account</H>
+      <ul>
+        <li>Give your real name and a phone number and email you control. You're responsible for what happens under your account.</li>
+        <li>You must be at least 13 to use {P}. Players under 18 need a parent or guardian's permission.</li>
+        <li>We may suspend or remove accounts that misuse the app, harass other players or break these terms.</li>
+      </ul>
+
+      <H>Game nights</H>
+      <ul>
+        <li>Organizers set the details of each night: time, place, format, price and rules. {P} helps run the night but doesn't own or operate the courts.</li>
+        <li>Spots, waitlists, pairings and standings are worked out by the app and the organizer and can change on the night.</li>
+        <li>Padel is a physical sport. You play at your own risk and are responsible for your own health, gear and conduct on court. Follow the venue's rules.</li>
+      </ul>
+
+      <H>Payments</H>
+      <p>
+        Where a night has a fee, you pay the organizer directly through services such as Venmo, Cash App or Zelle. Those
+        services' own terms apply to the payment. {P} only records whether a payment was marked sent or confirmed. Refunds
+        are up to the organizer of that night.
+      </p>
+
+      <H>Text and WhatsApp messages</H>
+      <p>
+        By adding your phone number you agree that {P} may send you messages about your account and the game nights you sign
+        up for: sign-in codes, game reminders, waitlist updates and payment reminders. These go by text message (SMS) or
+        WhatsApp. How many you get depends on how many nights you join, usually a few a week at most. Message and data rates
+        may apply. Reply STOP to a text to stop texts, or email <Mail /> to stop WhatsApp messages. We don't send marketing
+        messages, and your number isn't shared for anyone else's marketing.
+      </p>
+
+      <H>Acceptable use</H>
+      <p>
+        Don't misuse the app: no fake accounts, entering false scores on purpose, trying to get into other people's accounts,
+        or interfering with how the app runs.
+      </p>
+
+      <H>The app itself</H>
+      <ul>
+        <li>{P} is provided "as is". We work to keep it running and accurate but can't promise it will always be available or error-free.</li>
+        <li>To the fullest extent the law allows, {C} isn't liable for indirect or consequential losses, or for injuries, disputes or losses at game nights, and our total liability to you is limited to the amount you paid us, if any, in the last 12 months.</li>
+        <li>We may change the app or these terms. If we make an important change, we'll update the date above and let you know in the app.</li>
+      </ul>
+
+      <H>Contact</H>
+      <p>
+        Questions about these terms: <Mail />. See also our{" "}
+        <Link to="/privacy" className="font-semibold text-royal">
+          Privacy Policy
+        </Link>
+        .
+      </p>
+    </Shell>
+  );
+}
+
+export function PrivacyPage() {
+  return (
+    <Shell title="Privacy Policy">
+      <p>
+        This policy explains what {P} collects, why, and the choices you have. {P} is operated by {C}. We collect only
+        what's needed to run game nights, and we don't sell your information.
+      </p>
+
+      <H>What we collect</H>
+      <ul>
+        <li><b>Profile:</b> your first and last name, email, phone number, date of birth, gender, playing level and (optionally) your Playtomic level.</li>
+        <li><b>Game nights:</b> which nights you sign up for, check-ins, partners, scores, results and standings.</li>
+        <li><b>Payments:</b> where a night tracks payments, whether you've marked yours sent and whether it was confirmed, with the amount and payment code. We never see or store bank or card details.</li>
+        <li><b>Messages:</b> a log of the reminders we send you and whether they were delivered or read.</li>
+        <li><b>Technical:</b> sign-in sessions and basic logs (such as IP address and browser) to keep the app secure and working.</li>
+      </ul>
+
+      <H>How we use it</H>
+      <ul>
+        <li>To sign you in and keep your account secure.</li>
+        <li>To run game nights: spots, waitlists, balanced pairings by level and gender, scores and standings.</li>
+        <li>To send you sign-in codes, game reminders, waitlist updates and payment reminders by text, WhatsApp or email.</li>
+        <li>To fix problems and improve the app.</li>
+      </ul>
+
+      <H>Who can see it</H>
+      <ul>
+        <li><b>Other players</b> see your name and your games, scores and standings on nights you play.</li>
+        <li><b>Organizers</b> of a night you join also see your level, gender and phone number, to run the night and contact you.</li>
+        <li>Your date of birth, email and phone number are never shown to other players.</li>
+      </ul>
+
+      <H>Services we use</H>
+      <p>
+        We use a few providers that process data on our behalf, only to run {P}: Cloudflare (hosting and database), Twilio
+        (text-message sign-in codes), Meta's WhatsApp Business Platform (WhatsApp reminders) and Resend (email sign-in
+        codes). Each handles your data under its own privacy terms. We may also share information if the law requires it.
+      </p>
+
+      <H>How long we keep it</H>
+      <p>
+        We keep your account and game history while your account is active, so results and standings stay complete. When you
+        ask us to delete your account, we delete your profile and contact details. Scores from nights already played may be
+        kept without your contact details, so other players' standings stay correct.
+      </p>
+
+      <H>Your choices</H>
+      <ul>
+        <li>Edit your profile any time from your name at the top of the app.</li>
+        <li>Stop texts by replying STOP. Stop WhatsApp messages by emailing us.</li>
+        <li>Ask for a copy of your data, a correction or deletion by emailing <Mail />. We'll respond within 30 days.</li>
+      </ul>
+
+      <H>Children</H>
+      <p>
+        {P} isn't meant for children under 13, and we don't knowingly collect their information. If you think a child under
+        13 has signed up, email us and we'll delete the account.
+      </p>
+
+      <H>Changes and contact</H>
+      <p>
+        If we change this policy, we'll update the date above and let you know in the app for important changes. Questions:{" "}
+        <Mail />. See also our{" "}
+        <Link to="/terms" className="font-semibold text-royal">
+          Terms of Service
+        </Link>
+        .
+      </p>
+    </Shell>
+  );
+}

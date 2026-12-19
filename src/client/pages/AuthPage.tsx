@@ -254,6 +254,19 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           )}
         </Card>
         {step === "start" && (
+          <p className="mt-3 text-center text-xs text-faint">
+            By continuing you agree to the{" "}
+            <Link to="/terms" className="font-semibold text-muted hover:text-royal">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link to="/privacy" className="font-semibold text-muted hover:text-royal">
+              Privacy Policy
+            </Link>
+            , including texts and WhatsApp messages about your games.
+          </p>
+        )}
+        {step === "start" && (
           <p className="mt-4 text-center text-xs text-faint">
             {copy.foot("email or number")}
             {mode === "admin" && (
