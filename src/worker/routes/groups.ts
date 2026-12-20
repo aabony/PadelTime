@@ -11,6 +11,7 @@ import { normalizeNewbieCap } from "../../shared/newbieCap";
 import { gameSessions, groupMembers, groups, matches, playerResults, rounds, sessionPlayers, user } from "../db/schema";
 import type { DB } from "../lib/detail";
 import { isGroupOrganizer, loadPlayersFor, loadRoundsFor } from "../lib/detail";
+import { PHONE_TAKEN, phoneTakenByAnother } from "../lib/phoneOwner";
 import { asInt, inviteCode, newId, now, trimmed } from "../lib/util";
 import type { ApiCtx, AuthedUser } from "./context";
 
@@ -231,9 +232,13 @@ groupRoutes.put("/me/profile", async (c) => {
   const result = validateProfile(body);
   if (!result.ok) return c.json({ error: result.error }, 400);
   const p = result.profile;
+  const phoneChanged = p.phone !== u.phone;
+  if (phoneChanged && (await phoneTakenByAnother(db, p.phone, u.id))) return c.json({ error: PHONE_TAKEN }, 400);
   await db
     .update(user)
     .set({
+      // A new number hasn't been confirmed by a texted code yet.
+      ...(phoneChanged ? { phoneVerified: false } : {}),
       name: displayName(p),
       firstName: p.firstName,
       lastName: p.lastName,
