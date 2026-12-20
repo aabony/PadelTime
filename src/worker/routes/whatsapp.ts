@@ -7,6 +7,7 @@ import {
   applyStatuses,
   autoRemindHours,
   candidatesFor,
+  registerNumber,
   sendToPlayers,
   statusUpdates,
   validSignature,
@@ -107,4 +108,16 @@ whatsappRoutes.post("/sessions/:id/whatsapp/remind", async (c) => {
   const { send, noPhone, alreadySent: skipped } = reminderTargets(players, await alreadySent(db, session.id, "game_reminder"), body.again === true);
   const result = await sendToPlayers(c.env, db, session, "game_reminder", send, new URL(c.req.url).origin);
   return c.json({ ...result, noPhone: noPhone.map((p) => p.name), alreadySent: skipped.length });
+});
+
+// Admins: switch the business number on for sending (fixes 133010 "Account not registered").
+whatsappRoutes.post("/whatsapp/register", async (c) => {
+  const u = c.get("user");
+  if (!u) return c.json({ error: "Sign in required" }, 401);
+  if (!u.isAdmin) return c.json({ error: "Admins only" }, 403);
+  const body = (await c.req.json().catch(() => ({}))) as { pin?: unknown };
+  const pin = typeof body.pin === "string" ? body.pin.trim() : "";
+  const r = await registerNumber(c.env, pin);
+  if (!r.ok) return c.json({ error: `Meta said ${r.error}` }, 400);
+  return c.json({ ok: true });
 });
