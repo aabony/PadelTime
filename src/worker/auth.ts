@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP, phoneNumber } from "better-auth/plugins";
 import { drizzle } from "drizzle-orm/d1";
@@ -55,12 +56,19 @@ export function makeAuth(env: Env, origin: string, waitUntil?: (p: Promise<unkno
         // The number already on the profile ("+15129923681") is the sign-in identity.
         schema: { user: { fields: { phoneNumber: "phone", phoneNumberVerified: "phoneVerified" } } },
         phoneNumberValidator: (phone) => canTextSignInCode(phone),
-        async sendOTP({ phoneNumber: phone, code }) {
-          if (twilio) {
-            await startPhoneVerification(twilio, phone);
-          } else {
-            console.log(`[dev] sign-in code for ${phone}: ${code}`);
+        // Not async on purpose: Better Auth runs a returned promise in the
+        // background, where a failure never reaches the player. A missing
+        // Twilio setup throws right here, so the sign-in screen says so
+        // instead of waiting for a text that will never come.
+        sendOTP({ phoneNumber: phone, code }) {
+          if (twilio) return startPhoneVerification(twilio, phone);
+          if (env.DEV_MODE !== "1") {
+            console.error("Phone sign-in: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN or TWILIO_VERIFY_SERVICE_SID is missing");
+            throw new APIError("SERVICE_UNAVAILABLE", {
+              message: "Text codes aren't working right now. Sign in with your email instead.",
+            });
           }
+          console.log(`[dev] sign-in code for ${phone}: ${code}`);
         },
         // With Twilio, Twilio's code is the real one; Better Auth's (never sent) is ignored.
         verifyOTP: twilio ? ({ phoneNumber: phone, code }) => checkPhoneVerification(twilio, phone, code) : undefined,
