@@ -10,7 +10,7 @@ import {
   whenText,
   type WaCandidate,
 } from "../src/shared/whatsapp";
-import { autoRemindHours, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
+import { autoRemindHours, registerNumber, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
 import type { Env } from "../src/worker/env";
 
 const env = { WHATSAPP_TOKEN: "tok", WHATSAPP_PHONE_NUMBER_ID: "123" } as Env;
@@ -160,5 +160,24 @@ describe("webhook signature", () => {
     expect(await validSignature("other", body, `sha256=${hex}`)).toBe(false);
     expect(await validSignature("shh", body + " ", `sha256=${hex}`)).toBe(false);
     expect(await validSignature("shh", body, null)).toBe(false);
+  });
+});
+
+describe("connecting the number", () => {
+  it("registers with Meta using the saved number and the PIN", async () => {
+    let seen: { url: string; body: string } | null = null;
+    const fetcher = (async (url: string, init: RequestInit) => {
+      seen = { url, body: String(init.body) };
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    }) as unknown as typeof fetch;
+    expect(await registerNumber(env, "123456", fetcher)).toEqual({ ok: true });
+    expect(seen!.url).toBe("https://graph.facebook.com/v23.0/123/register");
+    expect(JSON.parse(seen!.body)).toEqual({ messaging_product: "whatsapp", pin: "123456" });
+  });
+
+  it("refuses a bad PIN and passes on Meta's reason", async () => {
+    expect((await registerNumber(env, "12ab")).ok).toBe(false);
+    const fetcher = (async () => new Response(JSON.stringify({ error: { code: 133005, message: "Two step verification PIN Mismatch" } }), { status: 400 })) as unknown as typeof fetch;
+    expect(await registerNumber(env, "654321", fetcher)).toEqual({ ok: false, error: "133005: Two step verification PIN Mismatch" });
   });
 });

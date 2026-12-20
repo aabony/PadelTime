@@ -70,6 +70,30 @@ export async function sendTemplate(
   return { ok: false, error: problem.slice(0, 300) };
 }
 
+/**
+ * Switch the business number on for the Cloud API (POST /{phone-number-id}/register).
+ * Meta needs this once after a number is added; until then every send fails with 133010
+ * "Account not registered". The PIN becomes (or must match) the number's two-step PIN.
+ */
+export async function registerNumber(env: Env, pin: string, fetcher: typeof fetch = fetch): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!whatsappConfigured(env)) return { ok: false, error: "WhatsApp isn't connected yet" };
+  if (!/^\d{6}$/.test(pin)) return { ok: false, error: "The PIN must be 6 digits" };
+  try {
+    const res = await fetcher(`https://graph.facebook.com/${GRAPH_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/register`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", pin }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = (await res.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string; code?: number; error_data?: { details?: string } } };
+    if (res.ok && data.success !== false) return { ok: true };
+    const e = data.error;
+    return { ok: false, error: e ? `${e.code ?? res.status}: ${e.error_data?.details || e.message || "error"}` : `HTTP ${res.status}` };
+  } catch (e) {
+    return { ok: false, error: String((e as Error)?.message ?? e) };
+  }
+}
+
 /** The night's roster with each player's phone and first name, as reminder candidates. */
 export async function candidatesFor(db: DB, sessionId: string, playerIds?: string[]): Promise<WaCandidate[]> {
   const where = playerIds

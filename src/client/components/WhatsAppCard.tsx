@@ -118,6 +118,7 @@ function Body({
           </ul>
         </details>
       )}
+      {failed.some((m) => m.error?.startsWith("133010")) && <ConnectNumber />}
       {data.noPhone.length > 0 && (
         <p className="text-xs text-faint">No phone number on file: {data.noPhone.join(", ")}</p>
       )}
@@ -126,6 +127,54 @@ function Body({
           Also sent: {others.map((m) => `${WA_TEMPLATES[m.kind]?.label ?? m.kind} to ${m.name} (${m.status})`).join(" · ")}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Shown when Meta says the business number isn't registered yet (133010): one tap to switch it on. */
+function ConnectNumber() {
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (done) return <p className="text-sm font-semibold text-mint-dark">✓ Number connected. Tap "Send reminder" to try again.</p>;
+  return (
+    <div className="rounded-2xl bg-amber-soft p-3 text-sm">
+      <p className="font-semibold text-amber-dark">Your WhatsApp number isn't switched on for sending yet.</p>
+      <p className="mt-1 text-xs text-muted">
+        Enter the 6-digit PIN you set when adding the number in Meta (or pick a new one if you didn't set one), then tap Connect.
+      </p>
+      <div className="mt-2 flex gap-2">
+        <input
+          aria-label="WhatsApp PIN"
+          inputMode="numeric"
+          maxLength={6}
+          value={pin}
+          onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+          className="w-28 rounded-xl border border-line bg-white px-3 py-2 font-mono tracking-widest"
+          placeholder="••••••"
+        />
+        <Button
+          size="sm"
+          busy={busy}
+          disabled={pin.length !== 6}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              await Api.registerWhatsApp(pin);
+              setDone(true);
+            } catch (e) {
+              setError((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Connect number
+        </Button>
+      </div>
+      <ErrorNote message={error} />
     </div>
   );
 }

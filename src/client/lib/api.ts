@@ -102,6 +102,7 @@ export const Api = {
   deleteSession: (id: string) => req(`/sessions/${id}`, { method: "DELETE" }),
   sessionAction: (id: string, action: string) => req(`/sessions/${id}/status`, post({ action })),
   whatsapp: (id: string) => req<WhatsAppSummary>(`/sessions/${id}/whatsapp`),
+  registerWhatsApp: (pin: string) => req<{ ok: true }>("/whatsapp/register", post({ pin })),
   sendReminder: (id: string, again = false) =>
     req<{ sent: number; failed: { name: string; error: string }[]; noPhone: string[]; alreadySent: number }>(
       `/sessions/${id}/whatsapp/remind`,
