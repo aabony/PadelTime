@@ -133,7 +133,7 @@ describe("sending", () => {
     expect((seen!.init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
   });
 
-  it("a rejected template fails at once with Meta's reason", async () => {
+  it("a missing template is tried in both English codes, then fails with Meta's reason", async () => {
     let calls = 0;
     const fetcher = (async () => {
       calls++;
@@ -141,7 +141,7 @@ describe("sending", () => {
     }) as unknown as typeof fetch;
     const r = await sendTemplate(env, "15550000001", "game_reminder", ["A", "B", "C", "D"], fetcher);
     expect(r).toEqual({ ok: false, error: "132001: Template name does not exist in the translation" });
-    expect(calls).toBe(1);
+    expect(calls).toBe(2); // once in en_US, once in plain "en", no retries
   });
 
   it("does nothing until WhatsApp is connected", async () => {
@@ -179,5 +179,28 @@ describe("connecting the number", () => {
     expect((await registerNumber(env, "12ab")).ok).toBe(false);
     const fetcher = (async () => new Response(JSON.stringify({ error: { code: 133005, message: "Two step verification PIN Mismatch" } }), { status: 400 })) as unknown as typeof fetch;
     expect(await registerNumber(env, "654321", fetcher)).toEqual({ ok: false, error: "133005: Two step verification PIN Mismatch" });
+  });
+});
+
+describe("template language", () => {
+  it("falls back to plain English when the template isn't in English (US)", async () => {
+    const langs: string[] = [];
+    const fetcher = (async (_url: string, init: RequestInit) => {
+      const lang = JSON.parse(String(init.body)).template.language.code;
+      langs.push(lang);
+      if (lang === "en_US") return new Response(JSON.stringify({ error: { code: 132001, error_data: { details: "template name (waitlist_spot_open) does not exist in en_US" } } }), { status: 404 });
+      return new Response(JSON.stringify({ messages: [{ id: "wamid.en" }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    expect(await sendTemplate(env, "15550000001", "waitlist_spot_open", ["A", "B", "C", "D"], fetcher)).toEqual({ ok: true, waId: "wamid.en" });
+    expect(langs).toEqual(["en_US", "en"]);
+    // Remembered: the next send goes straight to "en".
+    langs.length = 0;
+    await sendTemplate(env, "15550000002", "waitlist_spot_open", ["A", "B", "C", "D"], fetcher);
+    expect(langs).toEqual(["en"]);
+  });
+
+  it("reports Meta's error when neither language has the template", async () => {
+    const fetcher = (async () => new Response(JSON.stringify({ error: { code: 132001, error_data: { details: "template name (payment_reminder) does not exist in en" } } }), { status: 404 })) as unknown as typeof fetch;
+    expect(await sendTemplate(env, "15550000001", "payment_reminder", ["A", "B", "C", "D"], fetcher)).toEqual({ ok: false, error: "132001: template name (payment_reminder) does not exist in en" });
   });
 });

@@ -20,8 +20,9 @@ export type WaKind = keyof typeof WA_TEMPLATES;
 export const WA_KINDS = Object.keys(WA_TEMPLATES) as WaKind[];
 export const isWaKind = (v: unknown): v is WaKind => typeof v === "string" && v in WA_TEMPLATES;
 
-/** Template language registered in Meta. */
+/** Template language registered in Meta: "English (US)", or plain "English" if that's how it was created. */
 export const WA_LANGUAGE = "en_US";
+export const WA_LANGUAGES = ["en_US", "en"] as const;
 
 /** Our status for one message: queued here, then Meta's sent → delivered → read, or failed. */
 export type WaStatus = "queued" | "sent" | "delivered" | "read" | "failed";
@@ -74,7 +75,7 @@ export function cleanParam(s: string): string {
 }
 
 /** The JSON body for POST /{phone-number-id}/messages. */
-export function templateMessage(to: string, kind: WaKind, values: [string, string, string, string]) {
+export function templateMessage(to: string, kind: WaKind, values: [string, string, string, string], language: string = WA_LANGUAGE) {
   return {
     messaging_product: "whatsapp",
     recipient_type: "individual",
@@ -82,7 +83,7 @@ export function templateMessage(to: string, kind: WaKind, values: [string, strin
     type: "template",
     template: {
       name: kind,
-      language: { code: WA_LANGUAGE },
+      language: { code: language },
       components: [{ type: "body", parameters: values.map((text) => ({ type: "text", text: cleanParam(text) })) }],
     },
   };
