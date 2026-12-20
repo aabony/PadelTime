@@ -9,6 +9,7 @@ import {
   nextStatus,
   reminderTargets,
   templateMessage,
+  WA_LANGUAGES,
   whenText,
   type WaCandidate,
   type WaKind,
@@ -34,6 +35,9 @@ export const autoRemindHours = (env: Env): number => {
 export type SendResult = { ok: true; waId: string } | { ok: false; error: string };
 
 /** One template message. Retries once on a rate limit or a Meta hiccup; a bad number or template fails straight away. */
+/** The template language that last worked for each template (per isolate), so the fallback is tried once. */
+const workingLanguage = new Map<WaKind, string>();
+
 export async function sendTemplate(
   env: Env,
   to: string,
@@ -42,9 +46,33 @@ export async function sendTemplate(
   fetcher: typeof fetch = fetch,
 ): Promise<SendResult> {
   if (!whatsappConfigured(env)) return { ok: false, error: "WhatsApp isn't connected yet" };
+  const known = workingLanguage.get(kind);
+  const languages = known ? [known, ...WA_LANGUAGES.filter((l) => l !== known)] : [...WA_LANGUAGES];
+  let result: SendResult & { code?: number } = { ok: false, error: "not sent" };
+  for (const language of languages) {
+    result = await sendOnce(env, to, kind, values, language, fetcher);
+    if (result.ok) {
+      workingLanguage.set(kind, language);
+      return result;
+    }
+    // 132001: no template by that name in that language: try the template's other English code.
+    if (result.code !== 132001) break;
+  }
+  return { ok: false, error: result.ok ? "" : result.error };
+}
+
+async function sendOnce(
+  env: Env,
+  to: string,
+  kind: WaKind,
+  values: [string, string, string, string],
+  language: string,
+  fetcher: typeof fetch,
+): Promise<SendResult & { code?: number }> {
   const url = `https://graph.facebook.com/${GRAPH_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`;
-  const body = JSON.stringify(templateMessage(to, kind, values));
+  const body = JSON.stringify(templateMessage(to, kind, values, language));
   let problem = "";
+  let code: number | undefined;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
       const res = await fetcher(url, {
@@ -60,6 +88,7 @@ export async function sendTemplate(
       const waId = data.messages?.[0]?.id;
       if (res.ok && waId) return { ok: true, waId };
       const e = data.error;
+      code = e?.code;
       problem = e ? `${e.code ?? res.status}: ${e.error_data?.details || e.message || "error"}` : `HTTP ${res.status}`;
       if (res.status !== 429 && res.status < 500) break;
     } catch (e) {
@@ -67,7 +96,7 @@ export async function sendTemplate(
     }
     if (attempt < MAX_ATTEMPTS) await new Promise((r) => setTimeout(r, 800));
   }
-  return { ok: false, error: problem.slice(0, 300) };
+  return { ok: false, error: problem.slice(0, 300), code };
 }
 
 /**
@@ -83,7 +112,7 @@ export async function registerNumber(env: Env, pin: string, fetcher: typeof fetc
       method: "POST",
       headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", pin }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(45000),
     });
     const data = (await res.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string; code?: number; error_data?: { details?: string } } };
     if (res.ok && data.success !== false) return { ok: true };
