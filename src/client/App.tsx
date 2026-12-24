@@ -17,7 +17,7 @@ import { firstName } from "./lib/format";
 export function Logo({ to = "/app" }: { to?: string }) {
   return (
     <Link to={to} className="flex items-center gap-2 font-black tracking-tight text-navy">
-      <img src="/icon.svg" alt="" className="size-6" />
+      <img src="/icon.svg" alt="" className="size-8" />
       <span className="text-lg">
         BH <span className="text-royal">Padel</span>
       </span>
