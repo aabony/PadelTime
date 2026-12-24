@@ -101,7 +101,7 @@ function anonymousSheet(players: number, courts: number, rounds: number, points:
   const ids = Array.from({ length: players }, (_, i) => `${i + 1}`);
   const planned = planRounds(ids, courts, rounds, seed, []);
   return {
-    title: "PadelTime · AMERICANO",
+    title: "BH Padel · AMERICANO",
     subtitle: `${players} players · ${courts} court${courts === 1 ? "" : "s"}`,
     when: null,
     venue: null,
@@ -298,7 +298,7 @@ export function PrintSheetPage() {
         <div className="mx-auto flex max-w-4xl flex-wrap items-end justify-between gap-4">
           <div>
             <Link to={sessionId ? `/app/sessions/${sessionId}` : "/"} className="text-sm font-semibold text-muted hover:text-royal">
-              ← {sessionId ? "Back to session" : "PadelTime"}
+              ← {sessionId ? "Back to session" : "BH Padel"}
             </Link>
             <h1 className="text-lg font-black text-navy">
               {sessionId ? "Pen & paper sheet for this session" : "Printable Americano sheet"}
@@ -489,7 +489,7 @@ export function PrintSheetPage() {
                 ))}
               <b>Serve changes every 4
               points</b> (teams alternate, each player serves 4 in a row); the first-listed pair serves first. Both partners
-              write their team's score in their own row each round; highest total wins — padeltime.
+              write their team's score in their own row each round; highest total wins — bhpadel.app
             </p>
           </div>
         </div>

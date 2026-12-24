@@ -7,8 +7,15 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./db/schema";
 import { previewFor } from "./lib/preview";
 import { sendDueReminders } from "./lib/whatsapp";
+import { newAddressFor } from "../shared/oldHost";
 
 const app = new Hono<{ Bindings: Env }>();
+
+// Links shared under the old address open the same page on the new one.
+app.use("*", async (c, next) => {
+  const to = c.req.method === "GET" || c.req.method === "HEAD" ? newAddressFor(c.req.url, c.env.APP_URL) : null;
+  return to ? c.redirect(to, 302) : next();
+});
 
 // Additive schema changes that couldn't be applied from the deploy pipeline.
 app.use("/api/*", async (c, next) => {
@@ -40,7 +47,7 @@ const preview = () => async (c: { env: Env; req: { url: string; raw: Request } }
     }
   }
   if (!meta) return shell;
-  const title = `${meta.title} · PadelTime`;
+  const title = `${meta.title} · BH Padel`;
   const set = (attr: string, value: string) => ({
     element(el: Element) {
       el.setAttribute(attr, value);
@@ -63,14 +70,16 @@ const preview = () => async (c: { env: Env; req: { url: string; raw: Request } }
 app.get("/join/*", preview());
 app.get("/board/*", preview());
 
-app.notFound((c) => c.json({ error: "Not found" }, 404));
+app.notFound((c) =>
+  new URL(c.req.url).pathname.startsWith("/api/") ? c.json({ error: "Not found" }, 404) : c.env.ASSETS.fetch(c.req.raw),
+);
 app.onError((err, c) => {
   console.error("Unhandled error:", err);
   return c.json({ error: "Something went wrong on our side" }, 500);
 });
 
-// Static assets (the React app) are served by the Workers runtime for all
-// non-/api routes — see "assets" in wrangler.jsonc (SPA fallback enabled).
+// Pages that aren't handled above fall through to the static assets (the React
+// app, with SPA fallback) in notFound — see "assets" in wrangler.jsonc.
 export default {
   fetch: app.fetch,
   // Every 15 minutes (wrangler.jsonc "triggers"): WhatsApp game reminders for nights starting soon.

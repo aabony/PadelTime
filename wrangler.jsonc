@@ -4,11 +4,19 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
-  "routes": [{ "pattern": "padeltime.andrewabony.com", "custom_domain": true }],
+  // The Worker keeps its original name: renaming it would create a new Worker
+  // without the secrets (Twilio, WhatsApp, Resend, sign-in). Players never see it.
+  "routes": [
+    { "pattern": "bhpadel.app", "custom_domain": true },
+    // The old address stays attached: links already shared forward to bhpadel.app
+    // (src/shared/oldHost.ts), and Meta's WhatsApp webhook still calls its /api.
+    { "pattern": "padeltime.andrewabony.com", "custom_domain": true }
+  ],
   "workers_dev": true,
   "vars": {
-    // Sending domain verified in Resend — codes deliver to any address.
-    "MAIL_FROM": "PadelTime <login@padeltime.andrewabony.com>",
+    // Sending domain verified in Resend — codes deliver to any address. Switch to
+    // login@bhpadel.app only once bhpadel.app is verified in Resend too.
+    "MAIL_FROM": "BH Padel <login@padeltime.andrewabony.com>",
     // Who can run tournaments. Everyone else who signs in is a player.
     // Comma-separated emails; "*@example.com" allows a whole domain.
     "ADMIN_EMAILS": "andrew@adbloom.com, andrewabony@gmail.com",
@@ -18,7 +26,7 @@
     "WHATSAPP_AUTO_REMIND_HOURS": "4",
     // Times in messages ("Thu Dec 17 at 7:00 PM") are in this time zone.
     "TIME_ZONE": "America/New_York",
-    "APP_URL": "https://padeltime.andrewabony.com"
+    "APP_URL": "https://bhpadel.app"
   },
   // Checks every 15 minutes for nights that need their WhatsApp reminder.
   "triggers": { "crons": ["*/15 * * * *"] },
@@ -26,7 +34,8 @@
     "directory": "./dist/client",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/join/*", "/board/*"]
+    // Every page goes through the Worker so the old address can forward; built files don't need to.
+    "run_worker_first": ["/*", "!/assets/*", "!/*.png", "!/*.svg"]
   },
   "d1_databases": [
     {

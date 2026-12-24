@@ -236,7 +236,7 @@ export async function sendDueReminders(env: Env, db: DB, at = now()): Promise<nu
     const players = await candidatesFor(db, night.id);
     const { send } = reminderTargets(players, await alreadySent(db, night.id, "game_reminder", true));
     if (send.length === 0) continue;
-    const { sent } = await sendToPlayers(env, db, night, "game_reminder", send, env.APP_URL || "https://padeltime.andrewabony.com");
+    const { sent } = await sendToPlayers(env, db, night, "game_reminder", send, env.APP_URL || "https://bhpadel.app");
     total += sent;
   }
   return total;

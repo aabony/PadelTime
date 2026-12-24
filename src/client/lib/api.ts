@@ -46,7 +46,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   } catch (e) {
     const name = (e as Error)?.name;
     if (name === "TimeoutError" || name === "AbortError") throw new ApiError(TIMED_OUT, 408);
-    throw new ApiError("Couldn't reach PadelTime — check your connection and try again", 0);
+    throw new ApiError("Couldn't reach BH Padel — check your connection and try again", 0);
   }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {

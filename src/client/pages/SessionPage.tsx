@@ -159,7 +159,7 @@ function useShare(d: SessionDetail) {
     // the line without the link.
     const text = results
       ? resultsText({ name: d.name, standings: d.teamStandings ?? d.standings, beginnerStandings: d.beginnerStandings }, joinUrl)
-      : `Join "${d.name}" on PadelTime: ${joinUrl}`;
+      : `Join "${d.name}" on BH Padel: ${joinUrl}`;
     const title = results ? `${d.name} — results` : d.name;
     // Share sheet on phones only; on a computer the button just copies.
     const phone = window.matchMedia?.("(pointer: coarse)").matches;

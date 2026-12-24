@@ -110,6 +110,7 @@ export function canTextSignInCode(phone: string): boolean {
 /**
  * Accounts made by phone sign-in have no email yet, but an account needs one,
  * so they get a placeholder on a reserved domain that can never receive mail.
+ * Existing accounts are stored under it, so it keeps the app's old name.
  */
 export const PHONE_ACCOUNT_EMAIL_DOMAIN = "phone.padeltime.invalid";
 

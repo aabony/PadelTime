@@ -104,7 +104,7 @@ export function MembersPage() {
           variant="outline"
           className="shrink-0 whitespace-nowrap"
           disabled={shown.length === 0}
-          onClick={() => download(`padeltime-members-${new Date().toISOString().slice(0, 10)}.csv`, membersCsv(shown))}
+          onClick={() => download(`bhpadel-members-${new Date().toISOString().slice(0, 10)}.csv`, membersCsv(shown))}
         >
           ⬇ Export CSV
         </Button>

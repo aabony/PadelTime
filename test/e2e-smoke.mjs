@@ -1357,7 +1357,7 @@ await cards.first().getByRole("link", { name: "+34600123456" }).waitFor();
 await cards.first().getByText("💪 Intermediate").waitFor();
 await shot(org, "19-members");
 const [dl] = await Promise.all([org.waitForEvent("download"), org.getByRole("button", { name: /Export CSV/ }).click()]);
-if (!/^padeltime-members-\d{4}-\d{2}-\d{2}\.csv$/.test(dl.suggestedFilename())) fail(`unexpected export name ${dl.suggestedFilename()}`);
+if (!/^bhpadel-members-\d{4}-\d{2}-\d{2}\.csv$/.test(dl.suggestedFilename())) fail(`unexpected export name ${dl.suggestedFilename()}`);
 // Editing a member: the admin fills in what they know; nothing is required, but what's given must be valid.
 const niaMember = membersList.members.find((m) => m.email === `nia${run}@test.com`);
 if (niaMember.phone !== `+1${niaPhone}`) fail(`a plain 10-digit number should be stored as a US number, got ${niaMember.phone}`);
