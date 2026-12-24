@@ -14,11 +14,11 @@ const night = [
     text: "Every night has its own link with the date, the place and the spots left. Open it, tap once, and you're in.",
   },
   {
-    title: "Play with everyone",
+    title: "Meet and play with everyone",
     text: "Games are short, and you get a new partner for each one. Your phone shows your court and who you're playing with.",
   },
   {
-    title: "Talk between games",
+    title: "Mingle between games",
     text: "There are usually more players than spots on court, so you'll sit out a game here and there. That's when you get to know people.",
   },
 ];
