@@ -1,4 +1,4 @@
-import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // ---------------------------------------------------------------------------
 // Better Auth core tables
@@ -343,5 +343,42 @@ export const payoutDetails = sqliteTable("payout_details", {
   zelleEmail: text("zelle"),
   zellePhone: text("zelle_phone"),
   zelleName: text("zelle_name"),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+/** "That's me, but my number has changed": for the organizer to approve (routes/claims.ts). */
+export const claimRequests = sqliteTable(
+  "claim_requests",
+  {
+    id: text("id").primaryKey(),
+    /** The account being claimed. */
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Who they say they are, and the number they want on the account. Not proven yet. */
+    name: text("name").notNull(),
+    phone: text("phone").notNull(),
+    /** open | approved | declined */
+    status: text("status").notNull().default("open"),
+    createdAt: integer("created_at").notNull(),
+    decidedAt: integer("decided_at"),
+  },
+  (t) => [index("ix_claim_status").on(t.status, t.userId)],
+);
+
+/** Wrong numbers tried for a player today, so nobody can guess their way to one. */
+export const claimMisses = sqliteTable(
+  "claim_misses",
+  { userId: text("user_id").notNull(), day: text("day").notNull(), misses: integer("misses").notNull().default(0) },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
+/** A night's own link picture, drawn in the organizer's browser. */
+export const shareCards = sqliteTable("share_cards", {
+  sessionId: text("session_id")
+    .primaryKey()
+    .references(() => gameSessions.id, { onDelete: "cascade" }),
+  // `data` (the PNG) is in the table too, read and written with plain SQL like the profile photos.
+  hash: text("hash").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });

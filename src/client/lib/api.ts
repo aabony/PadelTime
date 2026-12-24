@@ -8,6 +8,7 @@ import type {
   SessionDetail,
   UserInfo,
 } from "../../shared/types";
+import type { ClaimInfo } from "../../shared/claim";
 import type { MembersResponse } from "../../shared/members";
 import type { WhatsAppSummary } from "../../shared/whatsapp";
 import type { NightPrices, PayMethod, PaymentsSummary, PayoutDetails } from "../../shared/payments";
@@ -152,6 +153,12 @@ export const Api = {
   joinInfo: (code: string, gender?: string | null) => req<JoinInfo>(`/join/${code}${gender ? `?gender=${encodeURIComponent(gender)}` : ""}`),
   join: (code: string, opts: { here?: boolean; gender?: "woman" | "man" | null; level?: number | null } = {}) =>
     req<{ status: PlayerStatus }>(`/join/${code}`, post(opts)),
+  claims: (code: string) => req<ClaimInfo>(`/join/${code}/claims`),
+  checkClaim: (code: string, player: string, phone: string) => req<{ match: boolean }>(`/join/${code}/claims/check`, post({ player, phone })),
+  requestClaim: (code: string, player: string, name: string, phone: string) => req<{ ok: true }>(`/join/${code}/claims/request`, post({ player, name, phone })),
+  answerClaim: (id: string, approve: boolean) => req<{ ok: true }>(`/admin/claims/${id}`, post({ approve })),
+  saveClaimCard: (code: string, hash: string, png: Blob) =>
+    req<{ ok: true }>(`/join/${code}/card?hash=${hash}`, { method: "PUT", body: png, headers: { "Content-Type": "image/png" } }),
   results: (code: string) => req<ResultsData>(`/results/${code}`),
 };
 

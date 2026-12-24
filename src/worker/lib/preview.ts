@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { shareCards } from "../db/schema";
 import type { DB } from "./detail";
 import { loadPlayers, loadRounds, loadSessionByCode } from "./detail";
 import { computeStandings, computeTeamStandings } from "../../shared/standings";
@@ -40,6 +42,17 @@ export function inviteText(
     .join(" ");
 }
 
+/** Once its picture has been drawn (ClaimAdmin.tsx), a sign-up night's link shows the players and their points. */
+async function claimMeta(db: DB, sessionId: string, code: string): Promise<PageMeta | null> {
+  const [card] = await db.select({ updatedAt: shareCards.updatedAt }).from(shareCards).where(eq(shareCards.sessionId, sessionId)).limit(1);
+  if (!card) return null;
+  return {
+    title: "Claim your profile",
+    description: "If you've played with us, your points are here. Find your name and make it yours. New? Sign up in a minute.",
+    image: `/api/join/${encodeURIComponent(code)}/card?v=${card.updatedAt}`,
+  };
+}
+
 export async function previewFor(db: DB, code: string, timeZone = "America/New_York"): Promise<PageMeta | null> {
   const loaded = await loadSessionByCode(db, code);
   if (!loaded) return null;
@@ -59,6 +72,6 @@ export async function previewFor(db: DB, code: string, timeZone = "America/New_Y
   if (session.status === "cancelled") {
     return { title: session.name, description: "This night was cancelled." };
   }
-  if (session.profileNight) return PROFILE_NIGHT_META;
+  if (session.profileNight) return (await claimMeta(db, session.id, code)) ?? PROFILE_NIGHT_META;
   return { title: session.name, description: inviteText(session, inCount, timeZone) };
 }
