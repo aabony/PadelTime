@@ -1,6 +1,6 @@
 import { GENDERS, genderMeta } from "../../shared/genders";
 import type { Gender } from "../../shared/genders";
-import { Icon } from "./Icon";
+import { PlayerFace, PlayerFigure } from "./PlayerArt";
 import { cls } from "./ui";
 
 export function GenderBadge({ gender, className }: { gender: Gender | null; className?: string }) {
@@ -8,7 +8,7 @@ export function GenderBadge({ gender, className }: { gender: Gender | null; clas
   if (!meta) return null;
   return (
     <span className={cls("text-sm leading-none", className)} title={meta.label}>
-      <Icon name={meta.icon} label={meta.label} />
+      <PlayerFace gender={meta.value} label={meta.label} />
     </span>
   );
 }
@@ -38,11 +38,11 @@ export function GenderToggle({
             onClick={() => onChange(on ? null : g.value)}
             className={cls(
               "flex items-center border font-bold transition-colors disabled:opacity-50",
-              big ? "h-[52px] flex-1 justify-center rounded-2xl text-[17px]" : "h-10 gap-1.5 rounded-full px-4 text-sm",
+              big ? "flex-1 flex-col rounded-2xl pb-2.5 pt-3 text-[17px]" : "h-10 gap-1.5 rounded-full px-4 text-sm",
               on ? "border-royal bg-royal text-white" : "border-line bg-white text-navy hover:border-line-strong",
             )}
           >
-            {!big && <Icon name={g.icon} />} {g.label}
+            {big ? <PlayerFigure gender={g.value} className="h-28" /> : <PlayerFace gender={g.value} />} {g.label}
           </button>
         );
       })}

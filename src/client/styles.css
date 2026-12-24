@@ -101,3 +101,13 @@ body {
     margin: 0 !important;
   }
 }
+
+/* The "Who's playing" bubbles bob a little, each in its own time. */
+@keyframes bobble {
+  from { transform: translateY(-3%); }
+  to { transform: translateY(5%); }
+}
+.bobble { animation: bobble 2.1s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .bobble { animation: none; }
+}

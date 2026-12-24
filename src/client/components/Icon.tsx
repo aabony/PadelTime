@@ -75,32 +75,7 @@ const SHAPES: Record<IconName, ReactNode> = {
       <path d="M12 11v5.5M12 7.5h.01" />
     </>
   ),
-  level1: (
-    <>
-      <path d="M4 20v-4" />
-      <path d="M9.3 20v-8M14.6 20V8M20 20V4" opacity=".25" />
-    </>
-  ),
-  level2: (
-    <>
-      <path d="M4 20v-4M9.3 20v-8" />
-      <path d="M14.6 20V8M20 20V4" opacity=".25" />
-    </>
-  ),
-  level3: (
-    <>
-      <path d="M4 20v-4M9.3 20v-8M14.6 20V8" />
-      <path d="M20 20V4" opacity=".25" />
-    </>
-  ),
-  level4: <path d="M4 20v-4M9.3 20v-8M14.6 20V8M20 20V4" />,
   levels: <path d="M4 20v-4M9.3 20v-8M14.6 20V8M20 20V4" />,
-  man: (
-    <>
-      <circle cx="10" cy="14" r="6" />
-      <path d="M14.3 9.7L20.5 3.5M15 3.5h5.5V9" />
-    </>
-  ),
   members: (
     <>
       <circle cx="9" cy="8" r="3.5" />
@@ -168,12 +143,6 @@ const SHAPES: Record<IconName, ReactNode> = {
     </>
   ),
   up: <path d="M6 15l6-6 6 6" />,
-  woman: (
-    <>
-      <circle cx="12" cy="8.5" r="5.5" />
-      <path d="M12 14v8M8.5 18.5h7" />
-    </>
-  ),
   x: <path d="M6 6l12 12M18 6L6 18" />,
 };
 

@@ -16,12 +16,7 @@ export type IconName =
   | "edit"
   | "globe"
   | "info"
-  | "level1"
-  | "level2"
-  | "level3"
-  | "level4"
   | "levels"
-  | "man"
   | "members"
   | "mexicano"
   | "pairs"
@@ -41,5 +36,4 @@ export type IconName =
   | "trophy"
   | "undo"
   | "up"
-  | "woman"
   | "x";

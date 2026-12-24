@@ -6,20 +6,19 @@ import type { PlayerRow } from "../../shared/types";
 import { GenderToggle } from "./GenderSelect";
 import { Icon } from "./Icon";
 import { LevelToggle } from "./LevelSelect";
+import { PlayerFace } from "./PlayerArt";
 import { Modal } from "./ui";
 
 /**
- * A man or woman emoji beside the photo. When it isn't set, the organizer gets an amber "?" to tap,
+ * The small man or woman beside the photo. When it isn't set, the organizer gets an amber "?" to tap,
  * because it decides mixed pairs and what the player pays. Everyone else sees a gap, so names line up.
  */
 export function GenderMark({ gender, name, onSet }: { gender: Gender | null; name: string; onSet?: () => void }) {
   const label = genderMeta(gender)?.label;
   return (
-    <span className="-ml-1 flex w-5 shrink-0 justify-center text-base leading-none" title={label}>
+    <span className="-ml-1 flex w-5 shrink-0 justify-center text-sm leading-none" title={label}>
       {gender ? (
-        <span role="img" aria-label={label}>
-          {gender === "woman" ? "👩" : "👨"}
-        </span>
+        <PlayerFace gender={gender} label={label} />
       ) : (
         onSet && (
           <button

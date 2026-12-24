@@ -382,7 +382,8 @@ export function Avatar({
 }: {
   name: string;
   photo?: string | null;
-  size?: "xs" | "sm" | "md" | "lg" | "xl";
+  /** "fill" takes the size of the box around it, and the text size from it. */
+  size?: "xs" | "sm" | "md" | "lg" | "xl" | "fill";
   className?: string;
   ring?: boolean;
 }) {
@@ -391,11 +392,12 @@ export function Avatar({
   // Hyphens separate words too, so "Test-Jessica" is TJ rather than every stand-in reading TE.
   const parts = name.trim().split(/[\s-]+/).filter((w) => /^[\p{L}\p{N}]/u.test(w));
   const initials = parts.length >= 2 ? `${parts[0][0]}${parts[parts.length - 1][0]}` : (parts[0]?.slice(0, 2) ?? "?");
-  const sizes = { xs: "size-7 text-[10px]", sm: "size-8 text-[11px]", md: "size-11 text-sm", lg: "size-14 text-base", xl: "size-20 text-2xl" };
+  const sizes = { xs: "size-7 text-[10px]", sm: "size-8 text-[11px]", md: "size-11 text-sm", lg: "size-14 text-base", xl: "size-20 text-2xl", fill: "size-full" };
   return (
     <span
       className={cls(
-        "inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-navy font-bold uppercase tracking-wider text-white",
+        "inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-bold uppercase tracking-wider",
+        size !== "fill" && "bg-navy text-white",
         ring && "ring-2 ring-lime ring-offset-2 ring-offset-white",
         sizes[size],
         className,

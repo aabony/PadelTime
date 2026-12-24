@@ -207,7 +207,6 @@ export function NewSessionModal({
     courtLabels: planned ? "" : (last?.courtLabels ?? ""),
     maxPlayers: initial?.maxPlayers ?? (planned ? null : last?.maxPlayers) ?? 12,
     pointsPerMatch: initial?.pointsPerMatch ?? (planned ? null : last?.pointsPerMatch) ?? 24,
-    copyPlayersFrom: "",
     format: (last?.format ?? "americano") as FormatKey,
     mixedPairs: false,
     groupByLevel: false,
@@ -249,7 +248,6 @@ export function NewSessionModal({
         maxNewbies: form.beginnerCourt && !form.fixedTeams ? form.maxNewbies : null,
         competitiveSitouts: form.competitiveSitouts,
         competitiveAfterRound: form.competitiveAfterRound,
-        copyPlayersFrom: form.copyPlayersFrom || null,
         ...form.prices,
       });
       onClose();
@@ -299,22 +297,6 @@ export function NewSessionModal({
           folded
           onPick={(pointsPerMatch) => setForm({ ...form, pointsPerMatch })}
         />
-        {previous.length > 0 && (
-          <Field label="Bring back the players from" hint="Everyone from that session is added to this one — no re-inviting.">
-            <select
-              className="w-full rounded-2xl border border-line-strong bg-white px-3.5 py-2.5 text-sm text-ink outline-none focus:border-royal focus:ring-4 focus:ring-royal/15"
-              value={form.copyPlayersFrom}
-              onChange={(e) => setForm({ ...form, copyPlayersFrom: e.target.value })}
-            >
-              <option value="">— start with an empty roster —</option>
-              {previous.slice(0, 15).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · {dateParts(p.startsAt)?.month ?? ""} {dateParts(p.startsAt)?.day ?? ""} ({p.confirmedCount} players)
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
         <FineTune custom={false} title="More options" what={`${form.prices.priceCents ? `Price (men ${money(form.prices.priceCents)}, women ${money(form.prices.priceWomenCents ?? form.prices.priceCents)})` : "Free game"}, points, court numbers, mixed pairs, levels, beginner court, teams`}>
           <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
           <div className="space-y-2 rounded-2xl border border-line px-3.5 py-2">

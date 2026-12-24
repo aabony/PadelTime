@@ -1,4 +1,5 @@
 // Shared API contract between the Worker and the web client.
+import type { CrowdFace, StandbyRow } from "./crowd";
 import type { StoredProfile } from "./profile";
 import type { MyPayment, NightPrices, PaymentStatus } from "./payments";
 
@@ -250,6 +251,10 @@ export interface JoinInfo {
   myPriceCents: number | null;
   /** Null until you're in. */
   myPaymentStatus: PaymentStatus | null;
+  /** Who's playing, for people on the night only: null when you're not on it, or still owe for your place. */
+  crowd: CrowdFace[] | null;
+  /** The waitlist in order, for people on it only. */
+  standby: StandbyRow[] | null;
 }
 
 // Read-only public board (TV / court display) payload.
