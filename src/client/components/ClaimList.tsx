@@ -9,16 +9,16 @@ import { ErrorNote, cls } from "./ui";
 export function ClaimList({
   code,
   info,
+  signedIn,
   error,
   onStart,
-  onChange,
   children,
 }: {
   code: string;
   info: ClaimInfo;
+  signedIn: boolean;
   error: string | null;
   onStart: () => void;
-  onChange: () => void;
   children?: ReactNode;
 }) {
   return (
@@ -34,7 +34,7 @@ export function ClaimList({
       </div>
       <div className="mx-auto -mt-9 max-w-lg space-y-3 px-3">
         {children}
-        <ClaimBox code={code} info={info} onStart={onStart} onChange={onChange} />
+        <ClaimBox code={code} you={!!info.you} signedIn={signedIn} onStart={onStart} />
         <ErrorNote message={error} />
         <h2 className="px-1 pt-3 text-xl font-black text-navy">Everyone who has played</h2>
         <ol className="overflow-hidden rounded-2xl border border-line bg-white">

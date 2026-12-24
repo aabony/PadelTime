@@ -220,12 +220,12 @@ function YoureIn({
 
 /** A sign-up night's link: the players to claim, or just "sign up or check your profile" when there are none. */
 function SignUpNight(props: Parameters<typeof ProfileNight>[0]) {
-  const { data, loading, reload } = useLoad(() => Api.claims(props.code), [props.code]);
+  const { data, loading } = useLoad(() => Api.claims(props.code), [props.code]);
   if (loading && !data) return <PageSpinner />;
   if (!data || data.players.length === 0 || (props.done && !data.admin)) return <ProfileNight {...props} />;
   return (
-    <ClaimList code={props.code} info={data} error={props.error} onStart={props.onStart} onChange={reload}>
-      {data.admin && <ClaimAdmin code={props.code} info={data} onChange={reload} />}
+    <ClaimList code={props.code} info={data} signedIn={props.signedIn} error={props.error} onStart={props.onStart}>
+      {data.admin && <ClaimAdmin code={props.code} info={data} />}
     </ClaimList>
   );
 }

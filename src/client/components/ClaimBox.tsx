@@ -1,42 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { isNewcomer } from "../../shared/activate";
-import type { ClaimInfo } from "../../shared/claim";
 import { canTextSignInCode, formatPhone, normalizePhone } from "../../shared/phone";
-import { Api, withTimeout } from "../lib/api";
+import { withTimeout } from "../lib/api";
 import { authClient } from "../lib/auth";
-import { BigField, BigInput, bigBoxCls } from "./bigForm";
+import { BigInput } from "./bigForm";
 import { PhoneField } from "./PhoneField";
-import { Button, Card, ErrorNote, cls } from "./ui";
+import { Button, Card, ErrorNote } from "./ui";
 
 type AuthResult = { error: { message?: string } | null };
 
 const linkButton = "block w-full py-2 text-center font-bold text-royal hover:text-royal-dark disabled:text-muted";
 
-/** The one thing to do on the claim page, for wherever this person stands. */
-export function ClaimBox({ code, info, onStart, onChange }: { code: string; info: ClaimInfo; onStart: () => void; onChange: () => void }) {
-  // Asks for what's missing, or shows the whole profile to look over.
+/** The one thing to do on the claim page: sign in, or look over the profile that opened. */
+export function ClaimBox({ code, you, signedIn, onStart }: { code: string; you: boolean; signedIn: boolean; onStart: () => void }) {
+  // Asks for what's missing, or shows the whole profile to look over. New people sign up there.
   const profile = `/activate?next=${encodeURIComponent(`/join/${code}`)}`;
   return (
     <Card className="shadow-lg">
-      {info.stage === "out" && <SignIn profile={profile} onStart={onStart} />}
-      {info.stage === "unknown" && <NoMatch code={code} info={info} profile={profile} onStart={onStart} onChange={onChange} />}
-      {info.stage === "waiting" && (
+      {signedIn ? (
         <>
-          <h2 className="text-xl font-black text-navy">We're checking it's you</h2>
-          <p className="mt-1 text-help">The organizer has your request. Once they say yes, your points are yours. Come back to this link to see.</p>
-        </>
-      )}
-      {info.stage === "known" && (
-        <>
-          <h2 className="text-xl font-black text-navy">{info.you ? "We found you" : "You're signed in"}</h2>
-          <p className="mb-4 mt-1 text-help">{info.you ? "Your points are yours. Now check your profile." : "Check that your profile is right."}</p>
+          <h2 className="text-xl font-black text-navy">{you ? "We found you" : "You're signed in"}</h2>
+          <p className="mb-4 mt-1 text-help">{you ? "Your points are yours. Now check your profile." : "Now check your profile."}</p>
           <Link to={profile} onClick={onStart} className="block">
             <Button className="w-full" size="lg">
               Check my profile
             </Button>
           </Link>
         </>
+      ) : (
+        <SignIn profile={profile} onStart={onStart} />
       )}
     </Card>
   );
@@ -100,11 +92,6 @@ function SignIn({ profile, onStart }: { profile: string; onStart: () => void }) 
         throw new Error(!why || /^invalid otp$/i.test(why) ? "That code isn't right. Check it and try again." : why);
       }
       // A full page load either way, so the app starts out signed in.
-      const known = await Api.me().then(
-        (me) => !isNewcomer(me.user),
-        () => false, // this page works it out again when it reloads
-      );
-      if (!known) return window.location.reload();
       onStart();
       window.location.assign(profile);
     }).finally(() => {
@@ -201,75 +188,6 @@ function SignIn({ profile, onStart }: { profile: string; onStart: () => void }) 
         </Link>
         , including texts and WhatsApp messages about your games.
       </p>
-    </form>
-  );
-}
-
-/** Signed in, but nobody has this number or email: either they're new, or we have a different one for them. */
-function NoMatch({ code, info, profile, onStart, onChange }: { code: string; info: ClaimInfo; profile: string; onStart: () => void; onChange: () => void }) {
-  const [played, setPlayed] = useState(false);
-  const [player, setPlayer] = useState("");
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const free = info.players.filter((p) => !p.claimed).sort((a, b) => a.name.localeCompare(b.name));
-
-  if (!played) {
-    return (
-      <>
-        <h2 className="text-xl font-black text-navy">Have you played with us before?</h2>
-        <p className="mb-4 mt-1 text-help">You're signed in, but we don't have any games under this number or email.</p>
-        <Link to={profile} onClick={onStart} className="block">
-          <Button className="w-full" size="lg">
-            No, I'm new
-          </Button>
-        </Link>
-        <Button className="mt-2 w-full" size="lg" variant="secondary" onClick={() => setPlayed(true)}>
-          Yes, find my points
-        </Button>
-      </>
-    );
-  }
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!player) return setError("Pick your name from the list.");
-    setBusy(true);
-    setError(null);
-    try {
-      await Api.requestClaim(code, player, name);
-      onChange();
-    } catch (e2) {
-      setError((e2 as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <form noValidate className="space-y-4" onSubmit={(e) => void send(e)}>
-      <div>
-        <h2 className="text-xl font-black text-navy">Which one is you?</h2>
-        <p className="mt-1 text-help">We have a different number or email for you. The organizer will check it's you and switch it.</p>
-      </div>
-      <BigField label="Your name on the list">
-        <select value={player} onChange={(e) => setPlayer(e.target.value)} className={cls(bigBoxCls, "w-full")}>
-          <option value="">Pick your name</option>
-          {free.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}, {p.points} points
-            </option>
-          ))}
-        </select>
-      </BigField>
-      <BigField label="Your full name">
-        <BigInput value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-      </BigField>
-      <ErrorNote message={error} />
-      <Button className="w-full" size="lg" type="submit" busy={busy}>
-        Ask the organizer
-      </Button>
-      <button type="button" className={linkButton} onClick={() => (setPlayed(false), setError(null))}>
-        Back
-      </button>
     </form>
   );
 }

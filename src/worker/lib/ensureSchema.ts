@@ -19,7 +19,7 @@ const TABLES = ["session_players", "game_sessions", "user", "rounds"] as const;
 
 interface Column {
   migration: string;
-  table: (typeof TABLES)[number] | "payout_details" | "claim_requests";
+  table: (typeof TABLES)[number] | "payout_details";
   column: string;
   type: string;
   /** Data fixes that go with the column, run once right after it is added (same as in the migration file). */
@@ -74,7 +74,6 @@ export const COLUMNS: Column[] = [
   { migration: "0025_profile_extras.sql", table: "user", column: "instagram", type: "text" },
   { migration: "0025_profile_extras.sql", table: "user", column: "heard_from", type: "text" },
   { migration: "0025_profile_extras.sql", table: "user", column: "profile_asked", type: "text" },
-  { migration: "0026_claim_requester.sql", table: "claim_requests", column: "requester_id", type: "text" },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */
@@ -109,14 +108,6 @@ export const NEW_TABLES: { migration: string; table: string; statements: string[
     table: "user_photos",
     statements: [
       "CREATE TABLE IF NOT EXISTS user_photos (id text PRIMARY KEY NOT NULL, user_id text NOT NULL UNIQUE REFERENCES user(id) ON DELETE CASCADE, data blob NOT NULL, created_at integer NOT NULL)",
-    ],
-  },
-  {
-    migration: "0024_claims.sql",
-    table: "claim_requests",
-    statements: [
-      "CREATE TABLE IF NOT EXISTS claim_requests (id text PRIMARY KEY NOT NULL, user_id text NOT NULL REFERENCES user(id) ON DELETE CASCADE, name text NOT NULL, phone text NOT NULL, status text NOT NULL DEFAULT 'open', created_at integer NOT NULL, decided_at integer, requester_id text)",
-      "CREATE INDEX IF NOT EXISTS ix_claim_status ON claim_requests (status, user_id)",
     ],
   },
   {

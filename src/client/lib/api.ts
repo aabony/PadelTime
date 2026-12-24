@@ -168,8 +168,6 @@ export const Api = {
   join: (code: string, opts: { here?: boolean; gender?: "woman" | "man" | null; level?: number | null } = {}) =>
     req<{ status: PlayerStatus }>(`/join/${code}`, post(opts)),
   claims: (code: string) => req<ClaimInfo>(`/join/${code}/claims`),
-  requestClaim: (code: string, player: string, name: string) => req<{ ok: true }>(`/join/${code}/claims/request`, post({ player, name })),
-  answerClaim: (id: string, approve: boolean) => req<{ ok: true }>(`/admin/claims/${id}`, post({ approve })),
   saveClaimCard: (code: string, hash: string, png: Blob) =>
     req<{ ok: true }>(`/join/${code}/card?hash=${hash}`, { method: "PUT", body: png, headers: { "Content-Type": "image/png" } }),
   results: (code: string) => req<ResultsData>(`/results/${code}`),

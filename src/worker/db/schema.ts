@@ -355,28 +355,6 @@ export const payoutDetails = sqliteTable("payout_details", {
   updatedAt: integer("updated_at").notNull(),
 });
 
-/** "I've played before, but not under this number or email": for the organizer to approve (routes/claims.ts). */
-export const claimRequests = sqliteTable(
-  "claim_requests",
-  {
-    id: text("id").primaryKey(),
-    /** The account being claimed. */
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    /** The account they signed in to with a code, which proved the number or email. */
-    requesterId: text("requester_id"),
-    /** The full name they gave, and that number or email. */
-    name: text("name").notNull(),
-    phone: text("phone").notNull(),
-    /** open | approved | declined */
-    status: text("status").notNull().default("open"),
-    createdAt: integer("created_at").notNull(),
-    decidedAt: integer("decided_at"),
-  },
-  (t) => [index("ix_claim_status").on(t.status, t.userId)],
-);
-
 /** A night's own link picture, drawn in the organizer's browser. */
 export const shareCards = sqliteTable("share_cards", {
   sessionId: text("session_id")

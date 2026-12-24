@@ -33,13 +33,7 @@ api.use("*", async (c, next) => {
   if (s?.user) {
     // The cookie caches the auth user for a few minutes; the profile and admin
     // flag are read from D1 so a just-saved profile is seen straight away.
-    const find = async (id: string) => (await db.select().from(schema.user).where(eq(schema.user.id, id)).limit(1))[0];
-    let row = await find(s.user.id);
-    if (!row) {
-      // Their account was folded into another since the cookie was written (routes/claims.ts): the stored session knows which.
-      const stored = await auth.api.getSession({ headers: c.req.raw.headers, query: { disableCookieCache: true } });
-      if (stored?.user) row = await find(stored.user.id);
-    }
+    const [row] = await db.select().from(schema.user).where(eq(schema.user.id, s.user.id)).limit(1);
     if (row) {
       user = {
         id: row.id,
