@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isNewbie } from "../../shared/levels";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
@@ -40,6 +40,30 @@ function FinalResults({ code }: { code: string }) {
   );
 }
 
+/**
+ * "I tapped Register to join on this night": kept in this browser tab while they sign up, and
+ * used once. Not in the address, so a link someone shares can never join anybody by itself.
+ */
+const joinIntent = {
+  key: (code: string) => `join-after-signup:${code}`,
+  set(code: string) {
+    try {
+      sessionStorage.setItem(this.key(code), String(Date.now()));
+    } catch {
+      // No storage: they tap Join themselves when they come back.
+    }
+  },
+  take(code: string): boolean {
+    try {
+      const at = Number(sessionStorage.getItem(this.key(code)));
+      sessionStorage.removeItem(this.key(code));
+      return at > 0 && Date.now() - at < 60 * 60 * 1000;
+    } catch {
+      return false;
+    }
+  },
+};
+
 export function JoinPage() {
   const { code = "" } = useParams();
   const { data: session, isPending } = authClient.useSession();
@@ -51,6 +75,25 @@ export function JoinPage() {
   // The price can depend on both, so it's asked for again when either changes.
   const { data, error, loading, reload } = useLoad(() => Api.joinInfo(code, { gender: genderPick, level: levelPick }), [code, genderPick, levelPick]);
   const navigate = useNavigate();
+  // Back from signing up: they already asked to join by tapping the button here, so finish the
+  // job. Without this a new player fills in the whole form and still isn't on the list.
+  const autoJoined = useRef(false);
+  const autoJoin =
+    !!session &&
+    !!data &&
+    data.myProfileComplete === true &&
+    (!data.myStatus || data.myStatus === "dropped") &&
+    data.status === "open"; // on a night being played, joining deals you in: that stays their own tap
+  useEffect(() => {
+    if (!autoJoin || autoJoined.current || !joinIntent.take(code)) return;
+    autoJoined.current = true;
+    setBusy("join");
+    Api.join(code, { here: false, gender: data?.myGender ?? null, level: data?.myLevel ?? null })
+      .then(() => reload())
+      .catch((e) => setJoinErr((e as Error).message))
+      .finally(() => setBusy(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoJoin]);
 
   if (loading || isPending) return <PageSpinner />;
 
@@ -235,7 +278,7 @@ export function JoinPage() {
             </Card>
           )}
 
-          {!over && data.mixedPairs && (
+          {!over && session && data.mixedPairs && (
             <Card className="mt-4">
               <h3 className="text-lg font-black text-navy">You are…</h3>
               <p className="mb-3 text-xs text-muted">
@@ -245,7 +288,8 @@ export function JoinPage() {
             </Card>
           )}
 
-          {!over && (
+          {/* Signed out, the sign-up form asks for the level: asking here too would lose the answer. */}
+          {!over && session && (
             <Card className="mt-4">
               <h3 className="text-lg font-black text-navy">Your level</h3>
               <p className="mb-3 text-xs text-muted">Only you and the organizer see it.</p>
@@ -335,13 +379,13 @@ export function JoinPage() {
                 Signup hasn't opened yet
               </Button>
             ) : !session ? (
-              <Link to={`/register?next=${encodeURIComponent(`/join/${code}`)}`} className="block">
+              <Link to={`/register?next=${encodeURIComponent(`/join/${code}`)}`} className="block" onClick={() => joinIntent.set(code)}>
                 <Button className="w-full" size="lg">
                   Register to join →
                 </Button>
               </Link>
             ) : data.myProfileComplete === false ? (
-              <Link to={`/profile?next=${encodeURIComponent(`/join/${code}`)}`} className="block">
+              <Link to={`/profile?next=${encodeURIComponent(`/join/${code}`)}`} className="block" onClick={() => joinIntent.set(code)}>
                 <Button className="w-full" size="lg">
                   Finish signing up to join →
                 </Button>

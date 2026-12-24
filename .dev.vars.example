@@ -7,6 +7,7 @@ DEV_MODE=1
 # Who can run tournaments locally. The smoke test signs its organizers up at
 # @admin.test and its players at @test.com.
 ADMIN_EMAILS=*@admin.test
-# Optional locally: with no RESEND_API_KEY, sign-in codes are logged to the
+# Optional locally: with no NIGHTMAIL_API_KEY or RESEND_API_KEY, sign-in codes are logged to the
 # wrangler dev console instead of emailed.
+# NIGHTMAIL_API_KEY=nm_...
 # RESEND_API_KEY=re_...

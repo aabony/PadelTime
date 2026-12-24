@@ -17,10 +17,15 @@ import { firstName } from "./lib/format";
 
 export function Logo({ to = "/app" }: { to?: string }) {
   return (
-    <Link to={to} className="flex items-center gap-2 font-black tracking-tight text-navy">
+    <Link to={to} className="flex shrink-0 items-center gap-2 font-black tracking-tight text-navy">
       <img src="/icon.svg" alt="" className="size-8" />
-      <span className="text-lg">
-        BH <span className="text-royal">Padel</span>
+      {/* BH, the Star of David, Padel. The star is drawn: the emoji turns into a purple square on iPhones. */}
+      <span className="flex items-center gap-[3px] text-lg">
+        BH{" "}
+        <svg aria-hidden="true" className="size-[17px] text-royal" viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="10">
+          <path d="M50 10L84.64 70L15.36 70ZM50 90L15.36 30L84.64 30Z" />
+        </svg>
+        <span className="text-royal">Padel</span>
       </span>
     </Link>
   );
@@ -40,18 +45,18 @@ function AppLayout() {
   return (
     <div className="min-h-dvh bg-canvas">
       <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <Logo />
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-3">
             <Link
               to={`/profile?next=${encodeURIComponent(location.pathname + location.search)}`}
-              className="text-sm font-semibold text-muted hover:text-navy"
+              className="truncate text-sm font-semibold text-muted hover:text-navy"
               aria-label="Your profile"
             >
               {firstName(session.user.name) || "Profile"}
             </Link>
             <button
-              className="rounded-full px-3 py-1.5 text-sm font-semibold text-muted hover:bg-line hover:text-navy"
+              className="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-muted hover:bg-line hover:text-navy"
               onClick={async () => {
                 await authClient.signOut();
                 navigate("/");
