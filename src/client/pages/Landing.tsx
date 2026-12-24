@@ -60,7 +60,7 @@ export function Landing() {
       </div>
 
       <main className="mx-auto w-full max-w-5xl px-5 py-14 md:py-20">
-        <h2 className="text-3xl font-black tracking-tight text-navy">How a night goes</h2>
+        <h2 className="text-3xl font-black tracking-tight text-navy">How it works</h2>
         <div className="mt-6 grid gap-7 md:grid-cols-3 md:gap-10">
           {night.map((s) => (
             <div key={s.title} className="border-t-2 border-royal pt-4">
