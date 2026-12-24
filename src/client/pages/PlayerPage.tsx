@@ -92,7 +92,7 @@ function PlayerScreen({ p }: { p: Page }) {
         {p.viewer === "signed-out" && (
           <div className="rounded-3xl bg-navy px-5 py-6 text-center text-white">
             <p className="text-xl font-black">Want to play too?</p>
-            <p className="mt-1 text-[15px]">Padel nights for Jewish young professionals in Miami.</p>
+            <p className="mt-1 text-[15px]">Padel nights for young professionals in Miami.</p>
             <Link to="/" className="mt-4 inline-flex rounded-full bg-lime px-6 py-3 font-black text-navy">
               See how it works
             </Link>
