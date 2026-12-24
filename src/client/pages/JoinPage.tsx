@@ -11,6 +11,7 @@ import { blurbFor, formatMeta } from "../../shared/formatMeta";
 import { NIGHT_TYPES, nightTypeOf } from "../../shared/nightTypes";
 import { GenderToggle } from "../components/GenderSelect";
 import { LevelToggle } from "../components/LevelSelect";
+import { money } from "../../shared/payments";
 import { StandingsTable } from "../components/StandingsTable";
 import type { Gender } from "../../shared/genders";
 
@@ -42,12 +43,13 @@ function FinalResults({ code }: { code: string }) {
 export function JoinPage() {
   const { code = "" } = useParams();
   const { data: session, isPending } = authClient.useSession();
-  const { data, error, loading, reload } = useLoad(() => Api.joinInfo(code), [code]);
   const [joinErr, setJoinErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // undefined = untouched → fall back to what the server remembers
   const [genderPick, setGenderPick] = useState<Gender | null | undefined>(undefined);
   const [levelPick, setLevelPick] = useState<number | null | undefined>(undefined);
+  // The price can depend on both, so it's asked for again when either changes.
+  const { data, error, loading, reload } = useLoad(() => Api.joinInfo(code, { gender: genderPick, level: levelPick }), [code, genderPick, levelPick]);
   const navigate = useNavigate();
 
   if (loading || isPending) return <PageSpinner />;
@@ -103,7 +105,13 @@ export function JoinPage() {
   // The newbie cap: a Newbie signing up once those places are gone goes on the waitlist, like anyone on a full night.
   const newbiesFull = data.newbieSpotsLeft === 0 && isNewbie(level);
   const canGetIn = spotsLeft > 0 && !newbiesFull;
-  const join = (here: boolean) => act(here ? "here" : "join", () => Api.join(code, { here, gender, level }));
+  const join = (here: boolean) =>
+    act(here ? "here" : "join", async () => {
+      const { status } = await Api.join(code, { here, gender, level });
+      // Paying is on the session's own page.
+      if (data.charging && data.myPriceCents !== 0 && status !== "waitlist") navigate(`/app/sessions/${data.sessionId}`);
+    });
+  const owes = data.myPaymentStatus === "unpaid";
   const pickLevel = (l: number | null) => {
     setLevelPick(l);
     if (joined) act("level", () => Api.setMyLevel(data.sessionId, l));
@@ -142,6 +150,30 @@ export function JoinPage() {
               <StatCell label="Courts" value={data.courts} />
             </div>
           </Card>
+
+          {data.charging && !over && (
+            <Card className="mt-4 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black text-navy">Your price</h3>
+                <p className="text-sm text-muted">
+                  {data.myPriceCents == null
+                    ? "You'll see it once you sign in"
+                    : data.myPriceCents === 0
+                      ? "Nothing to pay for this one"
+                      : data.myPaymentStatus === "confirmed"
+                        ? "Paid"
+                        : data.myPaymentStatus === "sent"
+                          ? "Payment sent"
+                          : joined
+                            ? "Not paid yet"
+                            : "You pay the organizer after you join"}
+                </p>
+              </div>
+              {data.myPriceCents != null && (
+                <span className="tabular text-3xl font-black text-navy">{data.myPriceCents === 0 ? "Free" : money(data.myPriceCents)}</span>
+              )}
+            </Card>
+          )}
 
           {data.status === "complete" && <FinalResults code={code} />}
 
@@ -290,7 +322,7 @@ export function JoinPage() {
                       : "You're in ✓"}
                   </p>
                   <Button size="lg" onClick={openSession}>
-                    Open session
+                    {owes && data.myPriceCents != null ? `Pay ${money(data.myPriceCents)}` : "Open session"}
                   </Button>
                 </div>
               )

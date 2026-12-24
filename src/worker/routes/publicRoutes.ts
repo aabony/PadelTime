@@ -14,7 +14,9 @@ import { isTestPlayerName } from "../../shared/testPlayers";
 import { beginnerCourtOf } from "../../shared/formats/pools";
 import { keepBeginnerGame } from "../lib/engine";
 import { newbieSpotsLeft } from "../../shared/newbieCap";
-import { newId, now } from "../lib/util";
+import { myPayment } from "../lib/payments";
+import { priceFor, pricesVary } from "../../shared/payments";
+import { asInt, newId, now } from "../lib/util";
 import type { ApiCtx } from "./context";
 
 export const publicRoutes = new Hono<ApiCtx>();
@@ -97,6 +99,16 @@ publicRoutes.get("/join/:code", async (c) => {
 
   const u = c.get("user");
   const mine = u ? players.find((p) => p.userId === u.id) : undefined;
+  // This night's answer, else the profile, else whatever they last said.
+  const myGender = parseGender(mine?.gender) ?? u?.gender ?? (u ? await rememberedGender(db, u.id) : null);
+  const myLevel = normalizeLevel(mine?.level) ?? u?.level ?? (u ? await rememberedLevel(db, u.id) : null);
+  const roster = mine ? await loadPlayers(db, session.id) : [];
+  const payment = mine ? await myPayment(db, session, roster.find((p) => p.id === mine.id)) : null;
+  // Not in yet: the price for the gender and level picked on the page, so it's right before they tap Join.
+  const quoted =
+    u || !pricesVary(session)
+      ? priceFor(session, { gender: parseGender(c.req.query("gender")) ?? myGender, level: parseLevel(asInt(c.req.query("level"))) ?? myLevel })
+      : null;
   const info: JoinInfo = {
     sessionId: session.id,
     name: session.name,
@@ -115,18 +127,18 @@ publicRoutes.get("/join/:code", async (c) => {
     roundsPlayed: await loadRounds(db, session.id).then((r) => r.find((x) => !x.complete)?.number ?? r.length),
     myStatus: (mine?.status as PlayerStatus) ?? null,
     myProfileComplete: u ? isProfileComplete(u) : null,
-    // This night's answer, else the profile, else whatever they last said.
-    myGender: parseGender(mine?.gender) ?? u?.gender ?? (u ? await rememberedGender(db, u.id) : null),
-    myLevel: normalizeLevel(mine?.level) ?? u?.level ?? (u ? await rememberedLevel(db, u.id) : null),
+    myGender,
+    myLevel,
     mixedPairs: session.mixedPairs,
     groupByLevel: session.groupByLevel,
     fixedTeams: session.fixedTeams,
     beginnerCourt: session.beginnerCourt,
     newbieSpotsLeft: newbieSpotsLeft(session, players),
     competitiveSitouts: session.competitiveSitouts,
-    myPartner: mine?.partnerId
-      ? ((await loadPlayers(db, session.id)).find((p) => p.id === mine.partnerId)?.name ?? null)
-      : null,
+    myPartner: mine?.partnerId ? (roster.find((p) => p.id === mine.partnerId)?.name ?? null) : null,
+    charging: session.priceCents != null,
+    myPriceCents: payment ? payment.amountCents : quoted,
+    myPaymentStatus: payment?.status ?? null,
   };
   return c.json(info);
 });

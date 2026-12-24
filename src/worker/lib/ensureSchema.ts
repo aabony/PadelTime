@@ -64,6 +64,9 @@ export const COLUMNS: Column[] = [
   { migration: "0015_drop_round.sql", table: "game_sessions", column: "competitive_after_round", type: "integer NOT NULL DEFAULT 3" },
   { migration: "0016_max_newbies.sql", table: "game_sessions", column: "max_newbies", type: "integer" },
   { migration: "0018_phone_sign_in.sql", table: "user", column: "phone_verified", type: NN0, after: NORMALIZE_US_PHONES },
+  { migration: "0019_payments.sql", table: "game_sessions", column: "price_cents", type: "integer" },
+  { migration: "0019_payments.sql", table: "game_sessions", column: "price_women_cents", type: "integer" },
+  { migration: "0019_payments.sql", table: "game_sessions", column: "price_newbie_cents", type: "integer" },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */
@@ -75,6 +78,22 @@ export const NEW_TABLES: { migration: string; table: string; statements: string[
       "CREATE TABLE IF NOT EXISTS wa_messages (id text PRIMARY KEY NOT NULL, session_id text, player_id text, user_id text, kind text NOT NULL, phone text NOT NULL, status text NOT NULL DEFAULT 'queued', wa_id text, error text, created_at integer NOT NULL, updated_at integer NOT NULL)",
       "CREATE INDEX IF NOT EXISTS ix_wa_session ON wa_messages (session_id, kind)",
       "CREATE INDEX IF NOT EXISTS ix_wa_wa_id ON wa_messages (wa_id)",
+    ],
+  },
+  {
+    migration: "0019_payments.sql",
+    table: "payments",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS payments (id text PRIMARY KEY NOT NULL, session_id text NOT NULL, player_id text NOT NULL, user_id text, name text NOT NULL, code text NOT NULL, status text NOT NULL DEFAULT 'unpaid', custom_cents integer, paid_cents integer, method text, sent_at integer, confirmed_at integer, confirmed_by text, created_at integer NOT NULL, updated_at integer NOT NULL)",
+      "CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_player ON payments (session_id, player_id)",
+      "CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_code ON payments (code)",
+    ],
+  },
+  {
+    migration: "0019_payments.sql",
+    table: "payout_details",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS payout_details (user_id text PRIMARY KEY NOT NULL, venmo text, cashapp text, zelle text, zelle_name text, updated_at integer NOT NULL)",
     ],
   },
 ];
