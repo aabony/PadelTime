@@ -5,6 +5,7 @@ import { Api, useLoad } from "../lib/api";
 import { dateParts, firstName, fmtTimeRange, fromLocalInputValue } from "../lib/format";
 import { SESSION_STATUS_LABEL } from "../../shared/types";
 import type { FormatKey, SessionStatus, SessionSummary } from "../../shared/types";
+import { homeNights, isIn } from "../../shared/homeNights";
 import { ActivateOnHome } from "../components/ActivateDialog";
 import { isNewcomer } from "../../shared/activate";
 import { StylePicker } from "../components/StylePicker";
@@ -47,16 +48,27 @@ function DateBlock({ ms, muted = false }: { ms: number | null; muted?: boolean }
   );
 }
 
-function SessionCard({ s }: { s: SessionSummary }) {
+function SessionCard({ s, invite = false }: { s: SessionSummary; invite?: boolean }) {
   const done = s.status === "complete";
+  const joined = !done && isIn(s);
+  const full = s.confirmedCount >= s.maxPlayers;
+  // `invite`: a night they aren't in yet opens its sign-up page, with the price and the join button.
   return (
-    <Link to={`/app/sessions/${s.id}`} className="block">
+    <Link to={invite && s.status === "open" ? `/join/${s.inviteCode}` : `/app/sessions/${s.id}`} className="block">
       <Card className="flex items-center gap-4 transition-shadow hover:shadow-md">
         <DateBlock ms={s.startsAt} muted={done} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="min-w-0 break-words font-black leading-snug text-navy">{s.name}</p>
-            <Badge tone={statusTone(s.status)}>{SESSION_STATUS_LABEL[s.status]}</Badge>
+            {joined && (
+              <Badge tone={s.myStatus === "waitlist" ? "amber" : "emerald"}>{s.myStatus === "waitlist" ? "On the waitlist" : "You're in"}</Badge>
+            )}
+            {invite && s.status === "open" && full ? (
+              <Badge tone="amber">Full, join the waitlist</Badge>
+            ) : (
+              // Once they're in, "open for signup" is news for other people.
+              !(joined && s.status === "open") && <Badge tone={statusTone(s.status)}>{SESSION_STATUS_LABEL[s.status]}</Badge>
+            )}
           </div>
           <p className="mt-0.5 text-sm text-help">{fmtTimeRange(s.startsAt, s.durationMin)}</p>
           {s.venue && <p className="text-sm text-help">{s.venue}</p>}
@@ -98,10 +110,9 @@ export function Home() {
   // Registration isn't finished until the profile is: someone new gets the whole form, everyone else just the steps they lack.
   if (isNewcomer(data.user)) return <Navigate to="/profile?next=%2Fapp" replace />;
 
-  // Only admins run tournaments; players see the ones they've joined.
+  // Only admins run tournaments; players see the ones they've joined, and the ones they still can.
   const admin = data.user.isAdmin;
-  const upcoming = data.sessions.filter((s) => s.status !== "complete");
-  const past = data.sessions.filter((s) => s.status === "complete");
+  const { upNext, canJoin, past } = homeNights(data.sessions, admin, Date.now());
 
   return (
     <div className="space-y-8">
@@ -124,27 +135,40 @@ export function Home() {
         )}
       </div>
 
-      <section>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted">Up next</h2>
-        {upcoming.length === 0 ? (
-          admin ? (
-            <EmptyState title="No sessions yet" hint="Set one up in 20 seconds — add names, share a link, or just start.">
-              <Button onClick={() => setShowCreate(true)}>Create your first session</Button>
-            </EmptyState>
+      {(upNext.length > 0 || canJoin.length === 0) && (
+        <section>
+          <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted">Up next</h2>
+          {upNext.length === 0 ? (
+            admin ? (
+              <EmptyState title="No sessions yet" hint="Set one up in 20 seconds — add names, share a link, or just start.">
+                <Button onClick={() => setShowCreate(true)}>Create your first session</Button>
+              </EmptyState>
+            ) : (
+              <EmptyState
+                title="No nights open right now"
+                hint="You're signed up. The next night shows up here as soon as it opens."
+              />
+            )
           ) : (
-            <EmptyState
-              title="You're signed up. Next, pick a night."
-              hint="Each night has its own link. Open it, tap once to save your spot, and the night shows up here."
-            />
-          )
-        ) : (
+            <div className="space-y-3">
+              {upNext.map((s) => (
+                <SessionCard key={s.id} s={s} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {canJoin.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted">Nights you can join</h2>
           <div className="space-y-3">
-            {upcoming.map((s) => (
-              <SessionCard key={s.id} s={s} />
+            {canJoin.map((s) => (
+              <SessionCard key={s.id} s={s} invite />
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {past.length > 0 && (
         <section>

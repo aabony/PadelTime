@@ -60,6 +60,8 @@ export interface SessionSummary {
   inviteCode: string;
   confirmedCount: number;
   winnerName?: string | null;
+  /** Where the person asking stands on this night; null when they never signed up. */
+  myStatus: PlayerStatus | null;
 }
 
 export interface MeResponse {
