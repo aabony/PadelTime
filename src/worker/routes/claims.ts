@@ -1,20 +1,20 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { MAX_CLAIM_MISSES, MAX_OPEN_REQUESTS, publicName, rankClaims } from "../../shared/claim";
-import type { ClaimInfo, ClaimPlayer } from "../../shared/claim";
-import { canTextSignInCode, isPhoneAccountEmail, normalizePhone, phoneAccountEmail } from "../../shared/phone";
-import { claimMisses, claimRequests, gameSessions, playerResults, sessionPlayers, shareCards, user } from "../db/schema";
+import { MAX_OPEN_REQUESTS, publicName, rankClaims, waysInAfterMerge } from "../../shared/claim";
+import type { ClaimInfo, ClaimPlayer, ClaimStage } from "../../shared/claim";
+import { namesFromLegacy, profileStage } from "../../shared/profile";
+import { formatPhone, realEmail } from "../../shared/phone";
+import { claimRequests, gameSessions, groups, playerResults, sessionPlayers, shareCards, user } from "../db/schema";
 import { loadSessionByCode, type DB } from "../lib/detail";
-import { phoneTakenByAnother } from "../lib/phoneOwner";
+import type { Env } from "../env";
 import { newId, now, trimmed } from "../lib/util";
 import { isAdminEmail } from "./admins";
 import type { ApiCtx } from "./context";
 
-// Claiming a profile from a sign-up night's link. Tapping a name signs nobody in:
-// the person types their own number, and only if it is the one on that account do they
-// get a sign-in code texted to it (Better Auth's phone sign-in, as everywhere else).
-// Any other number becomes a request the organizer approves; approving only changes the
-// number on the account, so the code is still needed after that.
+// Claiming a profile from a sign-up night's link is the normal sign-in: a code to a number
+// or email opens the account that has it. Someone who has played but signed in with a
+// number or email we didn't have gets a new, empty account; they say which player they are,
+// and once the organizer agrees that account is folded into the player's.
 
 export const claimRoutes = new Hono<ApiCtx>();
 
@@ -77,68 +77,126 @@ claimRoutes.get("/join/:code/claims", async (c) => {
       .select({ r: claimRequests, player: user.name })
       .from(claimRequests)
       .innerJoin(user, eq(user.id, claimRequests.userId))
-      .where(eq(claimRequests.status, "open"))
+      .where(and(eq(claimRequests.status, "open"), isNotNull(claimRequests.requesterId)))
       .orderBy(asc(claimRequests.createdAt));
     const [card] = await db.select({ hash: shareCards.hash }).from(shareCards).where(eq(shareCards.sessionId, night.id)).limit(1);
     admin = {
-      requests: open.map(({ r, player }) => ({ id: r.id, player, name: r.name, phone: r.phone, createdAt: r.createdAt })),
+      requests: open.map(({ r, player }) => ({ id: r.id, player, name: r.name, contact: r.phone.includes("@") ? r.phone : formatPhone(r.phone) })),
       cardHash: card?.hash ?? null,
     };
+  }
+  const you = entries.find((e) => e.userId === u?.id)?.id ?? null;
+  let stage: ClaimStage = u ? "known" : "out";
+  // Signed in for the first time, with nothing known about them.
+  if (u && !u.isAdmin && !you && profileStage(u) === "new" && !namesFromLegacy(u.name, u.email).firstName) {
+    const [asked] = await db
+      .select({ id: claimRequests.id })
+      .from(claimRequests)
+      .where(and(eq(claimRequests.requesterId, u.id), eq(claimRequests.status, "open")))
+      .limit(1);
+    stage = asked ? "waiting" : "unknown";
   }
   const info: ClaimInfo = {
     // Only these fields leave the server: this list opens without signing in.
     players: entries.map(({ id, name, points, games, nights, claimed }) => ({ id, name, points, games, nights, claimed })),
-    you: entries.find((e) => e.userId === u?.id)?.id ?? null,
+    you,
+    stage,
     admin,
   };
   return c.json(info, 200, { "cache-control": "no-store" });
 });
 
-const today = () => new Date().toISOString().slice(0, 10);
+/**
+ * Pages opened before claiming by name was dropped still ask whether a number belongs to a
+ * player. Always yes: they go on to the code, which signs them in to the account that has the
+ * number, and the answer says nothing about anyone. Can go once the first sign-up night is over.
+ */
+claimRoutes.post("/join/:code/claims/check", (c) => c.json({ match: true }));
 
-/** Is this the number on that player's account? Says yes or no, never the number. */
-claimRoutes.post("/join/:code/claims/check", async (c) => {
-  const db = c.get("db");
-  const night = await claimNight(db, c.req.param("code"));
-  if (!night) return c.json({ error: "Nothing to claim on this link" }, 404);
-  const body = await c.req.json().catch(() => ({}));
-  const phone = normalizePhone(body.phone);
-  if (!canTextSignInCode(phone)) return c.json({ error: "Enter a 10-digit US mobile number, or pick your country" }, 400);
-  const entry = (await claimEntries(db, night.id)).find((e) => e.id === body.player);
-  if (!entry) return c.json({ error: "That player isn't on the list any more" }, 404);
-  const key = and(eq(claimMisses.userId, entry.userId), eq(claimMisses.day, today()));
-  const [tries] = await db.select().from(claimMisses).where(key).limit(1);
-  if ((tries?.misses ?? 0) >= MAX_CLAIM_MISSES) return c.json({ match: false });
-  const [account] = await db.select({ phone: user.phone }).from(user).where(eq(user.id, entry.userId)).limit(1);
-  if (normalizePhone(account?.phone ?? "") === phone) return c.json({ match: true });
-  await db
-    .insert(claimMisses)
-    .values({ userId: entry.userId, day: today(), misses: 1 })
-    .onConflictDoUpdate({ target: [claimMisses.userId, claimMisses.day], set: { misses: sql`${claimMisses.misses} + 1` } });
-  return c.json({ match: false });
-});
-
-/** "It's me, but that's not the number you have": the organizer decides. */
+/** "I've played before": which player they are, for the organizer to confirm. */
 claimRoutes.post("/join/:code/claims/request", async (c) => {
+  const u = c.get("user");
+  if (!u) return c.json({ error: "Reload this page and confirm your number or email first" }, 401);
   const db = c.get("db");
   const night = await claimNight(db, c.req.param("code"));
   if (!night) return c.json({ error: "Nothing to claim on this link" }, 404);
   const body = await c.req.json().catch(() => ({}));
-  const phone = normalizePhone(body.phone);
   const name = trimmed(body.name, 80);
   if (!name) return c.json({ error: "Enter your full name" }, 400);
-  if (!canTextSignInCode(phone)) return c.json({ error: "Enter a 10-digit US mobile number, or pick your country" }, 400);
-  const entry = (await claimEntries(db, night.id)).find((e) => e.id === body.player);
-  if (!entry) return c.json({ error: "That player isn't on the list any more" }, 404);
-  const open = await db
-    .select()
-    .from(claimRequests)
-    .where(and(eq(claimRequests.userId, entry.userId), eq(claimRequests.status, "open")));
-  if (open.some((r) => r.phone === phone)) return c.json({ ok: true });
-  if (open.length >= MAX_OPEN_REQUESTS) return c.json({ error: "The organizer already has requests for this player. Message them directly." }, 429);
-  await db.insert(claimRequests).values({ id: newId(), userId: entry.userId, name, phone, status: "open", createdAt: now(), decidedAt: null });
+  const entries = await claimEntries(db, night.id);
+  if (u.isAdmin || entries.some((e) => e.userId === u.id)) return c.json({ error: "You already have your own profile" }, 400);
+  const entry = entries.find((e) => e.id === body.player);
+  if (!entry) return c.json({ error: "Pick your name from the list" }, 400);
+  if (entry.claimed) return c.json({ error: "Someone has already claimed that profile. Message the organizer." }, 409);
+  const open = await db.select().from(claimRequests).where(eq(claimRequests.status, "open"));
+  if (open.some((r) => r.requesterId === u.id)) return c.json({ ok: true });
+  if (open.filter((r) => r.userId === entry.userId).length >= MAX_OPEN_REQUESTS) {
+    return c.json({ error: "The organizer already has requests for this player. Message them directly." }, 429);
+  }
+  await db
+    .insert(claimRequests)
+    .values({ id: newId(), userId: entry.userId, requesterId: u.id, name, phone: u.phone || realEmail(u.email), status: "open", createdAt: now(), decidedAt: null });
   return c.json({ ok: true });
 });
+
+/** Fold the account someone just signed in with into the player's own. Returns why not, or null when done. */
+async function mergeAccounts(env: Env, db: DB, playerId: string, requesterId: string): Promise<string | null> {
+  const [player] = await db.select().from(user).where(eq(user.id, playerId)).limit(1);
+  const [asker] = await db.select().from(user).where(eq(user.id, requesterId)).limit(1);
+  if (!player || !asker || player.id === asker.id) return "One of the two accounts no longer exists";
+  // A merge hands over a way in, so an organizer's account never changes hands here.
+  if ([player, asker].some((a) => a.isAdmin || isAdminEmail(env.ADMIN_EMAILS, a.email))) return "That's an organizer's account. Change it from Members.";
+  if (player.phoneVerified) return "That player has signed in with their own number since. Check with them first.";
+  const [[played], [organized], [owns]] = await Promise.all([
+    db
+      .select({ id: playerResults.id })
+      .from(playerResults)
+      .innerJoin(sessionPlayers, eq(sessionPlayers.id, playerResults.playerId))
+      .where(eq(sessionPlayers.userId, asker.id))
+      .limit(1),
+    db.select({ id: gameSessions.id }).from(gameSessions).where(eq(gameSessions.createdBy, asker.id)).limit(1),
+    db.select({ id: groups.id }).from(groups).where(eq(groups.ownerId, asker.id)).limit(1),
+  ]);
+  if (played || organized || owns) return "The account they signed in with has its own history. Sort it out in Members first.";
+
+  const ways = waysInAfterMerge(
+    { phone: player.phone, phoneVerified: player.phoneVerified, email: player.email, emailVerified: player.emailVerified },
+    { phone: asker.phone, phoneVerified: asker.phoneVerified, email: asker.email, emailVerified: asker.emailVerified },
+  );
+  const sql = (q: string, ...v: unknown[]) => env.DB.prepare(q).bind(...v);
+  // All or nothing. They stay signed in, now as the player; nights they signed up for come along.
+  await env.DB.batch([
+    sql("UPDATE session SET user_id = ?1 WHERE user_id = ?2", player.id, asker.id),
+    sql(
+      "UPDATE session_players SET user_id = ?1 WHERE user_id = ?2 AND session_id NOT IN (SELECT session_id FROM session_players WHERE user_id = ?1)",
+      player.id,
+      asker.id,
+    ),
+    sql("DELETE FROM session_players WHERE user_id = ?", asker.id),
+    sql("INSERT INTO group_members (id, group_id, user_id, role, created_at) SELECT lower(hex(randomblob(16))), group_id, ?1, role, created_at FROM group_members WHERE user_id = ?2 AND group_id NOT IN (SELECT group_id FROM group_members WHERE user_id = ?1)", player.id, asker.id),
+    sql("UPDATE payments SET user_id = ?1 WHERE user_id = ?2", player.id, asker.id),
+    sql("UPDATE user_photos SET user_id = ?1 WHERE user_id = ?2 AND NOT EXISTS (SELECT 1 FROM user_photos WHERE user_id = ?1)", player.id, asker.id),
+    // Before the player takes the number and email: no two accounts may ever share them.
+    sql("DELETE FROM user WHERE id = ?", asker.id),
+    // Answers they gave while waiting fill what the player's profile lacks.
+    sql(
+      `UPDATE user SET phone = ?2, phone_verified = ?3, email = ?4, email_verified = ?5, image = coalesce(image, ?6), dob = coalesce(dob, ?7),
+         gender = coalesce(gender, ?8), level = coalesce(level, ?9), playtomic_level = coalesce(playtomic_level, ?10), updated_at = ?11 WHERE id = ?1`,
+      player.id,
+      ways.phone,
+      ways.phoneVerified ? 1 : 0,
+      ways.email,
+      ways.emailVerified ? 1 : 0,
+      asker.image,
+      asker.dob,
+      asker.gender,
+      asker.level,
+      asker.playtomicLevel,
+      now(),
+    ),
+  ]);
+  return null;
+}
 
 claimRoutes.post("/admin/claims/:id", async (c) => {
   const u = c.get("user");
@@ -146,33 +204,17 @@ claimRoutes.post("/admin/claims/:id", async (c) => {
   if (!u.isAdmin) return c.json({ error: "Admins only" }, 403);
   const db = c.get("db");
   const [request] = await db.select().from(claimRequests).where(eq(claimRequests.id, c.req.param("id"))).limit(1);
-  if (!request || request.status !== "open") return c.json({ error: "That request has already been answered" }, 404);
+  if (!request || request.status !== "open" || !request.requesterId) return c.json({ error: "That request has already been answered" }, 404);
   const body = await c.req.json().catch(() => ({}));
   if (typeof body.approve !== "boolean") return c.json({ error: "Say yes or no" }, 400);
   if (body.approve) {
-    const [account] = await db.select().from(user).where(eq(user.id, request.userId)).limit(1);
-    if (!account) return c.json({ error: "That account no longer exists" }, 404);
-    // A new number is a new way in, so an organizer's account never changes hands here.
-    if (account.isAdmin || isAdminEmail(c.env.ADMIN_EMAILS, account.email)) return c.json({ error: "That's an organizer's account. Change its number from Members." }, 400);
-    if (await phoneTakenByAnother(db, request.phone, account.id)) {
-      return c.json({ error: "Another account already has that number. Sort that one out in Members first." }, 409);
-    }
-    await db
-      .update(user)
-      .set({
-        phone: request.phone,
-        phoneVerified: false,
-        // A phone account's stand-in email is made from its number; the old one would block whoever has that number.
-        ...(isPhoneAccountEmail(account.email) ? { email: phoneAccountEmail(request.phone) } : {}),
-        updatedAt: new Date(),
-      })
-      .where(eq(user.id, account.id));
+    const problem = await mergeAccounts(c.env, db, request.userId, request.requesterId);
+    if (problem) return c.json({ error: problem }, 409);
     // Anyone else asking for the same profile is answered by this too.
     await db
       .update(claimRequests)
       .set({ status: "declined", decidedAt: now() })
-      .where(and(eq(claimRequests.userId, account.id), eq(claimRequests.status, "open")));
-    await db.delete(claimMisses).where(eq(claimMisses.userId, account.id));
+      .where(and(eq(claimRequests.userId, request.userId), eq(claimRequests.status, "open")));
   }
   await db
     .update(claimRequests)

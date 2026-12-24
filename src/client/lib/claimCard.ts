@@ -70,7 +70,7 @@ export async function drawClaimCard(canvas: HTMLCanvasElement, players: ClaimPla
   text("Claim", 54, 300, "900 104px", "#fff", -4);
   text("your", 54, 402, "900 104px", "#fff", -4);
   text("profile", 54, 504, "900 104px", "#fff", -4);
-  text("Find your name", 58, 570, "600 36px", "#fff");
+  text("Your points are here", 58, 570, "600 36px", "#fff");
 
   // The board
   const x = 470;

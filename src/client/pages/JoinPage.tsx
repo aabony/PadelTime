@@ -224,7 +224,7 @@ function SignUpNight(props: Parameters<typeof ProfileNight>[0]) {
   if (loading && !data) return <PageSpinner />;
   if (!data || data.players.length === 0 || (props.done && !data.admin)) return <ProfileNight {...props} />;
   return (
-    <ClaimList code={props.code} info={data} signedIn={props.signedIn} error={props.error} onStart={props.onStart}>
+    <ClaimList code={props.code} info={data} error={props.error} onStart={props.onStart} onChange={reload}>
       {data.admin && <ClaimAdmin code={props.code} info={data} onChange={reload} />}
     </ClaimList>
   );
