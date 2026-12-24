@@ -137,7 +137,7 @@ export function reminderTargets(
 }
 
 /** The finish_profile template as submitted to Meta. Only shown here: a change has to be made, and approved, there. */
-export const PROFILE_REMINDER = "Hi {{1}}, your BH Padel profile isn't finished yet. Still missing: {{2}}. Tap the button below and sign in with this phone number to complete it.";
+export const PROFILE_REMINDER = "Hi {{1}}, to finish setting up your BH Padel account, you need to add your {{2}}. Please click below to finish.";
 export const PROFILE_REMINDER_BUTTON = "Finish my profile";
 
 export const profileReminderText = (first: string, missing: string): string => PROFILE_REMINDER.replace("{{1}}", first).replace("{{2}}", missing);
@@ -166,7 +166,7 @@ export function profileReminderTargets(
     seen.add(to);
     const missing = stillMissing(a);
     // Only a name to confirm, from before the profile form: the form still asks, but there's nothing to list.
-    out.push({ userId: a.id, name: a.name, first: greetingName(a.firstName, namesFromLegacy(a.name, a.email).firstName), missing: listWords(missing) || "a few details", to });
+    out.push({ userId: a.id, name: a.name, first: greetingName(a.firstName, namesFromLegacy(a.name, a.email).firstName), missing: listWords(missing) || "remaining details", to });
   }
   return out;
 }
