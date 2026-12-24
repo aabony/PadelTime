@@ -8,6 +8,19 @@ import { Logo } from "../App";
 // The front door for someone who has never heard of us: who it's for, what a
 // night is like, one button. Organizer tools are links in the footer.
 
+const reasons = [
+  { title: "Meet new people", text: "You share the court with three other players, and the lineup changes every game." },
+  { title: "Friendly and competitive", text: "Everyone's there for a good time. Everyone also wants to win." },
+  { title: "Get better at padel", text: "Learn the game and sharpen your skills against all kinds of players." },
+  { title: "Mingle with other young professionals", text: "It's as much a night out as a workout." },
+];
+
+const behind = [
+  { title: "Great players", text: "We bring together players from all around Miami, so you'll get good games." },
+  { title: "An app that runs the night", text: "It sets the courts and partners and keeps the standings, even with a big group. You just play." },
+  { title: "A game for every level", text: "We mix game formats so new and experienced players can all enjoy the same night." },
+];
+
 const night = [
   {
     title: "Sign up",
@@ -60,7 +73,28 @@ export function Landing() {
       </div>
 
       <main className="mx-auto w-full max-w-5xl px-5 py-14 md:py-20">
-        <h2 className="text-3xl font-black tracking-tight text-navy">How it works</h2>
+        <h2 className="text-3xl font-black tracking-tight text-navy">Why play with us</h2>
+        <ul className="mt-6 grid gap-x-10 gap-y-6 md:mt-8 md:grid-cols-2 md:gap-y-9">
+          {reasons.map((r) => (
+            <li key={r.title}>
+              <h3 className="text-balance text-2xl font-black leading-tight tracking-tight text-royal">{r.title}</h3>
+              <p className="mt-1.5 text-[17px] leading-relaxed text-ink">{r.text}</p>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-8 rounded-3xl bg-navy px-6 py-9 text-center md:mt-12 md:py-14">
+          <p className="text-balance text-[34px] font-black leading-[1.08] tracking-tight text-white sm:text-5xl">
+            Compete to win prizes and <span className="text-lime">break hearts</span>
+          </p>
+          <Link
+            to="/register"
+            className="mt-6 inline-flex w-full max-w-xs items-center justify-center rounded-full bg-lime px-8 py-3.5 text-lg font-black text-navy transition-colors hover:bg-lime-dark"
+          >
+            Join BH Padel
+          </Link>
+        </div>
+
+        <h2 className="mt-14 text-3xl font-black md:mt-20 tracking-tight text-navy">How it works</h2>
         <div className="mt-6 grid gap-7 md:grid-cols-3 md:gap-10">
           {night.map((s) => (
             <div key={s.title} className="border-t-2 border-royal pt-4">
@@ -70,12 +104,22 @@ export function Landing() {
           ))}
         </div>
 
+        <h2 className="mt-14 text-3xl font-black tracking-tight text-navy md:mt-20">What BH Padel does</h2>
+        <div className="mt-6 divide-y divide-line rounded-3xl border border-line bg-white px-6 sm:px-8">
+          {behind.map((b) => (
+            <div key={b.title} className="py-5 md:grid md:grid-cols-[1fr_1.6fr] md:gap-10 md:py-6">
+              <h3 className="text-xl font-black text-navy">{b.title}</h3>
+              <p className="mt-1 text-[17px] leading-relaxed text-ink md:mt-0">{b.text}</p>
+            </div>
+          ))}
+        </div>
+
         <div className="mt-14 grid gap-4 md:mt-20 md:grid-cols-2">
           <div className="rounded-3xl bg-lime p-6 text-navy sm:p-8">
             <h2 className="text-2xl font-black tracking-tight">Never played padel?</h2>
             <p className="mt-2 text-[17px] leading-relaxed">
-              We're beginner friendly, and everyone should come play at least once. Some nights have more room for first-timers than others,
-              so take a few lessons first and get familiar with the game. Already play tennis at NTRP 2.5 or higher? You'll be fine.
+              BH Padel is beginner friendly, and novices are always welcome and encouraged. Want a head start? Take a lesson or two first. And
+              if you already play tennis at NTRP 2.5 or higher, you'll be fine.
             </p>
           </div>
           <div className="rounded-3xl border border-line bg-white p-6 sm:p-8">
