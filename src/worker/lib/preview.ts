@@ -47,8 +47,8 @@ async function claimMeta(db: DB, sessionId: string, code: string): Promise<PageM
   const [card] = await db.select({ updatedAt: shareCards.updatedAt }).from(shareCards).where(eq(shareCards.sessionId, sessionId)).limit(1);
   if (!card) return null;
   return {
-    title: "Claim your profile",
-    description: "If you've played with us, your points are waiting. Enter your number and they're yours. New? Sign up the same way.",
+    title: "Claim your profile. Count your points.",
+    description: "If you've played with us, enter your number and your points are yours. New? Sign up the same way.",
     image: `/api/join/${encodeURIComponent(code)}/card?v=${card.updatedAt}`,
   };
 }

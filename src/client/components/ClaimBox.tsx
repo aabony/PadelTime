@@ -178,7 +178,7 @@ function SignIn({ profile, onStart }: { profile: string; onStart: () => void }) 
         {via === "phone" ? "Use my email instead" : "Use my mobile number instead"}
       </button>
       <p className="text-center text-sm text-help">
-        New here? Start the same way. By continuing you agree to the{" "}
+        By continuing you agree to the{" "}
         <Link to="/terms" className="font-semibold text-navy">
           Terms
         </Link>{" "}

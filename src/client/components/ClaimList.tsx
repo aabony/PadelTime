@@ -29,7 +29,8 @@ export function ClaimList({
             <Logo to="/" />
           </div>
           <h1 className="mt-5 text-[40px] font-black leading-none tracking-tight">Claim your profile</h1>
-          <p className="mt-3 text-[17px]">If you've played with us, your points are waiting. We'll send you a code and find your profile.</p>
+          <p className="mt-2 text-[26px] font-black leading-tight tracking-tight text-lime">Count your points</p>
+          <p className="mt-3 text-[17px]">We'll send you a code and find your profile. New? Sign up the same way.</p>
         </div>
       </div>
       <div className="mx-auto -mt-9 max-w-lg space-y-3 px-3">
