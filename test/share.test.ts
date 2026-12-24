@@ -23,7 +23,7 @@ describe("share results", () => {
         name: "Wednesday Padel",
         standings: [row("Dani", 33, 4), row("Shani", 32, 4), row("Aryeh", 32, 4), row("Didi", 22, 4), row("Elise", 6, 1, false), row("Zed", 0, 0, false)],
       },
-      "https://padeltime.andrewabony.com/board/ABC123",
+      "https://bhpadel.app/board/ABC123",
     );
     expect(text).toBe(
       [
@@ -36,7 +36,7 @@ describe("share results", () => {
         "4. Didi 22",
         "– Elise 6 (too few games)",
         "",
-        "Full results: https://padeltime.andrewabony.com/board/ABC123",
+        "Full results: https://bhpadel.app/board/ABC123",
       ].join("\n"),
     );
   });

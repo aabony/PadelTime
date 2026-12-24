@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendOtpEmail } from "../src/worker/lib/email";
 import type { Env } from "../src/worker/env";
 
-const env = { RESEND_API_KEY: "re_test", MAIL_FROM: "PadelTime <login@example.com>" } as Env;
+const env = { RESEND_API_KEY: "re_test", MAIL_FROM: "BH Padel <login@example.com>" } as Env;
 const reply = (status: number, headers: Record<string, string> = {}) => new Response(status === 200 ? "{}" : "nope", { status, headers });
 
 describe("sendOtpEmail", () => {

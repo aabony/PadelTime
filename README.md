@@ -1,4 +1,4 @@
-# 🎾 PadelTime
+# 🎾 BH Padel
 
 Run padel nights that run themselves — signups, check-in, Americano pairings, byes, live scoring and standings. Built entirely on Cloudflare.
 
@@ -61,9 +61,9 @@ npx wrangler secret put RESEND_API_KEY             # sends the sign-in codes
 npm run deploy                                     # vite build && wrangler deploy
 ```
 
-Sign-in codes are sent from `MAIL_FROM` (wrangler.jsonc). Until your own domain is verified in Resend, the `onboarding@resend.dev` sender only delivers to the Resend account owner's email — verify the domain in Resend (DNS records on Cloudflare), then set `MAIL_FROM` to e.g. `PadelTime <login@andrewabony.com>`.
+Sign-in codes are sent from `MAIL_FROM` (wrangler.jsonc). Until your own domain is verified in Resend, the `onboarding@resend.dev` sender only delivers to the Resend account owner's email — verify the domain in Resend (DNS records on Cloudflare), then set `MAIL_FROM` to e.g. `BH Padel <login@bhpadel.app>`.
 
-Deploys to `padeltime.<account>.workers.dev`. To attach a real domain later: Workers → padeltime → Settings → **Domains & Routes** → add custom domain (auth callbacks follow the request origin automatically, so no config change is needed).
+Lives at https://bhpadel.app, set in `routes` in `wrangler.jsonc`. Pages on the old address, padeltime.andrewabony.com, forward there (`src/shared/oldHost.ts`); its `/api` keeps answering for Meta's WhatsApp webhook. The Worker and database keep the name `padeltime`: renaming the Worker would drop its secrets.
 
 ## Roadmap (from the architecture plan)
 

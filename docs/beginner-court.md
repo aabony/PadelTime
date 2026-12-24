@@ -1,4 +1,4 @@
-# PadelTime: the Beginner Court
+# BH Padel: the Beginner Court
 
 A plan you can read first, with pictures. Engineering detail is at the end.
 

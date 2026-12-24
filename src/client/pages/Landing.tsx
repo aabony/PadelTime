@@ -126,7 +126,7 @@ export function Landing() {
       </main>
 
       <footer className="border-t border-line px-5 py-6 text-center text-xs text-faint">
-        <p>PadelTime — the organizer gets the complexity, the players get simplicity.</p>
+        <p>BH Padel — the organizer gets the complexity, the players get simplicity.</p>
         <p className="mt-2">
           <Link to="/admin" className="font-semibold text-muted hover:text-royal">
             Admin sign in
