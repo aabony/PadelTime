@@ -4,7 +4,7 @@ import { LEGAL } from "../../shared/legal";
 /** "BH Padel is operated by PartnerArmy, LLC · Terms · Privacy" — on every page that has a footer. */
 export function LegalFooter({ className = "" }: { className?: string }) {
   return (
-    <p className={`text-center text-xs text-faint ${className}`}>
+    <p className={`text-center text-xs text-help ${className}`}>
       {LEGAL.product} is operated by {LEGAL.company} ·{" "}
       <Link to="/terms" className="font-semibold text-muted hover:text-royal">
         Terms

@@ -1,3 +1,5 @@
+import { ask } from "../components/Ask";
+import type { Question } from "../components/Ask";
 import { Icon, Medal } from "../components/Icon";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -317,6 +319,13 @@ function Hero({ d, isOrganizer, onSettings }: { d: SessionDetail; isOrganizer: b
 // ("checkin" with rounds played) is still Play; "checkin" before any round only
 // exists on sessions from before the step was dropped, and counts as Players.
 
+const FINISH: Question = {
+  title: "Finish the night?",
+  body: "The standings lock and everyone sees the final results. You can reopen it if you need to.",
+  yes: "Finish the night",
+  no: "Keep playing",
+};
+
 const STEPS = ["Players", "Play", "Results"] as const;
 
 function stepOf(d: SessionDetail): number {
@@ -329,10 +338,10 @@ function LifecycleStepper({ d, isOrganizer, run, busyKey }: ViewProps) {
   if (d.status === "cancelled") return null;
   const current = stepOf(d);
 
-  const advance = (target: number) => {
+  const advance = async (target: number) => {
     if (!isOrganizer || target !== current + 1 || busyKey) return;
     if (target === 2) {
-      if (d.status === "active" && window.confirm("Finish the session and lock the final standings?")) {
+      if (d.status === "active" && (await ask(FINISH))) {
         run("finish", () => Api.sessionAction(d.id, "complete"));
       }
       return;
@@ -362,13 +371,13 @@ function LifecycleStepper({ d, isOrganizer, run, busyKey }: ViewProps) {
                     ? "text-royal"
                     : clickable
                       ? "text-muted hover:bg-line hover:text-navy"
-                      : "text-faint",
+                      : "text-help",
               )}
             >
               <span
                 className={cls(
                   "flex size-4 items-center justify-center rounded-full text-[10px] font-black",
-                  cur ? "bg-white text-royal" : done ? "bg-royal text-white" : "bg-line text-faint",
+                  cur ? "bg-white text-royal" : done ? "bg-royal text-white" : "bg-line text-help",
                 )}
               >
                 {done ? <Icon name="check" className="size-3" /> : i + 1}
@@ -596,8 +605,8 @@ function SettingsModal({
               variant="danger"
               size="sm"
               busy={busyKey === "cancel"}
-              onClick={() => {
-                if (window.confirm("Cancel this session for everyone?")) {
+              onClick={async () => {
+                if (await ask({ title: "Cancel this night?", body: "It's off for everyone who signed up, and nobody new can join.", yes: "Cancel the night", no: "Keep it", danger: true })) {
                   run("cancel", () => Api.sessionAction(d.id, "cancel"));
                   onClose();
                 }
@@ -610,8 +619,8 @@ function SettingsModal({
             variant="danger"
             size="sm"
             busy={busyKey === "delete"}
-            onClick={() => {
-              if (window.confirm("Delete this session and all its results? This can't be undone.")) {
+            onClick={async () => {
+              if (await ask({ title: "Delete this night?", body: "Its players, scores and results go with it. This can't be undone.", yes: "Delete the night", no: "Keep it", danger: true })) {
                 run("delete", async () => {
                   await Api.deleteSession(d.id);
                   onDeleted();
@@ -672,8 +681,8 @@ function MergeHint({ d, p, run, busyKey }: { d: SessionDetail; p: PlayerRow; run
           type="button"
           disabled={busyKey === `merge-${p.id}`}
           className="rounded-full bg-amber-soft px-2 py-0.5 font-bold text-amber-dark hover:brightness-95 disabled:opacity-50"
-          onClick={() => {
-            if (window.confirm(`Merge ${p.name} into the guest entry "${g.name}"? The guest's results are kept.`)) {
+          onClick={async () => {
+            if (await ask({ title: `Is ${p.name} the same person as ${g.name}?`, body: `The two become one player, and ${g.name}'s results are kept.`, yes: "Yes, merge them", no: "No, keep both" })) {
               run(`merge-${p.id}`, () => Api.playerAction(d.id, p.id, "merge", { into: g.id }));
             }
           }}
@@ -742,17 +751,26 @@ function gamesOnCourt(d: SessionDetail, playerId: string): { round: number; cour
 /**
  * Moving someone to the beginner court mid-tournament. Games that haven't
  * started are re-dealt without them on their own; a game that's on court is the
- * organizer's call, because the app can't see whether it has begun.
+ * organizer's call, because the app can't see whether it has begun. Null: they
+ * closed the question, so nobody moves.
  */
-function takeOffNow(d: SessionDetail, p: PlayerRow): boolean {
+async function takeOffNow(d: SessionDetail, p: PlayerRow): Promise<boolean | null> {
   if (d.status !== "active" || !d.beginnerCourt || d.fixedTeams) return false;
   const [game] = gamesOnCourt(d, p.id);
   if (!game) return false;
-  return window.confirm(
-    `${p.name} is down for round ${game.round} on Court ${courtLabel(d.courtLabels, game.court)}, and that game is on court now.\n\n` +
-      "OK: take them off it. Whoever has waited most comes on in their place.\n" +
-      "Cancel: they finish that game first, then move to the beginner court.",
-  );
+  return ask({
+    title: `Take ${p.name} off now?`,
+    body: `They're in round ${game.round} on Court ${courtLabel(d.courtLabels, game.court)}. Take them off and whoever has waited most comes on, or let them finish that game before they move to the beginner court.`,
+    yes: "Take them off now",
+    no: "Let them finish first",
+  });
+}
+
+/** The organizer sets a level. "Newbie" can pull someone off a game, so that asks first; closing the question changes nothing. */
+async function changeLevel(d: SessionDetail, p: PlayerRow, level: number | null, run: Run) {
+  const now = isNewbie(level) && !p.newbie ? await takeOffNow(d, p) : false;
+  if (now === null) return;
+  await run(`edit-${p.id}`, () => Api.playerAction(d.id, p.id, "set_level", { level, now }));
 }
 
 /** The beginner court is out of the main rounds tonight: a coached court, or one running its own games. */
@@ -870,7 +888,7 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
             <span className="min-w-0 flex-1">
               <span className="flex min-w-0 items-baseline font-bold text-navy">
                 <PlayerName p={p} onEdit={isOrganizer ? () => setEditing(p.id) : undefined} />
-                {p.isGuest && <span className="ml-1.5 text-xs font-medium text-faint">guest</span>}
+                {p.isGuest && <span className="ml-1.5 text-xs font-medium text-help">guest</span>}
                 {p.id === d.myPlayerId && <span className="ml-1.5 text-xs font-bold text-royal">you</span>}
               </span>
               {isOrganizer && d.fixedTeams && (
@@ -1332,11 +1350,14 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
                 size="sm"
                 busy={busyKey === "regen"}
                 title="Deal this round again with new pairings — handy after adding or removing players"
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    window.confirm(
-                      `Deal round ${last.number} again with new pairings? No scores are in yet, so nothing is lost. Use it after adding or removing players, or when the draw looks wrong.`,
-                    )
+                    await ask({
+                      title: `Deal round ${last.number} again?`,
+                      body: "Everyone gets new pairings. No scores are in yet, so nothing is lost. Use it after adding or removing players, or when the draw looks wrong.",
+                      yes: `Reshuffle round ${last.number}`,
+                      no: "Keep these pairings",
+                    })
                   )
                     run("regen", () => Api.nextRound(d.id, { regenerate: true }));
                 }}
@@ -1348,11 +1369,12 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
               variant="ghost"
               size="sm"
               busy={busyKey === "undo"}
-              onClick={() => {
-                if (window.confirm(`Undo round ${last.number}? Its scores will be lost.`)) run("undo", () => Api.undoRound(d.id, last.id));
+              onClick={async () => {
+                if (await ask({ title: `Undo round ${last.number}?`, body: "The round goes away, along with any scores in it.", yes: `Undo round ${last.number}`, no: "Keep it", danger: true }))
+                  run("undo", () => Api.undoRound(d.id, last.id));
               }}
             >
-              Undo round {last.number}
+              <Icon name="undo" /> Undo round {last.number}
             </Button>
             {!d.fixedTeams && (d.finals || finalsCap.sitting > 0) && (
               <Button
@@ -1360,25 +1382,32 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
                 size="sm"
                 busy={busyKey === "finals"}
                 title={d.finals ? "Bring everyone back into the rotation" : "For the last part of the night: only the top of the table plays"}
-                onClick={() => {
-                  const ask = d.finals
-                    ? "End the finals? Everyone goes back into the rotation from the next round."
-                    : `Start the finals? From the next round only the top ${finalsSpots} on the table play. The other ${finalsCap.sitting} are finished for the night. You can end the finals to bring everyone back.`;
-                  if (window.confirm(ask)) run("finals", () => Api.sessionAction(d.id, d.finals ? "finals_off" : "finals_on"));
+                onClick={async () => {
+                  const question = d.finals
+                    ? { title: "End the finals?", body: "Everyone goes back into the rotation from the next round.", yes: "End the finals", no: "Keep playing finals" }
+                    : {
+                        title: "Start the finals?",
+                        body: `From the next round only the top ${finalsSpots} on the table play. The other ${finalsCap.sitting} are finished for the night. You can end the finals to bring everyone back.`,
+                        yes: "Start the finals",
+                      };
+                  if (await ask(question)) run("finals", () => Api.sessionAction(d.id, d.finals ? "finals_off" : "finals_on"));
                 }}
               >
                 {!d.finals && <Icon name="trophy" />} {d.finals ? "End finals" : `Start finals, top ${finalsSpots}`}
               </Button>
             )}
+          </div>
+          {/* On its own, away from the round's buttons: a slip here ends the night. */}
+          <div className="mt-4 border-t border-line pt-4">
             <Button
-              variant="ghost"
-              size="sm"
+              className="w-full"
+              variant="outline"
               busy={busyKey === "finish"}
-              onClick={() => {
-                if (window.confirm("Finish the session and lock the final standings?")) run("finish", () => Api.sessionAction(d.id, "complete"));
+              onClick={async () => {
+                if (await ask(FINISH)) run("finish", () => Api.sessionAction(d.id, "complete"));
               }}
             >
-              Finish
+              Finish the night
             </Button>
           </div>
         </Card>
@@ -1456,9 +1485,10 @@ function NudgesCard({ d, nameOf, run, busyKey }: { d: SessionDetail; nameOf: (id
               size="sm"
               variant="secondary"
               busy={busyKey === `nb-${n.playerId}`}
-              onClick={() => {
+              onClick={async () => {
                 const p = d.players.find((x) => x.id === n.playerId);
-                const now = n.kind === "down" && !!p && takeOffNow(d, p);
+                const now = n.kind === "down" && !!p && (await takeOffNow(d, p));
+                if (now === null) return;
                 run(`nb-${n.playerId}`, () => Api.playerAction(d.id, n.playerId, "set_newbie", { newbie: n.kind === "down", now }));
               }}
             >
@@ -1579,7 +1609,7 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                     <span
                       className={cls(
                         "inline-flex size-6 items-center justify-center rounded-full text-xs font-bold",
-                        row.ranked ? rankStyle(i) : "bg-canvas text-faint",
+                        row.ranked ? rankStyle(i) : "bg-canvas text-help",
                       )}
                     >
                       {row.ranked ? i + 1 : "–"}
@@ -1593,7 +1623,7 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                       <div className="min-w-0">
                         <p className="flex min-w-0 items-baseline font-bold text-navy">
                           <PlayerName p={p} onEdit={isOrganizer ? () => setEditing(p.id) : undefined} />
-                          {p.isGuest && <span className="ml-1.5 text-xs font-medium text-faint">guest</span>}
+                          {p.isGuest && <span className="ml-1.5 text-xs font-medium text-help">guest</span>}
                           {me && <span className="ml-1.5 text-xs font-bold text-royal">you</span>}
                           {section.key === "ladder" && cut.has(p.id) && (
                             <span className="ml-1.5 shrink-0 rounded-full bg-rose-soft px-1.5 py-0.5 text-[10px] font-bold text-rose-dark" data-testid="below-cut">
@@ -2323,7 +2353,7 @@ function SwapModal({
       <div className="space-y-2">
         <p className="mt-3 text-[13px] font-black uppercase tracking-wider text-muted">
           {title}
-          {hint && <span className="ml-1 font-semibold normal-case tracking-normal text-faint">{hint}</span>}
+          {hint && <span className="ml-1 font-semibold normal-case tracking-normal text-help">{hint}</span>}
         </p>
         {list.map(choiceRow)}
       </div>
@@ -2656,7 +2686,7 @@ function EditPlayer({ d, id, run, busyKey, onClose }: { d: SessionDetail; id: st
       busy={busyKey === `edit-${p.id}`}
       onClose={onClose}
       onGender={(gender) => run(`edit-${p.id}`, () => Api.playerAction(d.id, p.id, "set_gender", { gender }))}
-      onLevel={(level) => run(`edit-${p.id}`, () => Api.playerAction(d.id, p.id, "set_level", { level, now: isNewbie(level) && !p.newbie && takeOffNow(d, p) }))}
+      onLevel={(level) => changeLevel(d, p, level, run)}
     />
   );
 }

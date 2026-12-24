@@ -61,7 +61,7 @@ export function StandingsTable({
                 <span
                   className={cls(
                     "inline-flex size-6 items-center justify-center rounded-full text-xs font-bold",
-                    row.ranked ? rankStyle(i) : "bg-canvas text-faint",
+                    row.ranked ? rankStyle(i) : "bg-canvas text-help",
                   )}
                 >
                   {row.ranked ? i + 1 : "–"}
@@ -70,7 +70,7 @@ export function StandingsTable({
               <td className={cls("py-2 pr-2 font-semibold", row.ranked ? "text-navy" : "text-muted")}>
                 {row.name}
                 {isMe(row) && <span className="ml-1.5 text-xs font-bold text-royal">you</span>}
-                {!row.ranked && row.played > 0 && <span className="block text-[11px] font-medium text-faint">too few games to rank</span>}
+                {!row.ranked && row.played > 0 && <span className="block text-[11px] font-medium text-help">too few games to rank</span>}
               </td>
               <td className={cls("tabular py-2 pr-2 text-right text-base font-black", row.ranked ? "text-navy" : "text-muted")}>
                 {row.points}
