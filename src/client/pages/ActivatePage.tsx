@@ -40,6 +40,8 @@ function Steps({ user, next, requiredOnly }: { user: UserInfo; next: string | nu
   const [steps] = useState(() => activateSteps(user, requiredOnly));
   // A full page load, so where they land boots with the new name and profile.
   const leave = () => window.location.replace(safeNext(next, "/app"));
+  // Back from the sign-up form with nothing left to confirm.
+  if (requiredOnly && steps.length === 0) return <Navigate to={safeNext(next, "/app")} replace />;
   // Someone new fills in the whole form; someone with nothing left to add looks theirs over.
   if (isNewcomer(user) || steps.length === 0) {
     return <Navigate to={`/profile${next ? `?next=${encodeURIComponent(next)}` : ""}`} replace />;

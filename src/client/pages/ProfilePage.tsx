@@ -13,6 +13,7 @@ import { PhotoPicker } from "../components/PhotoPicker";
 import { HeardFromQuestion, InstagramQuestion, TennisQuestion } from "../components/ExtraQuestions";
 import { LevelToggle } from "../components/LevelSelect";
 import { Logo } from "../App";
+import { contactToConfirm } from "../../shared/activate";
 import { formatPhone, isPhoneAccountEmail } from "../../shared/phone";
 import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, listWords, missingProfileFields, namesFromLegacy, profileStage, validateProfile } from "../../shared/profile";
 import type { ProfileStage } from "../../shared/profile";
@@ -122,7 +123,9 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
       await authClient.updateUser({ name: res.user.name });
       if (firstTime || next) {
         // A full page load so the app boots with the fresh session + profile.
-        window.location.replace(safeNext(next, "/app"));
+        const to = safeNext(next, "/app");
+        // Signing up ends with the way in they didn't use: a code to their email, or to their number.
+        window.location.replace(firstTime && contactToConfirm(res.user) ? `/activate?required=1&next=${encodeURIComponent(to)}` : to);
         return;
       }
       setSaved(true);
@@ -159,7 +162,8 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
             <BigField label="Phone" hint="How you sign in. Your codes are texted here.">
               <BigInput value={formatPhone(form.phone)} readOnly />
             </BigField>
-            <EmailAdder onAdded={setEmail} />
+            {/* Signing up, it's the next step instead. */}
+            {!firstTime && <EmailAdder onAdded={setEmail} />}
           </>
         ) : (
           <>

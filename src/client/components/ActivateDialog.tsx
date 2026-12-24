@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { activateSteps, isRequired } from "../../shared/activate";
+import { activateSteps, contactToConfirm, isRequired } from "../../shared/activate";
 import type { ActivateQuestion, ActivateStep, ActivateStepId } from "../../shared/activate";
 import type { Gender } from "../../shared/genders";
 import { namesFromLegacy, profileStage } from "../../shared/profile";
 import type { UserInfo } from "../../shared/types";
 import { Api } from "../lib/api";
 import { authClient } from "../lib/auth";
+import { ContactStep } from "./ContactStep";
 import { BigField, BigFieldGroup, BigInput } from "./bigForm";
 import { HeardFromQuestion, InstagramQuestion, TennisQuestion } from "./ExtraQuestions";
 import { GenderToggle } from "./GenderSelect";
 import { Icon } from "./Icon";
 import { LevelToggle } from "./LevelSelect";
-import { PhoneField } from "./PhoneField";
 import { PhotoPicker } from "./PhotoPicker";
 import { Button, ErrorNote, Modal, ProgressBar } from "./ui";
 
@@ -21,6 +21,7 @@ const LATER = "bhpadel.activateLater";
 function heading(step: ActivateStep, organizerSetUp: boolean): { title: string; intro?: string } {
   const has = (q: ActivateQuestion) => step.questions.includes(q);
   const titles: Record<ActivateStepId, string> = {
+    contact: "", // ContactStep has its own
     photo: has("photo") ? "Add your photo" : "Stay in touch",
     about: step.questions.some(isRequired) ? "About you" : "How you found us",
     game: "Your game",
@@ -32,7 +33,7 @@ function heading(step: ActivateStep, organizerSetUp: boolean): { title: string; 
 }
 
 /**
- * "Activate your profile": up to three short steps with only what this
+ * "Activate your profile": a few short steps with only what this
  * player's profile lacks. Each step is saved as they leave it. It can be put
  * off only while nothing required is missing.
  */
@@ -54,7 +55,6 @@ export function ActivateDialog({
   const [form, setForm] = useState({
     firstName: user.firstName ?? known.firstName,
     lastName: user.lastName ?? known.lastName,
-    phone: user.phone ?? "",
     gender: user.gender as Gender | null,
     dob: user.dob ?? "",
     level: user.level,
@@ -81,7 +81,6 @@ export function ActivateDialog({
   /** What this step sends: the answers to its own questions. The photo saves itself. */
   const answers = (): Record<string, unknown> => ({
     ...(has("name") && { firstName: form.firstName, lastName: form.lastName }),
-    ...(has("phone") && { phone: form.phone }),
     ...(has("gender") && { gender: form.gender }),
     ...(has("dob") && { dob: form.dob }),
     ...(has("level") && { level: form.level }),
@@ -96,6 +95,7 @@ export function ActivateDialog({
     (has("heardFrom") && !!form.heardFrom.trim()) ||
     (has("tennis") && form.playsTennis != null);
 
+  const forward = () => (last ? onDone() : setAt(at + 1));
   const next = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -104,8 +104,7 @@ export function ActivateDialog({
       const { user: saved } = await Api.saveAnswers({ ...answers(), asked: step.questions });
       // The sign-in cookie holds a copy of the name for a few minutes: refresh it so the header follows. It's saved either way.
       if (has("name")) await authClient.updateUser({ name: saved.name }).catch(() => {});
-      if (last) return onDone();
-      setAt(at + 1);
+      forward();
     } catch (e2) {
       setError((e2 as Error).message);
     } finally {
@@ -113,15 +112,32 @@ export function ActivateDialog({
     }
   };
 
+  const progress = steps.length > 1 && (
+    <div className="mb-5 flex items-center gap-3 text-sm font-semibold text-help">
+      <ProgressBar value={at + 1} max={steps.length} className="flex-1" />
+      {at + 1} of {steps.length}
+    </div>
+  );
+  if (step.id === "contact") {
+    return (
+      <Modal key="contact" open sheet stay title="Activate your profile">
+        {progress}
+        <ContactStep
+          user={user}
+          contact={contactToConfirm(user) ?? "email"}
+          onDone={forward}
+          onLater={() => {
+            putOffForNow(user.id);
+            forward();
+          }}
+        />
+      </Modal>
+    );
+  }
   return (
     <Modal key={step.id} open sheet stay title="Activate your profile" onClose={mustFinish ? undefined : onLater}>
       <form onSubmit={next} noValidate data-testid={`activate-${step.id}`}>
-        {steps.length > 1 && (
-          <div className="mb-5 flex items-center gap-3 text-sm font-semibold text-help">
-            <ProgressBar value={at + 1} max={steps.length} className="flex-1" />
-            {at + 1} of {steps.length}
-          </div>
-        )}
+        {progress}
         <h4 className="text-2xl font-black tracking-tight text-navy">{title}</h4>
         {intro && <p className="mt-1 text-[15px] text-help">{intro}</p>}
         <div className="mt-5 space-y-5">
@@ -136,11 +152,6 @@ export function ActivateDialog({
                 <BigInput value={form.lastName} onChange={(e) => set({ lastName: e.target.value })} autoComplete="family-name" required />
               </BigField>
             </div>
-          )}
-          {has("phone") && (
-            <BigFieldGroup label="Phone" hint="So the organizer can reach you on the night. You can also sign in with it.">
-              <PhoneField big value={form.phone} onChange={(phone) => set({ phone })} autoComplete="tel-national" required />
-            </BigFieldGroup>
           )}
           {has("gender") && (
             <BigFieldGroup label="I am a">
@@ -164,7 +175,7 @@ export function ActivateDialog({
         <div className="sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-4 -mb-[max(1.25rem,env(safe-area-inset-bottom))] mt-6 space-y-2 bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
           <ErrorNote message={error} />
           <div className="flex items-center gap-2">
-            {at > 0 && (
+            {at > 0 && steps[at - 1].id !== "contact" && (
               <Button type="button" variant="subtle" size="lg" aria-label="Back" disabled={busy} onClick={() => setAt(at - 1)}>
                 <Icon name="back" />
               </Button>
@@ -195,14 +206,18 @@ export function ActivateOnHome({ user, onDone }: { user: UserInfo; onDone: () =>
       }}
       onLater={() => {
         setOpen(false);
-        try {
-          sessionStorage.setItem(LATER, user.id);
-        } catch {
-          // storage is blocked: it opens again the next time they come home
-        }
+        putOffForNow(user.id);
       }}
     />
   );
+}
+
+function putOffForNow(userId: string) {
+  try {
+    sessionStorage.setItem(LATER, userId);
+  } catch {
+    // storage is blocked: it opens again the next time they come home
+  }
 }
 
 /** Closed earlier in this visit; it comes back on the next one. */
