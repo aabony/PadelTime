@@ -32,13 +32,15 @@ export interface PayoutDetails {
   venmo: string | null;
   /** Without the $. */
   cashapp: string | null;
-  /** Email, or a phone in international form. */
-  zelle: string | null;
+  /** Zelle finds a person by email, phone, or either: whichever they enrolled with their bank. */
+  zelleEmail: string | null;
+  /** In international form. */
+  zellePhone: string | null;
   zelleName: string | null;
 }
 
-export const NO_PAYOUT: PayoutDetails = { venmo: null, cashapp: null, zelle: null, zelleName: null };
-export const hasPayout = (p: PayoutDetails): boolean => !!(p.venmo || p.cashapp || p.zelle);
+export const NO_PAYOUT: PayoutDetails = { venmo: null, cashapp: null, zelleEmail: null, zellePhone: null, zelleName: null };
+export const hasPayout = (p: PayoutDetails): boolean => !!(p.venmo || p.cashapp || p.zelleEmail || p.zellePhone);
 
 /** A player's own payment for a night. */
 export interface MyPayment {
@@ -164,15 +166,18 @@ export function validatePayout(body: Record<string, unknown>): { ok: true; payou
   if (venmo && !/^[A-Za-z0-9_-]{5,30}$/.test(venmo)) return { ok: false, error: "That Venmo username doesn't look right. It's the name after the @ on your Venmo profile." };
   const cashapp = text(body.cashapp).replace(/^(https?:\/\/)?(www\.)?cash\.app\//i, "").replace(/^\$/, "").replace(/[/?].*$/, "");
   if (cashapp && !/^(?=.*[A-Za-z])[A-Za-z0-9_-]{1,20}$/.test(cashapp)) return { ok: false, error: "That $cashtag doesn't look right. It's the name after the $ in Cash App." };
-  let zelle = text(body.zelle);
-  if (zelle.includes("@")) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(zelle) || zelle.length > 120) return { ok: false, error: "That Zelle email doesn't look right." };
-  } else if (zelle) {
-    zelle = normalizePhone(zelle);
-    if (!isValidPhone(zelle)) return { ok: false, error: "For Zelle, enter an email or a mobile number." };
-  }
+  const zelleEmail = text(body.zelleEmail);
+  if (zelleEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(zelleEmail) || zelleEmail.length > 120)) return { ok: false, error: "That Zelle email doesn't look right." };
+  const zellePhone = text(body.zellePhone) ? normalizePhone(text(body.zellePhone)) : "";
+  if (text(body.zellePhone) && !isValidPhone(zellePhone)) return { ok: false, error: "That Zelle phone number doesn't look right." };
   return {
     ok: true,
-    payout: { venmo: venmo || null, cashapp: cashapp || null, zelle: zelle || null, zelleName: zelle ? text(body.zelleName).slice(0, 80) || null : null },
+    payout: {
+      venmo: venmo || null,
+      cashapp: cashapp || null,
+      zelleEmail: zelleEmail || null,
+      zellePhone: zellePhone || null,
+      zelleName: zelleEmail || zellePhone ? text(body.zelleName).slice(0, 80) || null : null,
+    },
   };
 }

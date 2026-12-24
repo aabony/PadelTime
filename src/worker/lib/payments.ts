@@ -82,7 +82,16 @@ export function viewOf(session: SessionRow, r: PaymentRecord, player: PlayerRow 
 
 export async function payoutOf(db: DB, userId: string): Promise<PayoutDetails> {
   const [row] = await db.select().from(payoutDetails).where(eq(payoutDetails.userId, userId)).limit(1);
-  return row ? { venmo: row.venmo, cashapp: row.cashapp, zelle: row.zelle, zelleName: row.zelleName } : { ...NO_PAYOUT };
+  if (!row) return { ...NO_PAYOUT };
+  // Before there was a field for each, a phone number could be saved where the email goes.
+  const phoneAsEmail = row.zelleEmail?.startsWith("+") ? row.zelleEmail : null;
+  return {
+    venmo: row.venmo,
+    cashapp: row.cashapp,
+    zelleEmail: phoneAsEmail ? null : row.zelleEmail,
+    zellePhone: row.zellePhone ?? phoneAsEmail,
+    zelleName: row.zelleName,
+  };
 }
 
 /** The player's own payment, or null when there's nothing for them to pay. */

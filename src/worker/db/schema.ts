@@ -337,7 +337,8 @@ export const payoutDetails = sqliteTable("payout_details", {
   userId: text("user_id").primaryKey(),
   venmo: text("venmo"),
   cashapp: text("cashapp"),
-  zelle: text("zelle"),
+  zelleEmail: text("zelle"),
+  zellePhone: text("zelle_phone"),
   zelleName: text("zelle_name"),
   updatedAt: integer("updated_at").notNull(),
 });

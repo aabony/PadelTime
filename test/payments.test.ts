@@ -61,13 +61,13 @@ describe("payment links", () => {
 
 describe("validatePayout", () => {
   it("accepts names, tags and pasted links", () => {
-    expect(validatePayout({ venmo: "https://venmo.com/u/some-name", cashapp: "$somename", zelle: "(512) 555-0100", zelleName: " Sam Test " })).toEqual({
+    expect(validatePayout({ venmo: "https://venmo.com/u/some-name", cashapp: "$somename", zelleEmail: "sam@example.com", zellePhone: "(512) 555-0100", zelleName: " Sam Test " })).toEqual({
       ok: true,
-      payout: { venmo: "some-name", cashapp: "somename", zelle: "+15125550100", zelleName: "Sam Test" },
+      payout: { venmo: "some-name", cashapp: "somename", zelleEmail: "sam@example.com", zellePhone: "+15125550100", zelleName: "Sam Test" },
     });
-    expect(validatePayout({})).toEqual({ ok: true, payout: { venmo: null, cashapp: null, zelle: null, zelleName: null } });
+    expect(validatePayout({})).toEqual({ ok: true, payout: { venmo: null, cashapp: null, zelleEmail: null, zellePhone: null, zelleName: null } });
   });
   it("refuses what the links couldn't use", () => {
-    for (const bad of [{ venmo: "a b" }, { cashapp: "$123" }, { zelle: "someone@" }, { zelle: "12" }]) expect(validatePayout(bad).ok).toBe(false);
+    for (const bad of [{ venmo: "a b" }, { cashapp: "$123" }, { zelleEmail: "someone@" }, { zelleEmail: "5125550100" }, { zellePhone: "12" }]) expect(validatePayout(bad).ok).toBe(false);
   });
 });
