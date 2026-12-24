@@ -131,6 +131,7 @@ publicRoutes.get("/join/:code", async (c) => {
     waitlistCount: players.filter((p) => p.status === "waitlist").length,
     // The round in play (a round dealt on deck doesn't count yet), else how many were played.
     roundsPlayed: await loadRounds(db, session.id).then((r) => r.find((x) => !x.complete)?.number ?? r.length),
+    profileNight: session.profileNight,
     myStatus: (mine?.status as PlayerStatus) ?? null,
     myProfileComplete: u ? isProfileComplete(u) : null,
     myGender,

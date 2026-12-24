@@ -1,4 +1,7 @@
 import { StandbyList, WhosPlaying } from "../components/WhosPlaying";
+import { ClaimAdmin } from "../components/ClaimAdmin";
+import { ClaimList } from "../components/ClaimList";
+import { ProfileNight } from "../components/ProfileNight";
 import { Icon, Medal } from "../components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { isNewbie } from "../../shared/levels";
@@ -215,6 +218,18 @@ function YoureIn({
   );
 }
 
+/** A sign-up night's link: the players to claim, or just "sign up or check your profile" when there are none. */
+function SignUpNight(props: Parameters<typeof ProfileNight>[0]) {
+  const { data, loading, reload } = useLoad(() => Api.claims(props.code), [props.code]);
+  if (loading && !data) return <PageSpinner />;
+  if (!data || data.players.length === 0 || (props.done && !data.admin)) return <ProfileNight {...props} />;
+  return (
+    <ClaimList code={props.code} info={data} signedIn={props.signedIn} error={props.error} onStart={props.onStart}>
+      {data.admin && <ClaimAdmin code={props.code} info={data} onChange={reload} />}
+    </ClaimList>
+  );
+}
+
 export function JoinPage() {
   const { code = "" } = useParams();
   const { data: session, isPending } = authClient.useSession();
@@ -317,6 +332,20 @@ export function JoinPage() {
   };
   const checkIn = () => act("here", () => Api.selfCheckin(data.sessionId));
   const openSession = () => navigate(`/app/sessions/${data.sessionId}`);
+
+  if (data.profileNight && data.status === "open") {
+    return (
+      <SignUpNight
+        code={code}
+        signedIn={!!session}
+        name={firstName(session?.user.name ?? "")}
+        done={joined}
+        busy={busy === "join"}
+        error={joinErr}
+        onStart={() => joinIntent.set(code)}
+      />
+    );
+  }
 
   if (joined && data.status === "open") {
     return (

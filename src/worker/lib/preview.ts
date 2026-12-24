@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { shareCards } from "../db/schema";
 import type { DB } from "./detail";
 import { loadPlayers, loadRounds, loadSessionByCode } from "./detail";
 import { computeStandings, computeTeamStandings } from "../../shared/standings";
@@ -9,7 +11,16 @@ import { whenText } from "../../shared/whatsapp";
 export interface PageMeta {
   title: string;
   description: string;
+  /** The picture, when it isn't the site's own (a file in public/). */
+  image?: string;
 }
+
+/** The card for a sign-up night. Raise ?v= when the picture changes: chat apps keep the old one. */
+export const PROFILE_NIGHT_META: PageMeta = {
+  title: "Sign up or update your profile",
+  description: "New here? Sign up in a minute. Already a member? Check that your details and level are right.",
+  image: "/og-profile.png?v=1",
+};
 
 /** What someone needs to decide from a chat: when, where, what it's like, and whether to hurry. */
 export function inviteText(
@@ -31,6 +42,17 @@ export function inviteText(
     .join(" ");
 }
 
+/** Once its picture has been drawn (ClaimAdmin.tsx), a sign-up night's link shows the players and their points. */
+async function claimMeta(db: DB, sessionId: string, code: string): Promise<PageMeta | null> {
+  const [card] = await db.select({ updatedAt: shareCards.updatedAt }).from(shareCards).where(eq(shareCards.sessionId, sessionId)).limit(1);
+  if (!card) return null;
+  return {
+    title: "Claim your profile",
+    description: "If you've played with us, your points are here. Find your name and make it yours. New? Sign up in a minute.",
+    image: `/api/join/${encodeURIComponent(code)}/card?v=${card.updatedAt}`,
+  };
+}
+
 export async function previewFor(db: DB, code: string, timeZone = "America/New_York"): Promise<PageMeta | null> {
   const loaded = await loadSessionByCode(db, code);
   if (!loaded) return null;
@@ -50,5 +72,6 @@ export async function previewFor(db: DB, code: string, timeZone = "America/New_Y
   if (session.status === "cancelled") {
     return { title: session.name, description: "This night was cancelled." };
   }
+  if (session.profileNight) return (await claimMeta(db, session.id, code)) ?? PROFILE_NIGHT_META;
   return { title: session.name, description: inviteText(session, inCount, timeZone) };
 }

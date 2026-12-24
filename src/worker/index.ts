@@ -53,7 +53,10 @@ const preview = () => async (c: { env: Env; req: { url: string; raw: Request } }
       el.setAttribute(attr, value);
     },
   });
-  return new HTMLRewriter()
+  const image = meta.image ? url.origin + meta.image : null;
+  const rewriter = new HTMLRewriter();
+  if (image) rewriter.on('meta[property="og:image"]', set("content", image)).on('meta[name="twitter:image"]', set("content", image));
+  return rewriter
     .on("title", {
       element(el) {
         el.setInnerContent(title);

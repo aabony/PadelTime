@@ -1,5 +1,6 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { inviteText } from "../src/worker/lib/preview";
+import { PROFILE_NIGHT_META, inviteText } from "../src/worker/lib/preview";
 
 const night = { startsAt: Date.UTC(2027, 0, 8, 0, 0), venue: "Center Court", maxPlayers: 20, fixedTeams: false, mixedPairs: false, status: "open" };
 const text = (over: Partial<typeof night>, inCount: number) => inviteText({ ...night, ...over }, inCount, "America/New_York");
@@ -20,5 +21,12 @@ describe("inviteText", () => {
   });
   it("invites people into a night that's being played", () => {
     expect(text({ status: "active" }, 9)).toContain("come join the next round.");
+  });
+});
+
+describe("the sign-up night's card", () => {
+  it("has its own picture, and the file is there", () => {
+    expect(PROFILE_NIGHT_META.title).toBe("Sign up or update your profile");
+    expect(existsSync(`public${PROFILE_NIGHT_META.image!.split("?")[0]}`)).toBe(true);
   });
 });
