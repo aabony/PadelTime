@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cashAppLink,
   normalizePrices,
+  paymentNote,
   parseDollars,
   paymentView,
   priceFor,
@@ -42,9 +43,18 @@ describe("paymentView", () => {
   });
 });
 
+describe("paymentNote", () => {
+  it("is BH Padel and the night's month and day where it's played", () => {
+    expect(paymentNote(Date.UTC(2027, 2, 28, 23), "America/New_York")).toBe("BH Padel 0328");
+    // 11:11 PM in Miami is already the next day in UTC.
+    expect(paymentNote(Date.UTC(2027, 0, 1, 4, 11), "America/New_York")).toBe("BH Padel 1231");
+    expect(paymentNote(null, "America/New_York")).toBe("BH Padel");
+  });
+});
+
 describe("payment links", () => {
-  it("fills in the amount, and the code for Venmo", () => {
-    expect(venmoLink("some-name", 2500, "BH-7K2Q")).toBe("https://venmo.com/some-name?txn=pay&audience=private&amount=25&note=BH-7K2Q");
+  it("fills in the amount, and the note for Venmo", () => {
+    expect(venmoLink("some-name", 2500, "BH Padel 0328")).toBe("https://venmo.com/some-name?txn=pay&audience=private&amount=25&note=BH%20Padel%200328");
     expect(cashAppLink("somename", 1250)).toBe("https://cash.app/$somename/12.50");
   });
 });

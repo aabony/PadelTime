@@ -4,8 +4,8 @@ import { payments, payoutDetails } from "../db/schema";
 import { loadPlayers, loadSession } from "../lib/detail";
 import type { DB, SessionRow } from "../lib/detail";
 import { ensureMine, ensurePayments, loadPayments, owes, payoutOf, viewOf } from "../lib/payments";
-import { alreadySent, candidatesFor, sendToPlayers, whatsappConfigured } from "../lib/whatsapp";
-import { hasPayout, normalizeCents, parsePayMethod, validatePayout } from "../../shared/payments";
+import { alreadySent, candidatesFor, sendToPlayers, timeZoneOf, whatsappConfigured } from "../lib/whatsapp";
+import { hasPayout, normalizeCents, parsePayMethod, paymentNote, validatePayout } from "../../shared/payments";
 import type { PaymentRow, PaymentsSummary } from "../../shared/payments";
 import { reminderTargets } from "../../shared/whatsapp";
 import { now } from "../lib/util";
@@ -89,7 +89,6 @@ async function listFor(db: DB, session: SessionRow): Promise<(PaymentRow & { pla
     name: player?.name ?? r.name,
     ...viewOf(session, r, player),
     custom: r.customCents != null,
-    code: r.code,
     method: parsePayMethod(r.method),
     left,
   });
@@ -118,6 +117,7 @@ paymentRoutes.get("/sessions/:id/payments", async (c) => {
   const targets = await unpaidTargets(db, session, list, false);
   const summary: PaymentsSummary = {
     payments: list.map(({ playerId: _, ...p }) => p),
+    note: paymentNote(session.startsAt, timeZoneOf(c.env)),
     payoutReady: hasPayout(await payoutOf(db, session.createdBy)),
     payoutMine: session.createdBy === u!.id,
     whatsapp: whatsappConfigured(c.env),

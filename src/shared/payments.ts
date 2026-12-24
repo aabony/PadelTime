@@ -1,4 +1,4 @@
-// Paying for a night: prices, payment codes, and the links that open Venmo and Cash App.
+// Paying for a night: prices, the payment note, and the links that open Venmo and Cash App.
 //
 // Money never touches the app. Players pay the organizer directly, then mark
 // their payment sent; the organizer confirms it once the money has arrived.
@@ -44,7 +44,8 @@ export const hasPayout = (p: PayoutDetails): boolean => !!(p.venmo || p.cashapp 
 export interface MyPayment {
   status: PaymentStatus;
   amountCents: number;
-  code: string;
+  /** What to write in the payment's note, the same for everyone on the night. */
+  note: string;
   method: PayMethod | null;
   organizerName: string;
   payout: PayoutDetails;
@@ -57,7 +58,6 @@ export interface PaymentRow {
   amountCents: number;
   /** The organizer set this player's price by hand. */
   custom: boolean;
-  code: string;
   method: PayMethod | null;
   /** Off the roster (or back on the waitlist) with money sent. */
   left: boolean;
@@ -66,6 +66,8 @@ export interface PaymentRow {
 /** What GET /sessions/:id/payments returns to the organizer. */
 export interface PaymentsSummary {
   payments: PaymentRow[];
+  /** The note players put on their payment. */
+  note: string;
   /** The night's organizer has filled in at least one way to be paid. */
   payoutReady: boolean;
   /** The payout details are this viewer's to fill in. */
@@ -131,6 +133,15 @@ export function paymentView(
   return { status: due === 0 ? "free" : "unpaid", amountCents: due };
 }
 
+/** The note on a payment: "BH Padel 0328" for a night on March 28, by the calendar where the games are. */
+export function paymentNote(startsAt: number | null, timeZone: string): string {
+  if (startsAt == null) return "BH Padel";
+  const parts = new Intl.DateTimeFormat("en-US", { month: "2-digit", day: "2-digit", timeZone }).formatToParts(startsAt);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `BH Padel ${part("month")}${part("day")}`;
+}
+
+/** One player's own code for the night. Stored, not shown: the note is the night's, and payers are matched by name and amount. */
 export const paymentCode = (random: string): string => `BH-${random}`;
 
 const enc = encodeURIComponent;

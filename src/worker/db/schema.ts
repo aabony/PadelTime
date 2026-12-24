@@ -312,7 +312,7 @@ export const payments = sqliteTable(
     userId: text("user_id"),
     /** The player's name, kept for when they're no longer on the roster. */
     name: text("name").notNull(),
-    /** "BH-7K2Q": goes in the payment note, so the organizer can tell whose it is. */
+    /** "BH-7K2Q": one per player and night. Not shown for now; the payment note is the night's (see paymentNote). */
     code: text("code").notNull(),
     /** unpaid | sent | confirmed | refunded */
     status: text("status").notNull().default("unpaid"),

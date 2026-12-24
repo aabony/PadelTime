@@ -16,7 +16,7 @@ import { pickReplacement, swapInRound, swapTeamsInRound, waitingToStart } from "
 import type { RoundRow } from "../../shared/types";
 import { asInt, newId, now, trimmed } from "../lib/util";
 import type { ApiCtx, AuthedUser } from "./context";
-import { notifyOffWaitlist } from "../lib/whatsapp";
+import { notifyOffWaitlist, timeZoneOf } from "../lib/whatsapp";
 import { deletePayments, movePayment, myPayment } from "../lib/payments";
 import { normalizePrices } from "../../shared/payments";
 
@@ -72,7 +72,7 @@ sessionRoutes.get("/sessions/:id", async (c) => {
   if (!allowed) return c.json({ error: "You don't have access to this session" }, 403);
 
   const detail = await buildDetail(db, session, groupName, u.id, groupIsPersonal, u.isAdmin);
-  return c.json({ ...detail, myPayment: await myPayment(db, session, detail.players.find((p) => p.id === detail.myPlayerId)) });
+  return c.json({ ...detail, myPayment: await myPayment(db, session, detail.players.find((p) => p.id === detail.myPlayerId), timeZoneOf(c.env)) });
 });
 
 sessionRoutes.patch("/sessions/:id", async (c) => {

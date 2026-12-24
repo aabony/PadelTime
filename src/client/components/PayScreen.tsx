@@ -30,7 +30,7 @@ function Copy({ text, label, className }: { text: string; label: string; classNa
   );
 }
 
-/** Amount, code and the ways to pay. `method` is remembered so "I've sent it" can say how. */
+/** Amount, note and the ways to pay. `method` is remembered so "I've sent it" can say how. */
 function PayCard({ p, setMethod }: { p: MyPayment; setMethod: (m: PayMethod) => void }) {
   const { venmo, cashapp, zelle, zelleName } = p.payout;
   const [zelleOpen, setZelleOpen] = useState(false);
@@ -43,17 +43,17 @@ function PayCard({ p, setMethod }: { p: MyPayment; setMethod: (m: PayMethod) => 
       </div>
       <div className="flex items-center justify-between gap-3 rounded-2xl bg-lime-soft px-3.5 py-3">
         <div>
-          <p className="text-xs text-ink">Put this code in the note</p>
-          <p className="text-2xl font-black tracking-wider text-navy">{p.code}</p>
+          <p className="text-xs text-ink">Put this in the note</p>
+          <p className="text-2xl font-black text-navy">{p.note}</p>
         </div>
-        <Copy text={p.code} label="Copy the code" className="bg-white text-navy" />
+        <Copy text={p.note} label="Copy the note" className="bg-white text-navy" />
       </div>
       {venmo && (
         <div>
-          <a href={venmoLink(venmo, p.amountCents, p.code)} target="_blank" rel="noreferrer" onClick={() => setMethod("venmo")} className={cls(button, "bg-[#0070d8]")}>
+          <a href={venmoLink(venmo, p.amountCents, p.note)} target="_blank" rel="noreferrer" onClick={() => setMethod("venmo")} className={cls(button, "bg-[#0070d8]")}>
             Pay with Venmo
           </a>
-          <p className="mt-1.5 text-center text-xs text-muted">Amount and code are filled in for you · @{venmo}</p>
+          <p className="mt-1.5 text-center text-xs text-muted">Amount and note are filled in for you · @{venmo}</p>
         </div>
       )}
       {zelle && (
@@ -74,8 +74,8 @@ function PayCard({ p, setMethod }: { p: MyPayment; setMethod: (m: PayMethod) => 
           {zelleOpen && (
             <div className="mt-3 rounded-2xl bg-canvas p-3.5">
               <p className="text-sm text-ink">
-                Open your bank's app, choose Zelle, and send {money(p.amountCents)} to this {zelle.includes("@") ? "email" : "number"}. Put the code{" "}
-                <b className="whitespace-nowrap text-navy">{p.code}</b> in the memo.
+                Open your bank's app, choose Zelle, and send {money(p.amountCents)} to this {zelle.includes("@") ? "email" : "number"}. Put{" "}
+                <b className="whitespace-nowrap text-navy">{p.note}</b> in the memo.
               </p>
               <div className="mt-2 flex items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -96,14 +96,14 @@ function PayCard({ p, setMethod }: { p: MyPayment; setMethod: (m: PayMethod) => 
             rel="noreferrer"
             onClick={() => {
               setMethod("cashapp");
-              // Cash App links can't carry the note, so have the code ready to paste.
-              navigator.clipboard?.writeText(p.code).catch(() => {});
+              // Cash App links can't carry the note, so have it ready to paste.
+              navigator.clipboard?.writeText(p.note).catch(() => {});
             }}
             className={"flex h-11 w-full items-center justify-center rounded-full border border-line-strong text-sm font-bold text-navy"}
           >
             Pay with Cash App
           </a>
-          <p className="mt-1.5 text-center text-xs text-muted">Amount is filled in. Paste the code in the note · ${cashapp}</p>
+          <p className="mt-1.5 text-center text-xs text-muted">Amount is filled in. Paste the note · ${cashapp}</p>
         </div>
       )}
       {!hasPayout(p.payout) && <p className="text-sm text-muted">Ask {p.organizerName} where to send it.</p>}
@@ -187,7 +187,7 @@ export function MyPaymentCard({ d, p, run, busyKey }: { d: SessionDetail; p: MyP
         <div>
           <p className="text-lg font-black text-navy">{paid ? "Paid" : "Payment sent"}</p>
           <p className="text-sm text-muted">
-            {paid ? `${money(p.amountCents)} confirmed by ${p.organizerName}` : `${money(p.amountCents)}${by} · code ${p.code}`}
+            {paid ? `${money(p.amountCents)} confirmed by ${p.organizerName}` : `${money(p.amountCents)}${by}`}
           </p>
         </div>
       </div>

@@ -87,7 +87,7 @@ function PayoutForm({ initial }: { initial: PayoutDetails }) {
           <p className="mt-1 text-sm text-muted">Opens each app with $1 filled in, so you can see it goes to you.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {saved.venmo && (
-              <a className={test} href={venmoLink(saved.venmo, 100, "BH-TEST")} target="_blank" rel="noreferrer">
+              <a className={test} href={venmoLink(saved.venmo, 100, "BH Padel test")} target="_blank" rel="noreferrer">
                 Test Venmo
               </a>
             )}

@@ -17,6 +17,7 @@ import { newbieSpotsLeft } from "../../shared/newbieCap";
 import { myPayment } from "../lib/payments";
 import { priceFor, pricesVary } from "../../shared/payments";
 import { asInt, newId, now } from "../lib/util";
+import { timeZoneOf } from "../lib/whatsapp";
 import type { ApiCtx } from "./context";
 
 export const publicRoutes = new Hono<ApiCtx>();
@@ -103,7 +104,7 @@ publicRoutes.get("/join/:code", async (c) => {
   const myGender = parseGender(mine?.gender) ?? u?.gender ?? (u ? await rememberedGender(db, u.id) : null);
   const myLevel = normalizeLevel(mine?.level) ?? u?.level ?? (u ? await rememberedLevel(db, u.id) : null);
   const roster = mine ? await loadPlayers(db, session.id) : [];
-  const payment = mine ? await myPayment(db, session, roster.find((p) => p.id === mine.id)) : null;
+  const payment = mine ? await myPayment(db, session, roster.find((p) => p.id === mine.id), timeZoneOf(c.env)) : null;
   // Not in yet: the price for the gender and level picked on the page, so it's right before they tap Join.
   const quoted =
     u || !pricesVary(session)

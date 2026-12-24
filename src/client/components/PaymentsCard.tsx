@@ -45,8 +45,10 @@ export function PaymentsCard({ d }: { d: SessionDetail }) {
     }
   };
 
-  const here = data.payments.filter((r) => !r.left);
-  const left = data.payments.filter((r) => r.left);
+  // By name, because that's how a payment in Venmo or the bank is matched to its row.
+  const rows = [...data.payments].sort((a, b) => a.name.localeCompare(b.name));
+  const here = rows.filter((r) => !r.left);
+  const left = rows.filter((r) => r.left);
   // What needs a look comes first: money said to be on its way, then who hasn't paid.
   const open = [...here.filter((r) => r.status === "sent"), ...here.filter((r) => r.status === "unpaid")];
   const settled = here.filter((r) => r.status === "confirmed" || r.status === "free");
@@ -67,7 +69,7 @@ export function PaymentsCard({ d }: { d: SessionDetail }) {
           <button type="button" className="min-h-11 min-w-0 flex-1 text-left" onClick={() => setEditing(r.id)}>
             <span className="block truncate font-bold text-navy">{r.name}</span>
             <span className="block truncate text-xs text-muted">
-              {r.status === "free" ? "Plays free" : [money(r.amountCents), r.method && PAY_METHOD_LABEL[r.method], r.code].filter(Boolean).join(" · ")}
+              {r.status === "free" ? "Plays free" : [money(r.amountCents), r.method && PAY_METHOD_LABEL[r.method]].filter(Boolean).join(" · ")}
             </span>
           </button>
           <Badge tone={LOOK[r.status].tone}>{LOOK[r.status].label}</Badge>
@@ -130,6 +132,11 @@ export function PaymentsCard({ d }: { d: SessionDetail }) {
       {data.whatsapp && data.noPhone.length > 0 && <p className="text-xs text-muted">No phone number, so no reminder: {data.noPhone.join(", ")}</p>}
       <ErrorNote message={problem} />
 
+      {here.length > 0 && (
+        <p className="text-sm text-muted">
+          Payments come with the note <b className="whitespace-nowrap text-navy">{data.note}</b>. Match each one by name and amount.
+        </p>
+      )}
       {here.length === 0 && <p className="text-sm text-muted">Players show up here once they join.</p>}
       {open.length > 0 && list(open)}
       {settled.length > 0 && (
@@ -189,7 +196,7 @@ function PaymentDialog({
       <div className="space-y-3">
         <p className="text-sm text-muted">
           {LOOK[p.status].label}
-          {p.status !== "free" && ` · ${money(p.amountCents)}`} · code {p.code}
+          {p.status !== "free" && ` · ${money(p.amountCents)}`}
         </p>
         {pricing && (
           <>

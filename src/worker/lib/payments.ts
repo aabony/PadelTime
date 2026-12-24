@@ -3,7 +3,7 @@ import { payments, payoutDetails, user } from "../db/schema";
 import { loadPlayers } from "./detail";
 import type { DB, SessionRow } from "./detail";
 import type { PlayerRow } from "../../shared/types";
-import { NO_PAYOUT, parsePayMethod, paymentCode, paymentView, priceFor } from "../../shared/payments";
+import { NO_PAYOUT, parsePayMethod, paymentCode, paymentNote, paymentView, priceFor } from "../../shared/payments";
 import type { MyPayment, PayoutDetails, StoredPaymentStatus } from "../../shared/payments";
 import { inviteCode, newId, now } from "./util";
 
@@ -86,13 +86,13 @@ export async function payoutOf(db: DB, userId: string): Promise<PayoutDetails> {
 }
 
 /** The player's own payment, or null when there's nothing for them to pay. */
-export async function myPayment(db: DB, session: SessionRow, me: PlayerRow | undefined): Promise<MyPayment | null> {
+export async function myPayment(db: DB, session: SessionRow, me: PlayerRow | undefined, timeZone: string): Promise<MyPayment | null> {
   if (session.priceCents == null || !me || !owes(me)) return null;
   const row = (await ensureMine(db, session, me))!;
   const [organizer] = await db.select({ name: user.name, firstName: user.firstName }).from(user).where(eq(user.id, session.createdBy)).limit(1);
   return {
     ...viewOf(session, row, me),
-    code: row.code,
+    note: paymentNote(session.startsAt, timeZone),
     method: parsePayMethod(row.method),
     organizerName: organizer?.firstName || organizer?.name || "the organizer",
     payout: await payoutOf(db, session.createdBy),
