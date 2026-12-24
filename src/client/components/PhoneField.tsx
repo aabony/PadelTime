@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { COUNTRIES, DEFAULT_COUNTRY_CODE, joinPhone, splitPhone } from "../../shared/phone";
 import { bigBoxCls } from "./bigForm";
+import { Icon } from "./Icon";
 import { cls } from "./ui";
 
 const boxCls =
@@ -75,7 +76,7 @@ export function PhoneField({
                 {c.flag} +{c.code} {c.name}
               </option>
             ))}
-            <option value="">🌐 Other</option>
+            <option value="">Other</option>
           </select>
           <span
             aria-hidden="true"
@@ -84,7 +85,13 @@ export function PhoneField({
               big ? "text-[17px]" : "text-sm",
             )}
           >
-            {code ? `${COUNTRIES.find((c) => c.code === code)?.flag ?? ""} +${code}` : "🌐 Other"}
+            {code ? (
+                `${COUNTRIES.find((c) => c.code === code)?.flag ?? ""} +${code}`
+              ) : (
+                <span>
+                  <Icon name="globe" /> Other
+                </span>
+              )}
             <svg viewBox="0 0 12 8" className="ml-1 w-2.5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M1 1.5 6 6.5 11 1.5" />
             </svg>

@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   POINT_OPTIONS,
@@ -17,10 +18,10 @@ const SCORING = [12, 16, 24] as const;
 type Tone = "nonstop" | "light" | "social" | "waiting";
 
 const VERDICT: Record<Tone, { text: string; style: string }> = {
-  nonstop: { text: "🎾 Nonstop padel — nobody sits out", style: "bg-royal-soft text-royal-dark" },
+  nonstop: { text: "Nonstop padel — nobody sits out", style: "bg-royal-soft text-royal-dark" },
   light: { text: "Light breaks — some players never sit out", style: "bg-canvas text-navy" },
-  social: { text: "🍻 Social sweet spot — everyone sits out 1–2 rounds", style: "bg-lime-soft text-navy" },
-  waiting: { text: "⏳ Lots of waiting — 3+ sit-outs each", style: "bg-amber-soft text-amber-dark" },
+  social: { text: "Social sweet spot — everyone sits out 1–2 rounds", style: "bg-lime-soft text-navy" },
+  waiting: { text: "Lots of waiting — 3+ sit-outs each", style: "bg-amber-soft text-amber-dark" },
 };
 
 /** Nonstop: nobody sits. Social: everyone sits 1–2 rounds. Light: some never sit. Waiting: 3+ sit-outs. */
@@ -71,7 +72,7 @@ export function PlanPage() {
       <header className="mx-auto flex max-w-2xl items-center justify-between px-4 py-4">
         <Logo to="/" />
         <Link to="/app" className="text-sm font-bold text-royal hover:text-royal-dark">
-          My sessions →
+          My sessions
         </Link>
       </header>
       <main className="mx-auto max-w-2xl space-y-4 px-4">
@@ -198,7 +199,7 @@ export function PlanPage() {
           {rec && rec.equalGames && rec.gamesEach != null && split.sittingPerRound > 0 && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line px-3 py-2.5 text-sm" data-testid="equal-games">
               <span className="text-ink">
-                {rec.points === points ? "✓ " : "💡 "}
+                <Icon name={rec.points === points ? "check" : "info"} />{" "}
                 <b className="text-navy">Equal games:</b> {rec.points}-point games →{" "}
                 {rec.stopAfter != null ? `stop after round ${rec.stopAfter}` : `${rec.rounds} rounds`}, everyone plays {rec.gamesEach}.
               </span>
@@ -215,18 +216,18 @@ export function PlanPage() {
           )}
           {rec && !rec.equalGames && split.sittingPerRound > 0 && (
             <p className="mt-3 text-xs font-semibold text-amber-dark">
-              ⚠️ Games can't come out even for {players} players — some get one more game than others.
+              <Icon name="alert" /> Games can't come out even for {players} players — some get one more game than others.
             </p>
           )}
           {warn.splitGroups && (
             <p className="mt-2 text-xs font-semibold text-amber-dark">
-              ⚠️ {players} players on {split.courtsUsed} court{split.courtsUsed === 1 ? "" : "s"} splits into two groups of {onCourt} who
+              <Icon name="alert" /> {players} players on {split.courtsUsed} court{split.courtsUsed === 1 ? "" : "s"} splits into two groups of {onCourt} who
               never play each other — one more or one fewer avoids it.
             </p>
           )}
           {warn.longWaits && (
             <p className="mt-2 text-xs font-semibold text-amber-dark">
-              ⚠️ More than half sit out each round — expect 2–3 rounds in a row off court and short games.
+              <Icon name="alert" /> More than half sit out each round — expect 2–3 rounds in a row off court and short games.
             </p>
           )}
 
@@ -235,7 +236,7 @@ export function PlanPage() {
             size="lg"
             onClick={() => navigate(`/app?new=1&players=${players}&courts=${courts}&points=${points}&duration=${duration}`)}
           >
-            Create this session →
+            Create this session
           </Button>
         </Card>
       </main>

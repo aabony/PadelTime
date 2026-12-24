@@ -355,7 +355,7 @@ export function CopyButton({ text, label = "Copy link", variant = "outline" }: {
         try {
           await navigator.clipboard.writeText(text);
           const prev = el.textContent;
-          el.textContent = "Copied ✓";
+          el.textContent = "Copied";
           setTimeout(() => {
             el.textContent = prev;
           }, 1500);

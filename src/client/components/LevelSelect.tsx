@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { LEVELS, levelMeta } from "../../shared/levels";
 import { cls } from "./ui";
 
@@ -14,7 +15,7 @@ export function LevelSelect({
   value: number | null;
   onChange: (level: number | null) => void;
   busy?: boolean;
-  /** Short labels (🌱 Beg) for tight tables. */
+  /** Short labels (Beg) for tight tables. */
   compact?: boolean;
 }) {
   const meta = levelMeta(value);
@@ -33,7 +34,7 @@ export function LevelSelect({
       <option value="">{compact ? "— lvl —" : "— level —"}</option>
       {LEVELS.map((l) => (
         <option key={l.value} value={l.value}>
-          {l.emoji} {compact ? l.short : l.label}
+          {compact ? l.short : l.label}
         </option>
       ))}
     </select>
@@ -78,7 +79,7 @@ export function LevelToggle({
                 on ? "border-royal bg-royal text-white" : "border-line bg-white text-navy hover:border-line-strong",
               )}
             >
-              <span className="text-base leading-none">{l.emoji}</span>
+              <Icon name={l.icon} className="size-5" />
               <span className="mt-1">{l.label}</span>
             </button>
           );
@@ -105,9 +106,7 @@ export function LevelToggle({
             )}
           >
             <span className="flex w-[7.5rem] shrink-0 items-center gap-2 text-sm font-black">
-              <span className="text-lg leading-none" aria-hidden>
-                {l.emoji}
-              </span>
+              <Icon name={l.icon} className="size-5" />
               {l.label}
             </span>
             <span className={cls("min-w-0 text-xs leading-snug", on ? "text-white/90" : "text-muted")}>{l.blurb}</span>

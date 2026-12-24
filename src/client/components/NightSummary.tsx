@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { useState } from "react";
 import { NEWBIE_CAP_PER_COURT, compareGameLengths, estimateRounds, poolPlan, rosterWarnings, sweetSpot } from "../../shared/timing";
 import type { GameLengthOption } from "../../shared/timing";
@@ -94,10 +95,10 @@ export function NightSummary({
                 <>
                   <b className="text-navy">{points} pts</b> → {now.rounds} rounds, {teams ? "each team" : "everyone"} plays{" "}
                   <b className={now.even ? "text-mint-dark" : "text-navy"}>{range(now.playMin, now.playMax)}</b>
-                  {now.even && " ✓"} ·{" "}
+                  {now.even && <> <Icon name="check" /></>} ·{" "}
                 </>
               )}
-              <span className="font-bold text-royal">Compare game lengths ▾</span>
+              <span className="font-bold text-royal">Compare game lengths <Icon name="down" /></span>
             </button>
           );
         })()
@@ -123,13 +124,13 @@ export function NightSummary({
               >
                 <span className="min-w-0 whitespace-nowrap leading-tight">
                   <span className={cls("font-black", picked ? "text-royal" : "text-navy")}>{r.points} pts</span>
-                  {best?.points === r.points && <span className="ml-1.5 text-xs font-bold text-mint-dark">★ best</span>}
+                  {best?.points === r.points && <span className="ml-1.5 text-xs font-bold text-mint-dark">best</span>}
                   <span className="block text-[11px] text-muted">~{r.minutesPerMatch} min a game</span>
                 </span>
                 <span className="tabular text-right font-semibold text-navy">{r.rounds}</span>
                 <span className={cls("tabular text-right font-bold", r.even ? "text-mint-dark" : "text-navy")}>
                   {range(r.playMin, r.playMax)}
-                  {r.even && sitting > 0 && " ✓"}
+                  {r.even && sitting > 0 && <> <Icon name="check" /></>}
                 </span>
                 <span className="tabular text-right text-muted">{range(r.sitMin, r.sitMax)}</span>
               </Row>
@@ -146,18 +147,18 @@ export function NightSummary({
       )}
       {idle > 0 && (
         <p className="mt-2 px-1 text-xs font-semibold text-amber-dark">
-          ⚠️ {idle} without a partner here can't play until paired — the table is for the {players} who can.
+          <Icon name="alert" /> {idle} without a partner here can't play until paired — the table is for the {players} who can.
         </p>
       )}
       {warn.splitGroups && !teams && (
         <p className="mt-2 px-1 text-xs font-semibold text-amber-dark">
-          ⚠️ {players} players on {courtsUsed} court{courtsUsed === 1 ? "" : "s"} splits into two groups of {courtsUsed * 4} who
+          <Icon name="alert" /> {players} players on {courtsUsed} court{courtsUsed === 1 ? "" : "s"} splits into two groups of {courtsUsed * 4} who
           never play each other — one more or one fewer avoids it.
         </p>
       )}
       {warn.longWaits && (
         <p className="mt-2 px-1 text-xs font-semibold text-amber-dark">
-          ⚠️ More than half sit out each round — expect 2–3 rounds in a row off court.
+          <Icon name="alert" /> More than half sit out each round — expect 2–3 rounds in a row off court.
         </p>
       )}
       {(total < spot.min || total > spot.max) && (
@@ -192,7 +193,7 @@ function BeginnerCourtLines({
   if (newbies == null) {
     return (
       <p className="mt-2 px-1 text-xs text-muted">
-        🌱 Court {court} is the beginner court. Admit at most <b className="text-navy">{cap}</b> newbies so they still play two rounds in three — set
+        <Icon name="beginner" /> Court {court} is the beginner court. Admit at most <b className="text-navy">{cap}</b> newbies so they still play two rounds in three — set
         their level to New in the roster.
       </p>
     );
@@ -203,7 +204,7 @@ function BeginnerCourtLines({
   return (
     <div className="mt-2 space-y-1 px-1 text-xs text-muted">
       <p>
-        🌱 Court {court}: <b className="text-navy">{newbies}</b> newbie{newbies === 1 ? "" : "s"}
+        <Icon name="beginner" /> Court {court}: <b className="text-navy">{newbies}</b> newbie{newbies === 1 ? "" : "s"}
         {newbies < 4 && newbies > 0 && " — it takes 4 for a game there, so until a fourth arrives they play the main draw"}
         {plan && newbies >= 4 && (
           <>
@@ -224,7 +225,7 @@ function BeginnerCourtLines({
       </p>
       {newbies > cap && (
         <p className="font-semibold text-amber-dark">
-          ⚠️ More than {cap} newbies on one court: they'll watch more than they play. Hold sign-ups at {cap}, or move the strongest up.
+          <Icon name="alert" /> More than {cap} newbies on one court: they'll watch more than they play. Hold sign-ups at {cap}, or move the strongest up.
         </p>
       )}
     </div>

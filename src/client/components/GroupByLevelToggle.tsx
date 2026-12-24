@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 /**
  * "Group players by playing level" — the session toggle, shared by the
  * new-session form and Settings.
@@ -12,7 +13,7 @@ export function GroupByLevelToggle({ checked, onChange }: { checked: boolean; on
         onChange={(e) => onChange(e.target.checked)}
       />
       <span>
-        <span className="block text-sm font-bold text-navy">🎚️ Group players by playing level</span>
+        <span className="block text-sm font-bold text-navy"><Icon name="levels" /> Group players by playing level</span>
         <span className="block text-xs text-muted">
           Beginners play beginners. Set levels in the roster — only you see them.
         </span>

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { FORMAT_KEYS, FORMAT_META } from "../../shared/formatMeta";
 import type { FormatKey } from "../../shared/types";
 import { cls } from "./ui";
@@ -39,9 +40,8 @@ export function StylePicker({
                 on ? "border-royal bg-royal-soft/60 ring-2 ring-royal/30" : "border-line bg-white hover:border-line-strong",
               )}
             >
-              <p className="font-black text-navy">
-                {m.emoji} {m.style}
-              </p>
+              <Icon name={m.icon} className="mb-1 block! size-5 text-royal" />
+              <p className="font-black text-navy">{m.style}</p>
               <p className="text-xs font-bold text-royal">
                 {teams && "Team "}
                 {m.name} · {m.tagline}

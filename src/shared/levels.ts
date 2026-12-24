@@ -1,3 +1,4 @@
+import type { IconName } from "./icons";
 // Player ability: players rate themselves (on their profile, and per night on
 // the join page), the organizer can set or override it in the roster. Private —
 // a player only ever sees their own. Four coarse levels on purpose.
@@ -13,7 +14,7 @@ export interface LevelMeta {
   value: number;
   label: string;
   short: string;
-  emoji: string;
+  icon: IconName;
   /** What a player at this level would say about themselves — shown beside the level so they pick the right one. */
   blurb: string;
 }
@@ -23,10 +24,10 @@ export const BEGINNER = 2;
 export const ADVANCED = 4;
 
 export const LEVELS: LevelMeta[] = [
-  { value: NEWBIE, label: "Newbie", short: "New", emoji: "🐣", blurb: "New to padel. I've never played, or played 5 times or fewer." },
-  { value: BEGINNER, label: "Beginner", short: "Beg", emoji: "🌱", blurb: "I've played more than 5 times, know the rules and can play off the glass." },
-  { value: 3, label: "Intermediate", short: "Int", emoji: "💪", blurb: "I'm 1.5 or higher on Playtomic, have played competitive games and taken lessons." },
-  { value: ADVANCED, label: "Advanced", short: "Adv", emoji: "🔥", blurb: "I compete regularly and play at a high level." },
+  { value: NEWBIE, label: "Newbie", short: "New", icon: "level1", blurb: "New to padel. I've never played, or played 5 times or fewer." },
+  { value: BEGINNER, label: "Beginner", short: "Beg", icon: "level2", blurb: "I've played more than 5 times, know the rules and can play off the glass." },
+  { value: 3, label: "Intermediate", short: "Int", icon: "level3", blurb: "I'm 1.5 or higher on Playtomic, have played competitive games and taken lessons." },
+  { value: ADVANCED, label: "Advanced", short: "Adv", icon: "level4", blurb: "I compete regularly and play at a high level." },
 ];
 
 /** Level used in calculations when a player hasn't been given one: Intermediate. */

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { dropCountdown } from "../../shared/drop";
 import { cls } from "./ui";
 
@@ -33,7 +34,7 @@ export function DropCountdown({
       data-state={c.state}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <p className={cls("text-xs font-black uppercase tracking-wider", on ? "text-lime" : "text-muted")}>🏁 The drop</p>
+        <p className={cls("text-xs font-black uppercase tracking-wider", on ? "text-lime" : "text-muted")}><Icon name="drop" /> The drop</p>
         {!on && (
           <p className="tabular text-xs font-bold text-muted">
             Round {Math.min(Math.max(playingRound, 1), afterRound)} of {afterRound}
@@ -55,7 +56,7 @@ export function DropCountdown({
             )}
           />
         ))}
-        <span className={cls("ml-1 text-base leading-none", !on && "opacity-40")}>🏁</span>
+        <span className={cls("ml-1 text-base leading-none", !on && "opacity-40")}><Icon name="drop" /></span>
       </div>
       <p className={cls("mt-2 text-xs", on ? "text-white/80" : "text-muted")}>{detail}</p>
     </div>

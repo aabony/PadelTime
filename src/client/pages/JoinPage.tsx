@@ -1,3 +1,4 @@
+import { Icon, Medal } from "../components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { isNewbie } from "../../shared/levels";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -22,16 +23,20 @@ function FinalResults({ code }: { code: string }) {
   const podium = table.filter((r) => r.ranked).slice(0, 3);
   return (
     <Card className="mt-4">
-      <h3 className="text-lg font-black text-navy">🏆 Final results</h3>
+      <h3 className="text-lg font-black text-navy"><Icon name="trophy" /> Final results</h3>
       {podium.length > 0 && (
-        <p className="mb-2 mt-1 text-sm font-semibold text-ink">
-          {podium.map((r, i) => `${["🥇", "🥈", "🥉"][i]} ${r.name} ${r.points}`).join("  ·  ")}
+        <p className="mb-2 mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-sm font-semibold text-ink">
+          {podium.map((r, i) => (
+            <span key={r.name + i} className="inline-flex items-center gap-1.5">
+              <Medal place={(i + 1) as 1 | 2 | 3} /> {r.name} {r.points}
+            </span>
+          ))}
         </p>
       )}
       <StandingsTable standings={table} compact />
       {data.beginnerStandings && data.beginnerStandings.some((r) => r.played > 0) && (
         <>
-          <h4 className="mt-4 mb-1 text-sm font-black text-navy">🌱 Beginner court</h4>
+          <h4 className="mt-4 mb-1 text-sm font-black text-navy"><Icon name="beginner" /> Beginner court</h4>
           <StandingsTable standings={data.beginnerStandings.filter((r) => r.played > 0)} compact />
         </>
       )}
@@ -398,7 +403,7 @@ export function JoinPage() {
 
           {!over && joined && data.fixedTeams && (
             <Card className="mt-4">
-              <h3 className="text-lg font-black text-navy">🤝 Your partner</h3>
+              <h3 className="text-lg font-black text-navy"><Icon name="teams" /> Your partner</h3>
               <p className="text-sm text-muted">
                 {data.myPartner ? (
                   <>
@@ -464,11 +469,11 @@ export function JoinPage() {
               ) : playing && data.myStatus === "confirmed" ? (
                 <div>
                   <p className="mb-2 text-sm font-semibold text-navy">
-                    You're in ✓ — check in when you're at the courts.
+                    You're in. Check in when you're at the courts.
                   </p>
                   <div className="flex gap-2">
                     <Button className="flex-1" size="lg" busy={busy === "here"} onClick={checkIn}>
-                      ✓ I'm here
+                      <Icon name="check" /> I'm here
                     </Button>
                     <Button variant="secondary" size="lg" onClick={openSession}>
                       Open session
@@ -479,8 +484,12 @@ export function JoinPage() {
                 <div className="flex items-center gap-3">
                   <p className="min-w-0 flex-1 text-sm font-semibold text-navy">
                     {data.myStatus === "checked_in" && live
-                      ? "You're in ✓ — in the rotation from the next round."
-                      : "You're in ✓"}
+                      ? "You're in the rotation from the next round."
+                      : over
+                        ? data.status === "complete"
+                          ? "You were in this one."
+                          : "This night was cancelled."
+                        : "You're in"}
                   </p>
                   <Button size="lg" onClick={openSession}>
                     {owes && data.myPriceCents != null ? `Pay ${money(data.myPriceCents)}` : "Open session"}
@@ -509,7 +518,7 @@ export function JoinPage() {
               </Link>
             ) : playing && canGetIn ? (
               <Button className="w-full" size="lg" busy={busy === "here"} onClick={() => join(true)}>
-                ✓ Join — deal me in
+                <Icon name="check" /> Join, deal me in
               </Button>
             ) : (
               <Button className="w-full" size="lg" busy={busy === "join"} onClick={() => join(false)}>

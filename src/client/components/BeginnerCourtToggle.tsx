@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { courtLabel } from "../../shared/courts";
 import { DROP_AFTER_CHOICES } from "../../shared/drop";
 import { cls } from "./ui";
@@ -59,7 +60,7 @@ export function BeginnerCourtToggle({
       <label className={cls("flex items-start gap-3", !disabled && "cursor-pointer")}>
         <input type="checkbox" className="mt-0.5 size-5 accent-royal" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
         <span>
-          <span className="block text-sm font-bold text-navy">🌱 Beginner court</span>
+          <span className="block text-sm font-bold text-navy"><Icon name="beginner" /> Beginner court</span>
           <span className="block text-xs text-muted">
             {checked && coached
               ? `Court ${name} is for coaching: players whose level is New train there and aren't in the draw. The tournament runs on the other courts. Change someone's level to bring them in.`
@@ -90,8 +91,8 @@ export function BeginnerCourtToggle({
           <span className="text-xs font-bold uppercase tracking-wider text-muted">On that court</span>
           <div className="flex gap-1.5" role="group" aria-label="Beginner court mode">
             {[
-              { coached: false, label: "🎾 Games" },
-              { coached: true, label: "🎓 Coaching" },
+              { coached: false, label: "Games", icon: "ball" as const },
+              { coached: true, label: "Coaching", icon: "coach" as const },
             ].map((o) => (
               <button
                 key={o.label}
@@ -103,7 +104,7 @@ export function BeginnerCourtToggle({
                   coached === o.coached ? "border-royal bg-royal text-white" : "border-line bg-white text-navy hover:border-line-strong",
                 )}
               >
-                {o.label}
+                <Icon name={o.icon} /> {o.label}
               </button>
             ))}
           </div>
@@ -165,7 +166,7 @@ export function CompetitiveToggle({
       <label className="flex cursor-pointer items-start gap-3">
         <input type="checkbox" className="mt-0.5 size-5 accent-royal" checked={checked} onChange={(e) => onChange(e.target.checked)} />
         <span>
-          <span className="block text-sm font-bold text-navy">🏁 Competitive sit-outs</span>
+          <span className="block text-sm font-bold text-navy"><Icon name="drop" /> Competitive sit-outs</span>
           <span className="block text-xs text-muted">
             {checked
               ? `Sit-outs take turns through round ${afterRound}. From round ${afterRound + 1}, whoever is lowest on points per game sits out and the top of the table keeps playing.`
@@ -222,11 +223,11 @@ export function NewbieToggle({
       disabled={busy}
       onClick={() => onChange(!checked)}
       className={cls(
-        "h-7 rounded-full border px-2 text-xs font-bold outline-none focus:ring-2 focus:ring-royal/30 disabled:opacity-50",
+        "h-7 shrink-0 whitespace-nowrap rounded-full border px-2 text-xs font-bold outline-none focus:ring-2 focus:ring-royal/30 disabled:opacity-50",
         checked ? "border-mint-dark/40 bg-mint-soft text-mint-dark" : "border-line bg-white text-muted hover:text-navy",
       )}
     >
-      🌱 {checked ? "Newbie" : "Newbie?"}
+      <Icon name="beginner" /> {checked ? "Newbie" : "Newbie?"}
     </button>
   );
 }

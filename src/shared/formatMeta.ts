@@ -1,3 +1,4 @@
+import type { IconName } from "./icons";
 import type { FormatKey } from "./types";
 
 // How each format is presented: the organizer picks a *style* (casual /
@@ -6,7 +7,7 @@ export interface FormatMeta {
   key: FormatKey;
   name: string;
   style: string;
-  emoji: string;
+  icon: IconName;
   tagline: string;
   blurb: string;
   /** The blurb when the session groups players by playing level. */
@@ -20,7 +21,7 @@ export const FORMAT_META: Record<FormatKey, FormatMeta> = {
     key: "americano",
     name: "Americano",
     style: "Casual",
-    emoji: "🎉",
+    icon: "americano",
     tagline: "Mix with everyone",
     blurb: "New partner every round and courts drawn for variety — it's you against the whole field.",
     groupedBlurb:
@@ -31,7 +32,7 @@ export const FORMAT_META: Record<FormatKey, FormatMeta> = {
     key: "mexicano",
     name: "Mexicano",
     style: "Competitive",
-    emoji: "🏆",
+    icon: "mexicano",
     tagline: "Play your level",
     blurb:
       "Round 1 is a random draw. After that the standings deal the courts: top four on the first court, the next four on the next… 1st & 4th vs 2nd & 3rd, so every match stays close.",

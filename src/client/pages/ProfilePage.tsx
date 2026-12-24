@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
@@ -162,12 +163,12 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
         </Field>
         <ErrorNote message={error} />
         <Button className="w-full" size="lg" busy={busy} type="submit">
-          {firstTime ? "Let's play" : saved ? "Saved ✓" : "Save changes"}
+          {firstTime ? "Let's play" : saved ? "Saved" : "Save changes"}
         </Button>
         {!firstTime && (
           <p className="text-center text-sm">
             <Link to={safeNext(next, "/app")} className="font-semibold text-muted hover:text-royal">
-              ← Back
+              <Icon name="back" /> Back
             </Link>
           </p>
         )}
