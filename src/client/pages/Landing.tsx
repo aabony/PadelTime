@@ -10,7 +10,7 @@ import { Logo } from "../App";
 
 const night = [
   {
-    title: "Save your spot",
+    title: "Sign up",
     text: "Every night has its own link with the date, the place and the spots left. Open it, tap once, and you're in.",
   },
   {
