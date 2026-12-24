@@ -1,3 +1,4 @@
+import { nightIcs } from "../../shared/calendar";
 import { fitCourtLabels, parseCourtLabels } from "../../shared/courts";
 import { and, desc, eq, isNotNull, like } from "drizzle-orm";
 import { Hono } from "hono";
@@ -142,6 +143,26 @@ publicRoutes.get("/join/:code", async (c) => {
     myPaymentStatus: payment?.status ?? null,
   };
   return c.json(info);
+});
+
+// The night as a calendar file, for "Add to my calendar". Nothing in it that the invite doesn't show.
+publicRoutes.get("/join/:code/calendar.ics", async (c) => {
+  const loaded = await loadSessionByCode(c.get("db"), c.req.param("code"));
+  if (!loaded || loaded.session.startsAt == null) return c.json({ error: "No date set for this night yet" }, 404);
+  const { session } = loaded;
+  const ics = nightIcs({
+    id: session.id,
+    name: session.name,
+    venue: session.venue,
+    startsAt: session.startsAt!,
+    durationMin: session.durationMin,
+    url: `${new URL(c.req.url).origin}/join/${c.req.param("code")}`,
+  });
+  return c.body(ics, 200, {
+    "content-type": "text/calendar; charset=utf-8",
+    "content-disposition": 'inline; filename="bh-padel.ics"',
+    "cache-control": "no-store",
+  });
 });
 
 // Join via invite link → confirmed, or waitlist when full (plan §8). The link

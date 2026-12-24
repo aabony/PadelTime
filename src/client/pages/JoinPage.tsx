@@ -3,17 +3,16 @@ import { isNewbie } from "../../shared/levels";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
 import { Api, useLoad } from "../lib/api";
-import { fmtTimeRange } from "../lib/format";
-import { Badge, Button, Card, ErrorNote, InfoRow, PageSpinner, ProgressBar, StatCell } from "../components/ui";
+import { firstName, fmtTimeRange } from "../lib/format";
+import { Badge, Button, Card, ErrorNote, PageSpinner, ProgressBar } from "../components/ui";
 import { Logo } from "../App";
 import { statusTone } from "./Home";
-import { blurbFor, formatMeta } from "../../shared/formatMeta";
-import { NIGHT_TYPES, nightTypeOf } from "../../shared/nightTypes";
 import { GenderToggle } from "../components/GenderSelect";
 import { LevelToggle } from "../components/LevelSelect";
 import { money } from "../../shared/payments";
 import { StandingsTable } from "../components/StandingsTable";
 import type { Gender } from "../../shared/genders";
+import type { JoinInfo } from "../../shared/types";
 
 /** The night is over: the podium and the final table, for anyone with the link. */
 function FinalResults({ code }: { code: string }) {
@@ -63,6 +62,104 @@ const joinIntent = {
     }
   },
 };
+
+/** How the night plays, in a few plain sentences. */
+function howItWorks(n: JoinInfo): string[] {
+  const partner = n.fixedTeams ? "the same partner all night" : "a new partner each time";
+  const courts =
+    n.format === "mexicano" ? "The better you score, the higher the court you play on." : `Every point you win counts for ${n.fixedTeams ? "your team" : "you"}.`;
+  return [
+    `You play short games to ${n.pointsPerMatch} points with ${partner}. ${courts}`,
+    ...(n.mixedPairs ? ["Every team is one woman and one man."] : []),
+    ...(n.competitiveSitouts && !n.fixedTeams ? ["If there are more players than spots on court, the top players stay on for the later rounds."] : []),
+    ...(n.beginnerCourt ? [n.newbieSpotsLeft === 0 ? "New to padel? The beginner places are full, so you'd go on the waitlist." : "New to padel? There is a beginner court."] : []),
+  ];
+}
+
+/** Signed up for a night that hasn't started: say so loudly, then the few things left to do. */
+function YoureIn({
+  code,
+  night,
+  name,
+  busy,
+  error,
+  onOpen,
+  onLeave,
+}: {
+  code: string;
+  night: JoinInfo;
+  name: string;
+  busy: boolean;
+  error: string | null;
+  onOpen: () => void;
+  onLeave: () => void;
+}) {
+  const [leaving, setLeaving] = useState(false);
+  const waiting = night.myStatus === "waitlist";
+  const linkButton = "flex w-full items-center justify-center rounded-full px-6 py-3.5 text-base font-bold transition-colors";
+  return (
+    <div className="min-h-dvh bg-canvas pb-10">
+      <div className="bg-royal px-6 pb-9 pt-11 text-center text-white">
+        <img src="/icon.svg" alt="BH Padel" className="mx-auto size-20 rounded-[18px] ring-4 ring-white" />
+        <h1 className="mt-5 break-words text-4xl font-black leading-tight tracking-tight">
+          {waiting ? "You're on the waitlist" : "You're in"}
+          {name && `, ${name}`}
+        </h1>
+        <p className="mt-2 text-[17px]">
+          {waiting ? "If a spot opens up, it's yours automatically." : `${night.confirmedCount} of ${night.maxPlayers} spots are taken.`}
+        </p>
+      </div>
+      <div className="mx-auto max-w-lg space-y-3.5 px-5 pt-5">
+        <Card>
+          <h2 className="text-xl font-black leading-tight tracking-tight text-navy">{night.name}</h2>
+          <p className="mt-1.5 text-muted">{fmtTimeRange(night.startsAt, night.durationMin)}</p>
+          {night.venue && <p className="text-muted">{night.venue}</p>}
+          {night.fixedTeams && (
+            <p className="mt-3 border-t border-line pt-3 text-muted">
+              {night.myPartner ? (
+                <>
+                  You play with <b className="text-navy">{night.myPartner}</b> all night.
+                </>
+              ) : (
+                "Teams stay together all night. The organizer pairs you, or you're paired when the first round is dealt."
+              )}
+            </p>
+          )}
+        </Card>
+        <ErrorNote message={error} />
+        {night.startsAt != null && !waiting && (
+          <a href={`/api/join/${code}/calendar.ics`} className={`${linkButton} bg-royal text-white hover:bg-royal-dark`}>
+            Add to my calendar
+          </a>
+        )}
+        <Button className="w-full" size="lg" variant="outline" onClick={onOpen}>
+          See who's playing
+        </Button>
+        {leaving ? (
+          <Card>
+            <p className="font-bold text-navy">{waiting ? "Leave the waitlist?" : "Give up your spot?"}</p>
+            <p className="mt-1 text-muted">{waiting ? "You lose your place in line." : "Someone else can take it. You can sign up again if there's still room."}</p>
+            <div className="mt-4 flex gap-2">
+              <Button className="flex-1" variant="danger" busy={busy} onClick={onLeave}>
+                {waiting ? "Leave the waitlist" : "Give up my spot"}
+              </Button>
+              <Button className="flex-1" variant="secondary" onClick={() => setLeaving(false)}>
+                Keep it
+              </Button>
+            </div>
+          </Card>
+        ) : (
+          <p className="pt-1 text-center text-muted">
+            Can't make it anymore?
+            <button type="button" className="mx-auto block px-3 py-1.5 font-bold text-royal hover:text-royal-dark" onClick={() => setLeaving(true)}>
+              {waiting ? "Leave the waitlist" : "Give up my spot"}
+            </button>
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function JoinPage() {
   const { code = "" } = useParams();
@@ -167,6 +264,20 @@ export function JoinPage() {
   const checkIn = () => act("here", () => Api.selfCheckin(data.sessionId));
   const openSession = () => navigate(`/app/sessions/${data.sessionId}`);
 
+  if (joined && data.status === "open") {
+    return (
+      <YoureIn
+        code={code}
+        night={data}
+        name={firstName(session?.user.name ?? "")}
+        busy={busy === "leave"}
+        error={joinErr}
+        onOpen={openSession}
+        onLeave={() => act("leave", () => Api.leave(data.sessionId))}
+      />
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-canvas pb-32">
       <div className="mx-auto max-w-lg">
@@ -177,22 +288,34 @@ export function JoinPage() {
         </div>
         <div className="px-3">
           <Card className="relative -mt-14 shadow-lg">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold uppercase tracking-widest text-muted">
-                {over ? "Padel night" : "You're invited"}
-              </p>
-              <Badge tone={statusTone(data.status)}>{stageLabel}</Badge>
-            </div>
-            <h1 className="mt-1 text-2xl font-black leading-tight text-navy">{data.name}</h1>
+            {data.status !== "open" && <Badge tone={statusTone(data.status)}>{stageLabel}</Badge>}
+            <h1 className="mt-1 break-words text-[27px] font-black leading-tight tracking-tight text-navy">{data.name}</h1>
             {data.startsAt != null && (
-              <p className="mt-1 text-sm text-muted">{fmtTimeRange(data.startsAt, data.durationMin)}</p>
+              <p className="mt-2 text-muted">{fmtTimeRange(data.startsAt, data.durationMin)}</p>
             )}
-            {data.venue && <p className="text-sm text-muted">📍 {data.venue}</p>}
-            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4">
-              <StatCell label="Format" value={formatMeta(data.format).name} />
-              <StatCell label="Points" value={data.pointsPerMatch} />
-              <StatCell label="Courts" value={data.courts} />
-            </div>
+            {data.venue && <p className="text-muted">{data.venue}</p>}
+            {!over && (
+              <>
+                <div className="mb-2 mt-5 flex justify-between gap-3 font-bold">
+                  <span className="tabular text-navy">
+                    {data.confirmedCount} of {data.maxPlayers} in
+                  </span>
+                  <span className="tabular text-royal">{spotsLeft > 0 ? `${spotsLeft} spot${spotsLeft === 1 ? "" : "s"} left` : "Full"}</span>
+                </div>
+                <ProgressBar value={data.confirmedCount} max={data.maxPlayers} />
+                {(spotsLeft === 0 || data.waitlistCount > 0) && (
+                  <p className="mt-2 text-sm text-muted">
+                    {spotsLeft === 0 && "New sign-ups go on the waitlist. "}
+                    {data.waitlistCount > 0 && `${data.waitlistCount} on the waitlist.`}
+                  </p>
+                )}
+                {spotsLeft > 0 && data.newbieSpotsLeft != null && data.newbieSpotsLeft > 0 && (
+                  <p className="mt-2 text-sm text-muted" data-testid="newbie-spots-left">
+                    {data.newbieSpotsLeft} beginner-court place{data.newbieSpotsLeft === 1 ? "" : "s"} left
+                  </p>
+                )}
+              </>
+            )}
           </Card>
 
           {data.charging && !over && (
@@ -238,32 +361,6 @@ export function JoinPage() {
             </Card>
           )}
 
-          {!over && (
-            <Card className="mt-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-black text-navy">Players</h3>
-                <span className="tabular text-sm font-bold text-navy">
-                  {data.confirmedCount} <span className="font-medium text-muted">/ {data.maxPlayers}</span>
-                </span>
-              </div>
-              <ProgressBar value={data.confirmedCount} max={data.maxPlayers} className="mt-3" />
-              <p className="mt-2 text-xs text-muted">
-                {spotsLeft > 0
-                  ? `${spotsLeft} spot${spotsLeft === 1 ? "" : "s"} left`
-                  : "Full — new joins go on the waitlist"}
-                {data.waitlistCount > 0 && ` · ${data.waitlistCount} waitlisted`}
-              </p>
-              {data.newbieSpotsLeft != null && (
-                <p className="mt-1 text-xs text-muted" data-testid="newbie-spots-left">
-                  🌱{" "}
-                  {data.newbieSpotsLeft > 0
-                    ? `${data.newbieSpotsLeft} newbie spot${data.newbieSpotsLeft === 1 ? "" : "s"} left`
-                    : "Newbie spots are full — a Newbie joining now goes on the waitlist"}
-                </p>
-              )}
-            </Card>
-          )}
-
           {!over && joined && data.fixedTeams && (
             <Card className="mt-4">
               <h3 className="text-lg font-black text-navy">🤝 Your partner</h3>
@@ -289,8 +386,8 @@ export function JoinPage() {
             </Card>
           )}
 
-          {/* Signed out, the sign-up form asks for the level: asking here too would lose the answer. */}
-          {!over && session && (
+          {/* Signed out, the sign-up form asks for the level. On a night that hasn't started, only ask someone whose level we don't know. */}
+          {!over && session && (data.status !== "open" || data.myLevel == null) && (
             <Card className="mt-4">
               <h3 className="text-lg font-black text-navy">Your level</h3>
               <p className="mb-3 text-xs text-muted">Only you and the organizer see it.</p>
@@ -300,28 +397,12 @@ export function JoinPage() {
 
           {!over && (
             <Card className="mt-4">
-              <h3 className="mb-1 text-lg font-black text-navy">How it works</h3>
-              <div className="divide-y divide-line">
-                {(() => {
-                  const t = nightTypeOf(data);
-                  return t ? (
-                    <InfoRow icon={NIGHT_TYPES[t].emoji}>
-                      <b>{NIGHT_TYPES[t].name}</b> — {NIGHT_TYPES[t].flyer}
-                    </InfoRow>
-                  ) : null;
-                })()}
-                <InfoRow icon={formatMeta(data.format).emoji}>
-                  <b>
-                    {data.fixedTeams && "Team "}
-                    {formatMeta(data.format).name}
-                  </b>{" "}
-                  — {blurbFor(data.format, { fixedTeams: data.fixedTeams })}
-                </InfoRow>
-                <InfoRow icon="🎯">
-                  Games to {data.pointsPerMatch} points; every point you win counts for{" "}
-                  {data.fixedTeams ? "your team" : "you"}.
-                </InfoRow>
-              </div>
+              <h3 className="text-lg font-black text-navy">How it works</h3>
+              {howItWorks(data).map((line) => (
+                <p key={line} className="mt-2 text-muted">
+                  {line}
+                </p>
+              ))}
             </Card>
           )}
 
@@ -382,13 +463,13 @@ export function JoinPage() {
             ) : !session ? (
               <Link to={`/register?next=${encodeURIComponent(`/join/${code}`)}`} className="block" onClick={() => joinIntent.set(code)}>
                 <Button className="w-full" size="lg">
-                  Register to join →
+                  {spotsLeft > 0 ? "Sign up for this night" : "Join the waitlist"}
                 </Button>
               </Link>
             ) : data.myProfileComplete === false ? (
               <Link to={`/profile?next=${encodeURIComponent(`/join/${code}`)}`} className="block" onClick={() => joinIntent.set(code)}>
                 <Button className="w-full" size="lg">
-                  Finish signing up to join →
+                  Finish signing up
                 </Button>
               </Link>
             ) : playing && canGetIn ? (
@@ -397,7 +478,7 @@ export function JoinPage() {
               </Button>
             ) : (
               <Button className="w-full" size="lg" busy={busy === "join"} onClick={() => join(false)}>
-                {canGetIn ? "Join session" : "Join waitlist"}
+                {canGetIn ? "Sign up for this night" : "Join the waitlist"}
               </Button>
             )}
           </div>
