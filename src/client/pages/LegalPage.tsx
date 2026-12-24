@@ -62,9 +62,14 @@ export function TermsPage() {
 
       <H>Payments</H>
       <p>
-        Where a night has a fee, you pay the organizer directly through services such as Venmo, Cash App or Zelle. Those
+        Where a night has a fee, you pay the organizer directly through services such as Venmo or Zelle®. Those
         services' own terms apply to the payment. {P} only records whether a payment was marked sent or confirmed. Refunds
         are up to the organizer of that night.
+      </p>
+      <p>
+        All Zelle® trademarks used herein, are the exclusive property of Early Warning Services, LLC and are used with
+        permission. {P.toUpperCase()} IS NOT AUTHORIZED, ENDORSED OR SPONSORED BY EARLY WARNING SERVICES, LLC. Venmo is a
+        trademark of PayPal, Inc., which isn't affiliated with {P} either.
       </p>
 
       <H>Text and WhatsApp messages</H>

@@ -1,4 +1,4 @@
-// Paying for a night: prices, the payment note, and the links that open Venmo and Cash App.
+// Paying for a night: prices, the payment note, and the link that opens Venmo.
 //
 // Money never touches the app. Players pay the organizer directly, then mark
 // their payment sent; the organizer confirms it once the money has arrived.
@@ -18,9 +18,9 @@ export const NO_PRICES: NightPrices = { priceCents: null, priceWomenCents: null 
 /** What a new night costs unless the organizer says otherwise. */
 export const STANDARD_PRICES: NightPrices = { priceCents: 3600, priceWomenCents: 800 };
 
-export type PayMethod = "venmo" | "cashapp" | "zelle";
-export const PAY_METHODS: PayMethod[] = ["venmo", "cashapp", "zelle"];
-export const PAY_METHOD_LABEL: Record<PayMethod, string> = { venmo: "Venmo", cashapp: "Cash App", zelle: "Zelle" };
+export type PayMethod = "venmo" | "zelle";
+export const PAY_METHODS: PayMethod[] = ["venmo", "zelle"];
+export const PAY_METHOD_LABEL: Record<PayMethod, string> = { venmo: "Venmo", zelle: "Zelle" };
 export const parsePayMethod = (v: unknown): PayMethod | null => (PAY_METHODS.includes(v as PayMethod) ? (v as PayMethod) : null);
 
 /** As stored. "refunded" is only for someone who paid and then left. */
@@ -32,8 +32,6 @@ export type PaymentStatus = StoredPaymentStatus | "free";
 export interface PayoutDetails {
   /** Without the @. */
   venmo: string | null;
-  /** Without the $. */
-  cashapp: string | null;
   /** Zelle finds a person by email, phone, or either: whichever they enrolled with their bank. */
   zelleEmail: string | null;
   /** In international form. */
@@ -41,8 +39,8 @@ export interface PayoutDetails {
   zelleName: string | null;
 }
 
-export const NO_PAYOUT: PayoutDetails = { venmo: null, cashapp: null, zelleEmail: null, zellePhone: null, zelleName: null };
-export const hasPayout = (p: PayoutDetails): boolean => !!(p.venmo || p.cashapp || p.zelleEmail || p.zellePhone);
+export const NO_PAYOUT: PayoutDetails = { venmo: null, zelleEmail: null, zellePhone: null, zelleName: null };
+export const hasPayout = (p: PayoutDetails): boolean => !!(p.venmo || p.zelleEmail || p.zellePhone);
 
 /** A player's own payment for a night. */
 export interface MyPayment {
@@ -158,19 +156,12 @@ export function venmoLink(username: string, cents: number, note: string): string
   return `https://venmo.com/${enc(username)}?txn=pay&audience=private&amount=${dollars(cents)}&note=${enc(note)}`;
 }
 
-/** Opens Cash App with the amount filled in. Its links can't carry a note. */
-export function cashAppLink(cashtag: string, cents: number): string {
-  return `https://cash.app/$${enc(cashtag)}/${dollars(cents)}`;
-}
-
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
-/** Payout details as typed ("@name", "$tag", a pasted profile link) into what the links need. Blank fields are allowed. */
+/** Payout details as typed ("@name", a pasted profile link) into what the link and the bank need. Blank fields are allowed. */
 export function validatePayout(body: Record<string, unknown>): { ok: true; payout: PayoutDetails } | { ok: false; error: string } {
   const venmo = text(body.venmo).replace(/^(https?:\/\/)?(www\.|account\.)?venmo\.com\/(u\/)?/i, "").replace(/^@/, "").replace(/[/?].*$/, "");
   if (venmo && !/^[A-Za-z0-9_-]{5,30}$/.test(venmo)) return { ok: false, error: "That Venmo username doesn't look right. It's the name after the @ on your Venmo profile." };
-  const cashapp = text(body.cashapp).replace(/^(https?:\/\/)?(www\.)?cash\.app\//i, "").replace(/^\$/, "").replace(/[/?].*$/, "");
-  if (cashapp && !/^(?=.*[A-Za-z])[A-Za-z0-9_-]{1,20}$/.test(cashapp)) return { ok: false, error: "That $cashtag doesn't look right. It's the name after the $ in Cash App." };
   const zelleEmail = text(body.zelleEmail);
   if (zelleEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(zelleEmail) || zelleEmail.length > 120)) return { ok: false, error: "That Zelle email doesn't look right." };
   const zellePhone = text(body.zellePhone) ? normalizePhone(text(body.zellePhone)) : "";
@@ -179,7 +170,6 @@ export function validatePayout(body: Record<string, unknown>): { ok: true; payou
     ok: true,
     payout: {
       venmo: venmo || null,
-      cashapp: cashapp || null,
       zelleEmail: zelleEmail || null,
       zellePhone: zellePhone || null,
       zelleName: zelleEmail || zellePhone ? text(body.zelleName).slice(0, 80) || null : null,

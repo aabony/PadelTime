@@ -321,7 +321,7 @@ export const payments = sqliteTable(
     customCents: integer("custom_cents"),
     /** The amount when it was marked sent or confirmed; later price changes don't touch it. */
     paidCents: integer("paid_cents"),
-    /** venmo | cashapp | zelle */
+    /** venmo | zelle */
     method: text("method"),
     sentAt: integer("sent_at"),
     confirmedAt: integer("confirmed_at"),
@@ -332,10 +332,11 @@ export const payments = sqliteTable(
   (t) => [uniqueIndex("uq_payment_player").on(t.sessionId, t.playerId), uniqueIndex("uq_payment_code").on(t.code)],
 );
 
-/** Where an organizer is paid: their Venmo, Cash App and Zelle, used for every night they create. */
+/** Where an organizer is paid: their Venmo and Zelle, used for every night they create. */
 export const payoutDetails = sqliteTable("payout_details", {
   userId: text("user_id").primaryKey(),
   venmo: text("venmo"),
+  /** Not used any more: Cash App was dropped as a way to pay. */
   cashapp: text("cashapp"),
   zelleEmail: text("zelle"),
   zellePhone: text("zelle_phone"),
