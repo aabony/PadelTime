@@ -328,6 +328,11 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
           {m.stats.lastPlayedAt ? ` · last played ${fmtDate(m.stats.lastPlayedAt)}` : " · no games yet"}
         </p>
         <div className="flex shrink-0 items-center gap-1">
+          {m.page && (
+            <Link to={m.page} aria-label={`Player page of ${m.name.trim() || realEmail(m.email) || formatPhone(m.phone)}`} className="rounded-full px-2.5 py-1 text-xs font-semibold text-royal hover:bg-royal-soft">
+              <Icon name="trophy" /> Page
+            </Link>
+          )}
           <button
             type="button"
             onClick={onEdit}

@@ -6,6 +6,10 @@ import { ensureSchema } from "./lib/ensureSchema";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./db/schema";
 import { previewFor } from "./lib/preview";
+import type { PageMeta } from "./lib/preview";
+import { loadPlayerPage } from "./lib/playerPage";
+import { pageMeta } from "../shared/playerPage";
+import type { DB } from "./lib/detail";
 import { sendDueReminders } from "./lib/whatsapp";
 import { newAddressFor } from "../shared/oldHost";
 
@@ -32,16 +36,16 @@ app.route("/api", api);
 
 // Shared links get a real preview: the SPA shell with the session's title and
 // a live description injected (wrangler routes /join/* here, and old /board/*
-// links, which the app sends on to the join page).
-const preview = () => async (c: { env: Env; req: { url: string; raw: Request } }) => {
+// links, which the app sends on to the join page), or a player's page with their numbers.
+const preview = (metaFor: (db: DB, code: string, env: Env) => Promise<PageMeta | null>) => async (c: { env: Env; req: { url: string; raw: Request } }) => {
   const url = new URL(c.req.url);
   const shell = await c.env.ASSETS.fetch(new Request(new URL("/", url), { headers: c.req.raw.headers }));
   const code = url.pathname.split("/")[2] ?? "";
-  let meta: Awaited<ReturnType<typeof previewFor>> = null;
+  let meta: PageMeta | null = null;
   if (code) {
     try {
       await ensureSchema(c.env.DB);
-      meta = await previewFor(drizzle(c.env.DB, { schema }), code, c.env.TIME_ZONE || undefined);
+      meta = await metaFor(drizzle(c.env.DB, { schema }), code, c.env);
     } catch (err) {
       console.error("preview failed:", err);
     }
@@ -70,8 +74,20 @@ const preview = () => async (c: { env: Env; req: { url: string; raw: Request } }
     .on('meta[name="twitter:description"]', set("content", meta.description))
     .transform(shell);
 };
-app.get("/join/*", preview());
-app.get("/board/*", preview());
+const nightPreview = preview((db, code, env) => previewFor(db, code, env.TIME_ZONE || undefined));
+app.get("/join/*", nightPreview);
+app.get("/board/*", nightPreview);
+// Read as a signed-out visitor, which is what a chat app is. A page about a person stays out of search engines.
+const playerPreview = preview(async (db, code) => {
+  const page = await loadPlayerPage(db, code, null);
+  return page && pageMeta(page);
+});
+app.get("/p/*", async (c) => {
+  const res = await playerPreview(c);
+  const headers = new Headers(res.headers);
+  headers.set("x-robots-tag", "noindex");
+  return new Response(res.body, { status: res.status, headers });
+});
 
 app.notFound((c) =>
   new URL(c.req.url).pathname.startsWith("/api/") ? c.json({ error: "Not found" }, 404) : c.env.ASSETS.fetch(c.req.raw),

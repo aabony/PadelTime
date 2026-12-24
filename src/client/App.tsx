@@ -10,6 +10,7 @@ import { PrintSheetPage } from "./pages/PrintSheetPage";
 import { PlanPage } from "./pages/PlanPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ActivatePage } from "./pages/ActivatePage";
+import { PlayerPage } from "./pages/PlayerPage";
 import { PayoutPage } from "./pages/PayoutPage";
 import { MembersPage } from "./pages/MembersPage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
@@ -88,6 +89,7 @@ export function App() {
       <Route path="/register" element={<AuthPage mode="register" />} />
       <Route path="/admin" element={<AuthPage mode="admin" />} />
       <Route path="/profile" element={<ProfilePage />} />
+      <Route path="/p/:slug" element={<PlayerPage />} />
       <Route path="/activate" element={<ActivatePage />} />
       <Route path="/join/:code" element={<JoinPage />} />
       {/* The TV board is gone: old board / results links land on the join page, which shows the results. */}
