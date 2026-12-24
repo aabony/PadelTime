@@ -77,6 +77,13 @@ export const NEW_TABLES: { migration: string; table: string; statements: string[
       "CREATE INDEX IF NOT EXISTS ix_wa_wa_id ON wa_messages (wa_id)",
     ],
   },
+  {
+    migration: "0020_user_photos.sql",
+    table: "user_photos",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS user_photos (id text PRIMARY KEY NOT NULL, user_id text NOT NULL UNIQUE REFERENCES user(id) ON DELETE CASCADE, data blob NOT NULL, created_at integer NOT NULL)",
+    ],
+  },
 ];
 
 export async function ensureSchema(db: Env["DB"]): Promise<void> {

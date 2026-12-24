@@ -8,6 +8,8 @@ export interface AuthedUser extends StoredProfile {
   id: string;
   name: string;
   email: string;
+  /** Address of their profile photo, or null. */
+  photo: string | null;
   /** May create and run tournaments (ADMIN_EMAILS or the is_admin column). */
   isAdmin: boolean;
 }

@@ -49,8 +49,18 @@ export function GenderBadge({ gender, className }: { gender: Gender | null; clas
   );
 }
 
-/** Two big buttons for the join page / status card. */
-export function GenderToggle({ value, onChange, busy = false }: { value: Gender | null; onChange: (g: Gender | null) => void; busy?: boolean }) {
+/** Two buttons for the join page / status card; `big` is the profile form's two equal halves. */
+export function GenderToggle({
+  value,
+  onChange,
+  busy = false,
+  big = false,
+}: {
+  value: Gender | null;
+  onChange: (g: Gender | null) => void;
+  busy?: boolean;
+  big?: boolean;
+}) {
   return (
     <div className="flex gap-2" role="group" aria-label="Gender">
       {GENDERS.map((g) => {
@@ -63,11 +73,12 @@ export function GenderToggle({ value, onChange, busy = false }: { value: Gender 
             disabled={busy}
             onClick={() => onChange(on ? null : g.value)}
             className={cls(
-              "flex h-10 items-center gap-1.5 rounded-full border px-4 text-sm font-bold transition-colors disabled:opacity-50",
+              "flex items-center border font-bold transition-colors disabled:opacity-50",
+              big ? "h-[52px] flex-1 justify-center rounded-2xl text-[17px]" : "h-10 gap-1.5 rounded-full px-4 text-sm",
               on ? "border-royal bg-royal text-white" : "border-line bg-white text-navy hover:border-line-strong",
             )}
           >
-            {g.emoji} {g.label}
+            {big ? g.label : `${g.emoji} ${g.label}`}
           </button>
         );
       })}

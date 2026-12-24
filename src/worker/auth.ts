@@ -82,6 +82,10 @@ export function makeAuth(env: Env, origin: string, waitUntil?: (p: Promise<unkno
         otpLength: 6,
         expiresIn: 600, // 10 minutes
         allowedAttempts: 5,
+        // A phone account adds a real email from its profile. The code goes to the
+        // new address and is required: whoever owns an email can sign in with it,
+        // and ADMIN_EMAILS makes some of them admins.
+        changeEmail: { enabled: true },
         async sendVerificationOTP({ email, otp }) {
           await sendOtpEmail(env, email, otp);
         },

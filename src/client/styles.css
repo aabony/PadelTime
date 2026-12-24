@@ -10,6 +10,8 @@
   --color-ink: #1c2942;
   --color-muted: #6b7690;
   --color-faint: #9aa3b8;
+  /* Help text people need to read: darker than muted. */
+  --color-help: #55607a;
   --color-line: #e4e8f1;
   --color-line-strong: #cfd6e6;
 

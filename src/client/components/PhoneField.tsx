@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { COUNTRIES, DEFAULT_COUNTRY_CODE, joinPhone, splitPhone } from "../../shared/phone";
+import { bigBoxCls } from "./bigForm";
 import { cls } from "./ui";
 
 const boxCls =
@@ -19,11 +20,14 @@ export function PhoneField({
   onChange,
   required = false,
   autoComplete,
+  big = false,
 }: {
   value: string;
   onChange: (stored: string) => void;
   required?: boolean;
   autoComplete?: string;
+  /** The profile form's larger boxes. */
+  big?: boolean;
 }) {
   const start = splitPhone(value);
   // No number yet: the default country. A stored number keeps its own code ("" = one we don't list).
@@ -55,7 +59,7 @@ export function PhoneField({
       <div className="flex gap-2">
         <select
           aria-label="Country code"
-          className={cls(boxCls, "w-[6.5rem] shrink-0 px-2 font-semibold")}
+          className={cls(big ? bigBoxCls : boxCls, "w-[6.5rem] shrink-0 font-semibold", big ? "px-2!" : "px-2")}
           value={code}
           onChange={(e) => {
             setCode(e.target.value);
@@ -73,7 +77,7 @@ export function PhoneField({
           aria-label="Phone"
           type="tel"
           inputMode="tel"
-          className={cls(boxCls, "min-w-0 flex-1")}
+          className={cls(big ? bigBoxCls : boxCls, "min-w-0 flex-1")}
           value={text}
           onChange={(e) => typed(e.target.value)}
           placeholder={us ? "512 555 0123" : code ? "Phone number" : "+ country code and number"}
@@ -81,7 +85,7 @@ export function PhoneField({
           required={required}
         />
       </div>
-      <span className="mt-1 block text-xs text-faint">
+      <span className={cls("mt-1 block", big ? "text-sm text-help" : "text-xs text-faint")}>
         {us ? "10 digits, area code first. Not in the USA? Change the country." : code ? "Your number without the country code." : "Type the whole number, starting with + and the country code."}
       </span>
     </div>

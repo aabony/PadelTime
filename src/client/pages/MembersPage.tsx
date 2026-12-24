@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Api, useLoad } from "../lib/api";
-import { Badge, Button, Card, EmptyState, ErrorNote, Field, FieldGroup, Input, Modal, PageSpinner, cls } from "../components/ui";
+import { Avatar, Badge, Button, Card, EmptyState, ErrorNote, Field, FieldGroup, Input, Modal, PageSpinner, cls } from "../components/ui";
 import { GenderToggle } from "../components/GenderSelect";
 import { PhoneField } from "../components/PhoneField";
 import { formatPhone, normalizePhone, realEmail } from "../../shared/phone";
@@ -11,7 +11,7 @@ import { genderMeta } from "../../shared/genders";
 import { LEVELS, levelMeta } from "../../shared/levels";
 import { MEMBER_SORTS, filterMembers, membersCsv, pointsPerGame, record, sortMembers, winRate } from "../../shared/members";
 import type { MemberRow, MemberSort } from "../../shared/members";
-import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, missingProfileFields, namesFromLegacy, validateProfilePatch } from "../../shared/profile";
+import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, finishProfileMessage, listWords, missingProfileFields, namesFromLegacy, validateProfilePatch } from "../../shared/profile";
 
 // Admin only: everyone who has registered — who they are, how to reach them,
 // their level, and what they've played. The server refuses anyone else.
@@ -70,8 +70,13 @@ export function MembersPage() {
   const [level, setLevel] = useState<number | null>(null);
   const [sort, setSort] = useState<MemberSort>("newest");
 
+  const [onlyUnfinished, setOnlyUnfinished] = useState(false);
+
   const all = data?.members ?? [];
-  const shown = useMemo(() => sortMembers(filterMembers(all, query, level), sort), [all, query, level, sort]);
+  const shown = useMemo(
+    () => sortMembers(filterMembers(all, query, level), sort).filter((m) => !onlyUnfinished || !m.profileComplete),
+    [all, query, level, sort, onlyUnfinished],
+  );
 
   if (loading) return <PageSpinner />;
   if (error || !data) {
@@ -97,7 +102,7 @@ export function MembersPage() {
           </Link>
           <h1 className="text-2xl font-black tracking-tight text-navy">Members</h1>
           <p className="text-sm text-muted">
-            {all.length} registered · {played} have played{unfinished > 0 && ` · ${unfinished} with an incomplete profile`}
+            {all.length} registered · {played} have played
           </p>
         </div>
         <Button
@@ -136,6 +141,16 @@ export function MembersPage() {
             </option>
           ))}
         </select>
+        {(unfinished > 0 || onlyUnfinished) && (
+          <button
+            type="button"
+            aria-pressed={onlyUnfinished}
+            onClick={() => setOnlyUnfinished((v) => !v)}
+            className={cls("h-10 rounded-2xl px-3 text-sm font-semibold", onlyUnfinished ? "bg-amber-dark text-white" : "bg-amber-soft text-amber-dark")}
+          >
+            {unfinished} incomplete profile{unfinished === 1 ? "" : "s"}
+          </button>
+        )}
       </div>
 
       {shown.length === 0 ? (
@@ -175,6 +190,7 @@ export function MembersPage() {
             key={editing.id}
             m={editing}
             onCancel={() => setEditing(null)}
+            onPhotoRemoved={reload}
             onSaved={(name, complete) => {
               setNotice(complete ? `Saved ${name}.` : `Saved ${name}. They'll still be asked for what's missing when they next sign in.`);
               setEditing(null);
@@ -239,6 +255,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
   return (
     <Card className="p-4!">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Avatar name={m.name} photo={m.photo} size="sm" />
         <p className="min-w-0 truncate text-base font-black text-navy">{m.name.trim() || realEmail(m.email) || formatPhone(m.phone)}</p>
         {gender && (
           <span title={gender.label} aria-label={gender.label}>
@@ -270,9 +287,20 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
       </div>
 
       {!m.profileComplete && (
-        <p className="mt-1.5 text-xs text-amber-dark">
-          Missing {stillMissing(m).join(", ")}. They're asked for it the next time they sign in or open a tournament link.
-        </p>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-soft px-3 py-2 text-xs text-amber-dark">
+          <p className="min-w-0 flex-1 basis-40">Missing {listWords(stillMissing(m))}. They're asked for it the next time they open the app.</p>
+          {m.phone && (
+            // Opens the organizer's own WhatsApp with the message written; they press send.
+            <a
+              href={`https://wa.me/${normalizePhone(m.phone).replace(/\D/g, "")}?text=${encodeURIComponent(finishProfileMessage(m.firstName ?? namesFromLegacy(m.name, m.email).firstName, window.location.origin))}`}
+              target="_blank"
+              rel="noreferrer"
+              className="shrink-0 rounded-full bg-white px-3 py-1.5 font-bold text-navy"
+            >
+              Ask on WhatsApp
+            </a>
+          )}
+        </div>
       )}
 
       <div className={cls("mt-3 grid grid-cols-3 gap-x-3 gap-y-2 border-t border-line pt-3 sm:grid-cols-6", m.stats.games === 0 && "opacity-70")}>
@@ -320,7 +348,17 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
  * but nothing is required — fill in what you know. The email is how they sign
  * in, so it's shown and not edited.
  */
-function MemberEditForm({ m, onCancel, onSaved }: { m: MemberRow; onCancel: () => void; onSaved: (name: string, complete: boolean) => void }) {
+function MemberEditForm({
+  m,
+  onCancel,
+  onSaved,
+  onPhotoRemoved,
+}: {
+  m: MemberRow;
+  onCancel: () => void;
+  onSaved: (name: string, complete: boolean) => void;
+  onPhotoRemoved: () => void;
+}) {
   // An account from before the profile form has a display name only: start from it.
   const known = namesFromLegacy(m.name, m.email);
   const [form, setForm] = useState({
@@ -337,6 +375,20 @@ function MemberEditForm({ m, onCancel, onSaved }: { m: MemberRow; onCancel: () =
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
     setError(null);
     setForm((f) => ({ ...f, [key]: value }));
+  };
+  const [photo, setPhoto] = useState(m.photo);
+  const [removingPhoto, setRemovingPhoto] = useState(false);
+  const removePhoto = async () => {
+    setRemovingPhoto(true);
+    try {
+      await Api.removeMemberPhoto(m.id);
+      setPhoto(null);
+      onPhotoRemoved();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setRemovingPhoto(false);
+    }
   };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -359,6 +411,14 @@ function MemberEditForm({ m, onCancel, onSaved }: { m: MemberRow; onCancel: () =
       <p className="text-sm text-muted">
         Fill in what you know — nothing here is required. Anything left empty, {m.name.trim().split(" ")[0] || "they"} will be asked for at their next sign-in.
       </p>
+      {photo && (
+        <div className="flex items-center gap-3">
+          <Avatar name={m.name} photo={photo} size="lg" />
+          <Button type="button" variant="danger" size="sm" busy={removingPhoto} onClick={() => void removePhoto()}>
+            Remove photo
+          </Button>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="First name">
           <Input value={form.firstName} onChange={(e) => set("firstName", e.target.value)} autoFocus />

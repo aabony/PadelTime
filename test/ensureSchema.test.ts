@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/worker/env";
-import { COLUMNS } from "../src/worker/lib/ensureSchema";
+import { COLUMNS, NEW_TABLES } from "../src/worker/lib/ensureSchema";
 
 // A stand-in for D1: tables with their column names, a log of what was run,
 // and switches to make a call hang or fail the way production can.
@@ -45,7 +45,8 @@ async function load() {
 
 /** Every table with every column the app expects. */
 const complete = () => {
-  const tables: Record<string, string[]> = { session_players: ["id"], game_sessions: ["id"], user: ["id"], rounds: ["id"], wa_messages: ["id"] };
+  const tables: Record<string, string[]> = { session_players: ["id"], game_sessions: ["id"], user: ["id"], rounds: ["id"] };
+  for (const t of NEW_TABLES) tables[t.table] = ["id"];
   for (const c of COLUMNS) tables[c.table].push(c.column);
   return tables;
 };
@@ -143,7 +144,7 @@ describe("ensureSchema", () => {
     const { ensureSchema } = await load();
     const { db, log } = fakeDb(tables, { noBatch: true });
     await ensureSchema(db);
-    expect(log.filter((l) => l.startsWith("PRAGMA"))).toHaveLength(5);
+    expect(log.filter((l) => l.startsWith("PRAGMA"))).toHaveLength(4 + NEW_TABLES.length);
   });
 
   it("a real failure is thrown and retried by the next request", async () => {

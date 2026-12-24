@@ -5,6 +5,7 @@ import { parseGender } from "../../shared/genders";
 import { normalizeLevel } from "../../shared/levels";
 import { NO_STATS, deleteBlock, deleteBlockReason, guestNameFor } from "../../shared/members";
 import type { MemberRow, MemberStats, MembersResponse } from "../../shared/members";
+import { ownPhoto } from "../../shared/photo";
 import { isProfileComplete, validateProfilePatch } from "../../shared/profile";
 import { gameSessions, groups, playerResults, sessionPlayers, user } from "../db/schema";
 import { isAdminEmail } from "./admins";
@@ -80,6 +81,7 @@ adminRoutes.get("/admin/members", async (c) => {
       id: row.id,
       name: row.name,
       email: row.email,
+      photo: ownPhoto(row.image),
       isAdmin,
       deleteBlockedBy: deleteBlock({ isSelf: row.id === u.id, isAdmin, organized: organized.get(row.id) ?? 0 }),
       profileComplete: isProfileComplete(profile),

@@ -8,6 +8,8 @@ import { parseGender } from "../../shared/genders";
 import { adminRoutes } from "./admin";
 import { isAdminEmail } from "./admins";
 import type { ApiCtx, AuthedUser } from "./context";
+import { ownPhoto } from "../../shared/photo";
+import { photoRoutes } from "./photos";
 import { groupRoutes } from "./groups";
 import { matchRoutes } from "./matches";
 import { publicRoutes } from "./publicRoutes";
@@ -33,6 +35,7 @@ api.use("*", async (c, next) => {
         id: row.id,
         name: row.name,
         email: row.email,
+        photo: ownPhoto(row.image),
         isAdmin: row.isAdmin || isAdminEmail(c.env.ADMIN_EMAILS, row.email),
         firstName: row.firstName,
         lastName: row.lastName,
@@ -51,6 +54,7 @@ api.use("*", async (c, next) => {
 api.get("/health", (c) => c.json({ ok: true }));
 api.route("/", groupRoutes);
 api.route("/", adminRoutes);
+api.route("/", photoRoutes);
 api.route("/", sessionRoutes);
 api.route("/", matchRoutes);
 api.route("/", publicRoutes);
