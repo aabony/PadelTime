@@ -79,7 +79,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
     <label className="block">
       <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-faint">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-help">{hint}</span>}
     </label>
   );
 }
@@ -90,7 +90,7 @@ export function FieldGroup({ label, children, hint }: { label: string; children:
     <div className="block">
       <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-faint">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-help">{hint}</span>}
     </div>
   );
 }
@@ -319,7 +319,7 @@ export function StepperField({
     <div className="flex items-center justify-between gap-3 py-1.5">
       <span className="min-w-0">
         <span className="block text-xs font-bold uppercase tracking-wider text-muted">{label}</span>
-        {hint && <span className="block text-xs text-faint">{hint}</span>}
+        {hint && <span className="block text-xs text-help">{hint}</span>}
         {presets && (
           <span className="mt-1 flex gap-1">
             {presets.map((v) => (

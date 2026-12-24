@@ -180,7 +180,7 @@ export function MembersPage() {
         </ul>
       )}
       {shown.length > 0 && shown.length < all.length && (
-        <p className="text-center text-xs text-faint">
+        <p className="text-center text-xs text-help">
           Showing {shown.length} of {all.length}. Export CSV saves the ones shown.
         </p>
       )}
@@ -314,7 +314,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-3">
-        <p className="text-xs text-faint">
+        <p className="text-xs text-help">
           Registered {fmtDate(m.registeredAt)}
           {m.stats.lastPlayedAt ? ` · last played ${fmtDate(m.stats.lastPlayedAt)}` : " · no games yet"}
         </p>

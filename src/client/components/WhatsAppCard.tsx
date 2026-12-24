@@ -121,10 +121,10 @@ function Body({
       )}
       {failed.some((m) => m.error?.startsWith("133010")) && <ConnectNumber />}
       {data.noPhone.length > 0 && (
-        <p className="text-xs text-faint">No phone number on file: {data.noPhone.join(", ")}</p>
+        <p className="text-xs text-help">No phone number on file: {data.noPhone.join(", ")}</p>
       )}
       {others.length > 0 && (
-        <p className="text-xs text-faint">
+        <p className="text-xs text-help">
           Also sent: {others.map((m) => `${WA_TEMPLATES[m.kind]?.label ?? m.kind} to ${m.name} (${m.status})`).join(" · ")}
         </p>
       )}

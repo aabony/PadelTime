@@ -110,7 +110,7 @@ export function PhoneField({
           autoFocus={autoFocus}
         />
       </div>
-      <span className={cls("mt-1 block", big ? "text-sm text-help" : "text-xs text-faint")}>
+      <span className={cls("mt-1 block", big ? "text-sm text-help" : "text-xs text-help")}>
         {us ? "10 digits, area code first. Not in the USA? Change the country." : code ? "Your number without the country code." : "Type the whole number, starting with + and the country code."}
       </span>
     </div>
