@@ -17,6 +17,9 @@ export interface UserInfo extends StoredProfile, ProfileExtras {
   id: string;
   name: string;
   email: string;
+  /** They typed in a code sent to it. */
+  emailVerified: boolean;
+  phoneVerified: boolean;
   /** Address of their profile photo, or null. */
   photo: string | null;
   /** May create and run tournaments. */

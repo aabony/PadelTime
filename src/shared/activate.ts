@@ -4,19 +4,21 @@
 // To add a question: give it a key here, put it in a step, say in `needs` when
 // it is unanswered, and draw it in src/client/components/ActivateDialog.tsx.
 // Everyone who already went through the steps is then asked just that one.
+import { realEmail } from "./phone";
 import { namesFromLegacy, profileStage } from "./profile";
 import type { UserInfo } from "./types";
 
-export type ActivateQuestion = "photo" | "instagram" | "name" | "phone" | "gender" | "dob" | "heardFrom" | "level" | "tennis";
-export type ActivateStepId = "photo" | "about" | "game";
+export type ActivateQuestion = "contact" | "photo" | "instagram" | "name" | "gender" | "dob" | "heardFrom" | "level" | "tennis";
+export type ActivateStepId = "contact" | "photo" | "about" | "game";
 
 const STEPS: { id: ActivateStepId; questions: ActivateQuestion[] }[] = [
+  { id: "contact", questions: ["contact"] },
   { id: "photo", questions: ["photo", "instagram"] },
-  { id: "about", questions: ["name", "phone", "gender", "dob", "heardFrom"] },
+  { id: "about", questions: ["name", "gender", "dob", "heardFrom"] },
   { id: "game", questions: ["level", "tennis"] },
 ];
 
-const REQUIRED: ActivateQuestion[] = ["name", "phone", "gender", "dob", "level"];
+const REQUIRED: ActivateQuestion[] = ["contact", "name", "gender", "dob", "level"];
 const ALL = STEPS.flatMap((s) => s.questions);
 
 export const isRequired = (q: ActivateQuestion): boolean => REQUIRED.includes(q);
@@ -29,6 +31,17 @@ export interface ActivateStep {
 /** Signed in for the first time, with nothing known about them: they get the sign-up form instead. */
 export function isNewcomer(u: UserInfo): boolean {
   return profileStage(u) === "new" && !namesFromLegacy(u.name, u.email).firstName;
+}
+
+export type Contact = "phone" | "email";
+
+/**
+ * The way in still to be confirmed with a code. Signing in confirms the one they used, so
+ * this is the other one: missing, or put there by hand. Null once both are confirmed.
+ */
+export function contactToConfirm(u: Pick<UserInfo, "phone" | "phoneVerified" | "email" | "emailVerified">): Contact | null {
+  if (!u.phone || !u.phoneVerified) return "phone";
+  return !realEmail(u.email) || !u.emailVerified ? "email" : null;
 }
 
 function needs(u: UserInfo, q: ActivateQuestion): boolean {
@@ -46,8 +59,8 @@ function needs(u: UserInfo, q: ActivateQuestion): boolean {
     case "name":
       // A name the organizer typed in is checked by its owner, once.
       return !u.firstName || !u.lastName || (profileStage(u) === "check" && unasked);
-    case "phone":
-      return !u.phone;
+    case "contact":
+      return contactToConfirm(u) !== null;
     case "gender":
       return !u.gender;
     case "dob":

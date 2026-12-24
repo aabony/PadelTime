@@ -216,6 +216,8 @@ function toUserInfo(u: AuthedUser): UserInfo {
     id: u.id,
     name: u.name,
     email: u.email,
+    emailVerified: u.emailVerified,
+    phoneVerified: u.phoneVerified,
     photo: u.photo,
     isAdmin: u.isAdmin,
     profileComplete: isProfileComplete(u),
@@ -266,7 +268,7 @@ groupRoutes.put("/me/profile", async (c) => {
       updatedAt: new Date(),
     })
     .where(eq(user.id, u.id));
-  return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, name: displayName(p) }) });
+  return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, phoneVerified: u.phoneVerified && !phoneChanged, name: displayName(p) }) });
 });
 
 // Some answers at a time, as the "Activate your profile" steps are gone
@@ -292,7 +294,7 @@ groupRoutes.patch("/me/profile", async (c) => {
     .update(user)
     .set({ ...p, ...more.extras, ...(phoneChanged ? { phoneVerified: false } : {}), name, profileAsked: asked, updatedAt: new Date() })
     .where(eq(user.id, u.id));
-  return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, name, asked: parseAsked(asked) }) });
+  return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, phoneVerified: u.phoneVerified && !phoneChanged, name, asked: parseAsked(asked) }) });
 });
 
 /** Just the profile, without the tournaments: cheap enough to ask on every visit. */

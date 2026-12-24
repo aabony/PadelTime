@@ -39,6 +39,8 @@ api.use("*", async (c, next) => {
         id: row.id,
         name: row.name,
         email: row.email,
+        emailVerified: row.emailVerified,
+        phoneVerified: row.phoneVerified,
         photo: ownPhoto(row.image),
         isAdmin: row.isAdmin || isAdminEmail(c.env.ADMIN_EMAILS, row.email),
         firstName: row.firstName,

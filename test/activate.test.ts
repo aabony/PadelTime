@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activateSteps, addAsked, isNewcomer, parseAsked } from "../src/shared/activate";
+import { activateSteps, addAsked, contactToConfirm, isNewcomer, parseAsked } from "../src/shared/activate";
 import { EMPTY_PROFILE, validateProfileAnswers } from "../src/shared/profile";
 import { EMPTY_EXTRAS, parseInstagram, readExtras, tennisLabel } from "../src/shared/profileExtras";
 import type { UserInfo } from "../src/shared/types";
@@ -10,6 +10,8 @@ const user = (over: Partial<UserInfo> = {}): UserInfo => ({
   id: "u",
   name: "Ana Ruiz",
   email: "ana@example.com",
+  emailVerified: true,
+  phoneVerified: true,
   photo: null,
   isAdmin: false,
   profileComplete: false,
@@ -37,6 +39,21 @@ describe("activateSteps", () => {
   });
   it("a question added later is asked on its own", () => {
     expect(asks(user({ ...full, asked: ["photo", "instagram", "heardFrom"] }))).toEqual(["game: tennis"]);
+  });
+});
+
+describe("contactToConfirm", () => {
+  const standIn = "13055550123@phone.padeltime.invalid";
+  it("is whichever way in they haven't confirmed", () => {
+    expect(contactToConfirm(user(full))).toBeNull();
+    expect(contactToConfirm(user({ ...full, email: standIn, emailVerified: false }))).toBe("email");
+    expect(contactToConfirm(user({ ...full, emailVerified: false }))).toBe("email"); // typed in by an organizer
+    expect(contactToConfirm(user({ ...full, phoneVerified: false }))).toBe("phone");
+    expect(contactToConfirm(user({ ...full, phone: null, phoneVerified: false }))).toBe("phone");
+  });
+  it("comes first, also when only what's required is asked, until it's done", () => {
+    const u = user({ ...full, dob: null, phoneVerified: false, asked: ["contact", "name"] });
+    expect(asks(u, true)).toEqual(["contact: contact", "about: dob"]);
   });
 });
 
