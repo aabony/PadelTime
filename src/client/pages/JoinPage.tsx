@@ -1,3 +1,4 @@
+import { Icon, Medal } from "../components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { isNewbie } from "../../shared/levels";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -22,16 +23,20 @@ function FinalResults({ code }: { code: string }) {
   const podium = table.filter((r) => r.ranked).slice(0, 3);
   return (
     <Card className="mt-4">
-      <h3 className="text-lg font-black text-navy">🏆 Final results</h3>
+      <h3 className="text-lg font-black text-navy"><Icon name="trophy" /> Final results</h3>
       {podium.length > 0 && (
-        <p className="mb-2 mt-1 text-sm font-semibold text-ink">
-          {podium.map((r, i) => `${["🥇", "🥈", "🥉"][i]} ${r.name} ${r.points}`).join("  ·  ")}
+        <p className="mb-2 mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-sm font-semibold text-ink">
+          {podium.map((r, i) => (
+            <span key={r.name + i} className="inline-flex items-center gap-1.5">
+              <Medal place={(i + 1) as 1 | 2 | 3} /> {r.name} {r.points}
+            </span>
+          ))}
         </p>
       )}
       <StandingsTable standings={table} compact />
       {data.beginnerStandings && data.beginnerStandings.some((r) => r.played > 0) && (
         <>
-          <h4 className="mt-4 mb-1 text-sm font-black text-navy">🌱 Beginner court</h4>
+          <h4 className="mt-4 mb-1 text-sm font-black text-navy"><Icon name="beginner" /> Beginner court</h4>
           <StandingsTable standings={data.beginnerStandings.filter((r) => r.played > 0)} compact />
         </>
       )}
@@ -96,6 +101,9 @@ function YoureIn({
 }) {
   const [leaving, setLeaving] = useState(false);
   const waiting = night.myStatus === "waitlist";
+  const price = night.charging ? night.myPriceCents : null;
+  const owes = !waiting && night.myPaymentStatus === "unpaid" && !!price;
+  const paid = night.myPaymentStatus === "sent" || night.myPaymentStatus === "confirmed";
   const linkButton = "flex w-full items-center justify-center rounded-full px-6 py-3.5 text-base font-bold transition-colors";
   return (
     <div className="min-h-dvh bg-canvas pb-10">
@@ -126,19 +134,51 @@ function YoureIn({
             </p>
           )}
         </Card>
+        {price != null && (
+          <Card className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-black text-navy">Your price</h2>
+              <p className="text-muted">
+                {price === 0
+                  ? "Nothing to pay for this one"
+                  : night.myPaymentStatus === "confirmed"
+                    ? "Paid"
+                    : night.myPaymentStatus === "sent"
+                      ? "Payment sent"
+                      : waiting
+                        ? "You pay only if you get a spot"
+                        : "Not paid yet"}
+              </p>
+            </div>
+            <span className="tabular text-3xl font-black text-navy">{price === 0 ? "Free" : money(price)}</span>
+          </Card>
+        )}
         <ErrorNote message={error} />
+        {/* The night's own page is where they pay. */}
+        {owes && (
+          <Button className="w-full" size="lg" onClick={onOpen}>
+            Pay {money(price)}
+          </Button>
+        )}
         {night.startsAt != null && !waiting && (
-          <a href={`/api/join/${code}/calendar.ics`} className={`${linkButton} bg-royal text-white hover:bg-royal-dark`}>
+          <a
+            href={`/api/join/${code}/calendar.ics`}
+            className={`${linkButton} ${owes ? "border-2 border-royal bg-white text-royal hover:bg-royal-soft" : "bg-royal text-white hover:bg-royal-dark"}`}
+          >
             Add to my calendar
           </a>
         )}
-        <Button className="w-full" size="lg" variant="outline" onClick={onOpen}>
-          See who's playing
-        </Button>
+        {/* The player list opens once they've paid. */}
+        {!owes && (
+          <Button className="w-full" size="lg" variant="outline" onClick={onOpen}>
+            See who's playing
+          </Button>
+        )}
         {leaving ? (
           <Card>
             <p className="font-bold text-navy">{waiting ? "Leave the waitlist?" : "Give up your spot?"}</p>
-            <p className="mt-1 text-muted">{waiting ? "You lose your place in line." : "Someone else can take it. You can sign up again if there's still room."}</p>
+            <p className="mt-1 text-muted">{waiting ? "You lose your place in line." : "Someone else can take it. You can sign up again if there's still room."}
+              {paid && !!price && " Ask the organizer about a refund first."}</p>
             <div className="mt-4 flex gap-2">
               <Button className="flex-1" variant="danger" busy={busy} onClick={onLeave}>
                 {waiting ? "Leave the waitlist" : "Give up my spot"}
@@ -363,7 +403,7 @@ export function JoinPage() {
 
           {!over && joined && data.fixedTeams && (
             <Card className="mt-4">
-              <h3 className="text-lg font-black text-navy">🤝 Your partner</h3>
+              <h3 className="text-lg font-black text-navy"><Icon name="teams" /> Your partner</h3>
               <p className="text-sm text-muted">
                 {data.myPartner ? (
                   <>
@@ -429,11 +469,11 @@ export function JoinPage() {
               ) : playing && data.myStatus === "confirmed" ? (
                 <div>
                   <p className="mb-2 text-sm font-semibold text-navy">
-                    You're in ✓ — check in when you're at the courts.
+                    You're in. Check in when you're at the courts.
                   </p>
                   <div className="flex gap-2">
                     <Button className="flex-1" size="lg" busy={busy === "here"} onClick={checkIn}>
-                      ✓ I'm here
+                      <Icon name="check" /> I'm here
                     </Button>
                     <Button variant="secondary" size="lg" onClick={openSession}>
                       Open session
@@ -444,8 +484,12 @@ export function JoinPage() {
                 <div className="flex items-center gap-3">
                   <p className="min-w-0 flex-1 text-sm font-semibold text-navy">
                     {data.myStatus === "checked_in" && live
-                      ? "You're in ✓ — in the rotation from the next round."
-                      : "You're in ✓"}
+                      ? "You're in the rotation from the next round."
+                      : over
+                        ? data.status === "complete"
+                          ? "You were in this one."
+                          : "This night was cancelled."
+                        : "You're in"}
                   </p>
                   <Button size="lg" onClick={openSession}>
                     {owes && data.myPriceCents != null ? `Pay ${money(data.myPriceCents)}` : "Open session"}
@@ -474,7 +518,7 @@ export function JoinPage() {
               </Link>
             ) : playing && canGetIn ? (
               <Button className="w-full" size="lg" busy={busy === "here"} onClick={() => join(true)}>
-                ✓ Join — deal me in
+                <Icon name="check" /> Join, deal me in
               </Button>
             ) : (
               <Button className="w-full" size="lg" busy={busy === "join"} onClick={() => join(false)}>

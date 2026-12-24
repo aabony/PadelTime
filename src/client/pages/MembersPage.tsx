@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Api, useLoad } from "../lib/api";
@@ -84,7 +85,7 @@ export function MembersPage() {
       <div className="space-y-4">
         <ErrorNote message={error ?? "Couldn't load the members"} />
         <Link to="/app" className="text-sm font-semibold text-royal">
-          ← Back
+          <Icon name="back" /> Back
         </Link>
       </div>
     );
@@ -98,7 +99,7 @@ export function MembersPage() {
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <Link to="/app" className="text-xs font-bold uppercase tracking-wider text-muted hover:text-royal">
-            ← Sessions
+            <Icon name="back" /> Sessions
           </Link>
           <h1 className="text-2xl font-black tracking-tight text-navy">Members</h1>
           <p className="text-sm text-muted">
@@ -111,7 +112,7 @@ export function MembersPage() {
           disabled={shown.length === 0}
           onClick={() => download(`bhpadel-members-${new Date().toISOString().slice(0, 10)}.csv`, membersCsv(shown))}
         >
-          ⬇ Export CSV
+          <Icon name="download" /> Export CSV
         </Button>
       </div>
 
@@ -130,7 +131,7 @@ export function MembersPage() {
           <option value="">All levels</option>
           {LEVELS.map((l) => (
             <option key={l.value} value={l.value}>
-              {l.emoji} {l.label}
+              {l.label}
             </option>
           ))}
         </select>
@@ -259,12 +260,12 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
         <p className="min-w-0 truncate text-base font-black text-navy">{m.name.trim() || realEmail(m.email) || formatPhone(m.phone)}</p>
         {gender && (
           <span title={gender.label} aria-label={gender.label}>
-            {gender.emoji}
+            <Icon name={gender.icon} />
           </span>
         )}
         {level && (
           <Badge tone="sky">
-            {level.emoji} {level.label}
+            <Icon name={level.icon} /> {level.label}
           </Badge>
         )}
         {m.playtomicLevel != null && <Badge tone="zinc">Playtomic {m.playtomicLevel.toFixed(1)}</Badge>}
@@ -283,7 +284,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
             {formatPhone(m.phone)}
           </a>
         )}
-        {dob && <span className="text-muted">🎂 {dob}</span>}
+        {dob && <span className="text-muted"><Icon name="cake" /> {dob}</span>}
       </div>
 
       {!m.profileComplete && (
@@ -324,7 +325,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
             aria-label={`Edit ${m.name.trim() || realEmail(m.email) || formatPhone(m.phone)}`}
             className="rounded-full px-2.5 py-1 text-xs font-semibold text-royal hover:bg-royal-soft"
           >
-            ✏️ Edit
+            <Icon name="edit" /> Edit
           </button>
           {/* Your own account, other admins and anyone who set up tournaments can't be deleted from here. */}
           {m.deleteBlockedBy == null && (
@@ -334,7 +335,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
               aria-label={`Delete ${m.name.trim() || realEmail(m.email) || formatPhone(m.phone)}`}
               className="rounded-full px-2.5 py-1 text-xs font-semibold text-rose-dark hover:bg-rose-soft"
             >
-              🗑 Delete
+              <Icon name="trash" /> Delete
             </button>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { cls } from "./ui";
 
 /**
@@ -26,7 +27,7 @@ export function TeamsToggle({
         onChange={(e) => onChange(e.target.checked)}
       />
       <span>
-        <span className="block text-sm font-bold text-navy">🤝 Keep teams together</span>
+        <span className="block text-sm font-bold text-navy"><Icon name="teams" /> Keep teams together</span>
         <span className="block text-xs text-muted">
           Partners play the whole night together. Pair them in the roster; the rest are paired for you.
           {note && ` ${note}`}

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { useState } from "react";
 import { Api, useLoad } from "../lib/api";
 import type { SessionDetail } from "../../shared/types";
@@ -92,7 +93,7 @@ function Body({
       <div className="flex flex-wrap gap-2">
         <Button busy={busy && !confirmAgain} disabled={data.toRemind === 0} onClick={() => send(false)}>
           {data.toRemind === 0 && latest.size > 0
-            ? "✓ Everyone's been reminded"
+            ? "Everyone's been reminded"
             : `Send reminder to ${data.toRemind} player${data.toRemind === 1 ? "" : "s"}`}
         </Button>
         {latest.size > 0 &&
@@ -137,7 +138,7 @@ function ConnectNumber() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (done) return <p className="text-sm font-semibold text-mint-dark">✓ Number connected. Tap "Send reminder" to try again.</p>;
+  if (done) return <p className="text-sm font-semibold text-mint-dark"><Icon name="check" /> Number connected. Tap "Send reminder" to try again.</p>;
   return (
     <div className="rounded-2xl bg-amber-soft p-3 text-sm">
       <p className="font-semibold text-amber-dark">Your WhatsApp number isn't switched on for sending yet.</p>

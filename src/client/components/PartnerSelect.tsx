@@ -33,12 +33,12 @@ export function PartnerSelect({
         partner ? "border-line bg-canvas text-navy" : "border-dashed border-line-strong bg-white text-muted",
       )}
     >
-      <option value="">🤝 auto partner</option>
+      <option value="">auto partner</option>
       {others.map((p) => {
         const theirs = p.partnerId && p.partnerId !== player.id ? byId.get(p.partnerId) : undefined;
         return (
           <option key={p.id} value={p.id}>
-            🤝 {p.name}
+            with {p.name}
             {theirs ? ` (with ${theirs.name})` : ""}
           </option>
         );

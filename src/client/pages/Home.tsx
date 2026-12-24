@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Api, useLoad } from "../lib/api";
@@ -61,7 +62,7 @@ function SessionCard({ s }: { s: SessionSummary }) {
           </p>
           {done ? (
             <p className="mt-1 text-sm font-semibold text-navy">
-              🏆 {s.winnerName ?? "No scores recorded"}
+              <Icon name="trophy" /> {s.winnerName ?? "No scores recorded"}
             </p>
           ) : (
             <div className="mt-2 flex items-center gap-3">
@@ -107,13 +108,13 @@ export function Home() {
       {/* On a phone the buttons drop to their own row when the name leaves no room for them. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="break-words text-2xl font-black tracking-tight text-navy">Hey {firstName(data.user.name)} 👋</h1>
+          <h1 className="break-words text-2xl font-black tracking-tight text-navy">Hey {firstName(data.user.name)}</h1>
         </div>
         {admin && (
           <div className="flex grow items-center gap-2 sm:grow-0">
             <Link to="/app/members">
               <Button variant="outline" className="whitespace-nowrap" aria-label="Members">
-                👥<span className="hidden sm:inline">&nbsp;Members</span>
+                <Icon name="members" /><span className="hidden sm:inline">&nbsp;Members</span>
               </Button>
             </Link>
             <Button className="grow whitespace-nowrap sm:grow-0" aria-label="New session" onClick={() => setShowCreate(true)}>
@@ -288,7 +289,7 @@ export function NewSessionModal({
           courtName={beginnerCourtName}
           coachNote={
             coachedForm
-              ? `🎓 Court ${beginnerCourtName} is the coached court: players whose level is New train there and aren't in the draw. These numbers are for the tournament on the other ${form.courts - 1} court${form.courts - 1 === 1 ? "" : "s"}.`
+              ? `Court ${beginnerCourtName} is the coached court: players whose level is New train there and aren't in the draw. These numbers are for the tournament on the other ${form.courts - 1} court${form.courts - 1 === 1 ? "" : "s"}.`
               : undefined
           }
           onPick={(pointsPerMatch) => setForm({ ...form, pointsPerMatch })}
@@ -298,7 +299,7 @@ export function NewSessionModal({
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line px-3.5 py-3">
             <input type="checkbox" className="mt-0.5 size-5 accent-royal" checked={form.mixedPairs} onChange={(e) => setForm({ ...form, mixedPairs: e.target.checked })} />
             <span>
-              <span className="block text-sm font-bold text-navy">👩👨 Mixed pairs</span>
+              <span className="block text-sm font-bold text-navy"><Icon name="pairs" /> Mixed pairs</span>
               <span className="block text-xs text-muted">One woman + one man per team when possible.</span>
             </span>
           </label>

@@ -1,3 +1,4 @@
+import { Icon, Medal } from "../components/Icon";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Api, usePoll } from "../lib/api";
@@ -100,7 +101,7 @@ export function SessionPage() {
         {/* A slim header here, so the ways to pay show without scrolling. */}
         <div className="flex items-center gap-3 rounded-3xl bg-royal p-3 pr-5 text-white">
           <Link to="/app" aria-label="Back to sessions" className="shrink-0">
-            <span className="flex size-10 items-center justify-center rounded-full bg-white text-navy shadow-md">←</span>
+            <span className="flex size-10 items-center justify-center rounded-full bg-white text-navy shadow-md"><Icon name="back" /></span>
           </Link>
           <div className="min-w-0">
             <h1 className="truncate text-xl font-black leading-tight">{d.name}</h1>
@@ -224,7 +225,9 @@ function ShareButton({ d }: { d: SessionDetail }) {
       className="flex h-10 items-center gap-1.5 rounded-full bg-navy px-3.5 text-xs font-bold text-white shadow-md hover:bg-royal"
     >
       {copied ? (
-        results ? "✓ Results copied" : "✓ Link copied"
+        <>
+          <Icon name="check" /> {results ? "Results copied" : "Link copied"}
+        </>
       ) : (
         <>
           <ShareIcon />
@@ -249,25 +252,25 @@ function Hero({ d, isOrganizer, onSettings }: { d: SessionDetail; isOrganizer: b
             target="_blank"
             rel="noreferrer"
             title="Printable pen & paper sheet"
-            className="flex h-8 items-center rounded-full px-3 text-xs font-bold text-muted hover:bg-line hover:text-navy"
+            className="flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-muted hover:bg-line hover:text-navy"
           >
-            🖨 Print
+            <Icon name="print" /> Print
           </a>
           <button
             type="button"
             aria-label="Settings"
             title="Session settings — style, courts, points, time"
             onClick={onSettings}
-            className="flex h-8 items-center rounded-full px-3 text-xs font-bold text-muted hover:bg-line hover:text-navy"
+            className="flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-muted hover:bg-line hover:text-navy"
           >
-            ⚙ Settings
+            <Icon name="settings" /> Settings
           </button>
         </div>
       )}
       <div className="court-banner relative min-h-36 rounded-3xl px-3 pb-16 pt-3">
         <div className="flex items-center justify-between gap-2">
           <Link to="/app" aria-label="Back to sessions" className="shrink-0">
-            <span className="flex size-10 items-center justify-center rounded-full bg-white text-navy shadow-md">←</span>
+            <span className="flex size-10 items-center justify-center rounded-full bg-white text-navy shadow-md"><Icon name="back" /></span>
           </Link>
           {shareable && <ShareButton d={d} />}
         </div>
@@ -279,22 +282,22 @@ function Hero({ d, isOrganizer, onSettings }: { d: SessionDetail; isOrganizer: b
           </Badge>
           {(() => {
             const t = nightTypeOf(d);
-            return t ? <Badge tone="zinc">{NIGHT_TYPES[t].emoji} {NIGHT_TYPES[t].name}</Badge> : null;
+            return t ? <Badge tone="zinc"><Icon name={NIGHT_TYPES[t].icon} /> {NIGHT_TYPES[t].name}</Badge> : null;
           })()}
-          {d.mixedPairs && <Badge tone="zinc">👩👨 Mixed pairs</Badge>}
-          {d.groupByLevel && <Badge tone="zinc">🎚️ Grouped by level</Badge>}
-          {d.fixedTeams && <Badge tone="zinc">🤝 Fixed teams</Badge>}
+          {d.mixedPairs && <Badge tone="zinc"><Icon name="pairs" /> Mixed pairs</Badge>}
+          {d.groupByLevel && <Badge tone="zinc"><Icon name="levels" /> Grouped by level</Badge>}
+          {d.fixedTeams && <Badge tone="zinc"><Icon name="teams" /> Fixed teams</Badge>}
           {d.beginnerCourt && !d.fixedTeams && (
             <Badge tone="zinc">
-              {d.beginnerCourtCoached ? "🎓 Coached court" : "🌱 Beginner court"} {courtLabel(d.courtLabels, d.beginnerCourtNo)}
+              <Icon name={d.beginnerCourtCoached ? "coach" : "beginner"} /> {d.beginnerCourtCoached ? "Coached court" : "Beginner court"} {courtLabel(d.courtLabels, d.beginnerCourtNo)}
             </Badge>
           )}
-          {d.competitiveSitouts && <Badge tone="zinc">🏁 Drop after round {d.competitiveAfterRound}</Badge>}
-          {d.finals && <Badge tone="lime">🏆 Finals</Badge>}
+          {d.competitiveSitouts && <Badge tone="zinc"><Icon name="drop" /> Drop after round {d.competitiveAfterRound}</Badge>}
+          {d.finals && <Badge tone="lime"><Icon name="trophy" /> Finals</Badge>}
         </div>
         <h1 className="mt-2 text-2xl font-black leading-tight tracking-tight text-navy">{d.name}</h1>
         {d.startsAt != null && <p className="mt-1 text-sm text-muted">{fmtTimeRange(d.startsAt, d.durationMin)}</p>}
-        {d.venue && <p className="text-sm text-muted">📍 {d.venue}</p>}
+        {d.venue && <p className="text-sm text-muted"><Icon name="pin" /> {d.venue}</p>}
         <div className="mt-4 grid grid-cols-[1.5fr_1fr_1fr_1fr] gap-2 border-t border-line pt-4">
           <StatCell label="Format" value={formatMeta(d.format).name} />
           <StatCell label="Points" value={d.pointsPerMatch} />
@@ -366,7 +369,7 @@ function LifecycleStepper({ d, isOrganizer, run, busyKey }: ViewProps) {
                   cur ? "bg-white text-royal" : done ? "bg-royal text-white" : "bg-line text-faint",
                 )}
               >
-                {done ? "✓" : i + 1}
+                {done ? <Icon name="check" className="size-3" /> : i + 1}
               </span>
               <span>{label}</span>
             </button>
@@ -396,7 +399,7 @@ function RulesCard({ d }: { d: SessionDetail }) {
         className="flex w-full items-center gap-3 text-left"
         onClick={() => setOpen((o) => !o)}
       >
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-canvas text-xl">📜</span>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-canvas text-xl"><Icon name="rules" /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-black leading-tight text-navy">The rules of {formatMeta(d.format).name} tournament</span>
           <span className="mt-0.5 block truncate text-xs text-muted">
@@ -404,20 +407,20 @@ function RulesCard({ d }: { d: SessionDetail }) {
           </span>
         </span>
         <span className="flex h-8 shrink-0 items-center rounded-full bg-canvas px-3 text-xs font-bold text-navy">
-          {open ? "Hide ▴" : "Read ▾"}
+          {open ? "Hide" : "Read"} <Icon name={open ? "up" : "down"} className="ml-1" />
         </span>
       </button>
       {open && (
         <div className="mt-3 divide-y divide-line border-t border-line">
-          <InfoRow icon="🎯">
+          <InfoRow icon={<Icon name="target" />}>
             <b>Games to {n} points.</b> Every rally scores; the game ends when the scores add up to {n} (e.g. {example}).
           </InfoRow>
-          <InfoRow icon="🎾">
+          <InfoRow icon={<Icon name="ball" />}>
             <b>Each player serves 4 points in a row</b>, then the serve passes to the other team: top team's first
             server → bottom team's first → top team's second → bottom team's second, and round again. Switch ends at{" "}
             {half}.
           </InfoRow>
-          <InfoRow icon="🏁">
+          <InfoRow icon={<Icon name="trophy" />}>
             <b>Most points wins{d.fixedTeams ? " — as a team" : ""}.</b> Ties are allowed.
           </InfoRow>
         </div>
@@ -514,7 +517,7 @@ function SettingsModal({
               onChange={(e) => setForm({ ...form, mixedPairs: e.target.checked })}
             />
             <span>
-              <span className="block text-sm font-bold text-navy">👩👨 Mixed pairs</span>
+              <span className="block text-sm font-bold text-navy"><Icon name="pairs" /> Mixed pairs</span>
               <span className="block text-xs text-muted">
                 One woman + one man per team when possible. Applies from the next round.
               </span>
@@ -634,7 +637,9 @@ function InviteCard({ d }: { d: SessionDetail }) {
       <p className="mb-3 truncate rounded-2xl bg-canvas px-3 py-2.5 font-mono text-xs text-royal">{joinUrl}</p>
       <Button onClick={share}>
         {copied ? (
-          "✓ Link copied"
+          <>
+            <Icon name="check" /> Link copied
+          </>
         ) : (
           <>
             <ShareIcon />
@@ -683,7 +688,7 @@ function LevelHint({ players }: { players: PlayerRow[] }) {
   const set = players.filter((p) => p.level != null).length;
   return (
     <p className="rounded-xl bg-canvas px-3 py-2 text-xs text-muted">
-      🎚️ Levels set: <b className={set < players.length ? "text-amber-dark" : "text-navy"}>{set}</b> of {players.length}
+      <Icon name="levels" /> Levels set: <b className={set < players.length ? "text-amber-dark" : "text-navy"}>{set}</b> of {players.length}
       {set < players.length && " (unset = intermediate)"} · players only see their own
     </p>
   );
@@ -707,7 +712,7 @@ function NewbieSpotsNote({ d }: { d: SessionDetail }) {
   const over = taken > d.maxNewbies;
   return (
     <p className={cls("mb-2 mt-1 text-xs", over ? "font-semibold text-rose-dark" : "text-muted")} data-testid="newbie-spots">
-      🌱 Newbies: {taken} of {d.maxNewbies} spots
+      <Icon name="beginner" /> Newbies: {taken} of {d.maxNewbies} spots
       {over ? " — over your cap" : taken === d.maxNewbies ? " — full, the next Newbie to sign up is waitlisted" : ""}
       {waiting > 0 && ` · ${waiting} waitlisted`}
     </p>
@@ -794,7 +799,7 @@ function PairingHint({ d }: { d: SessionDetail }) {
         : "at random — set levels to balance them";
   return (
     <p className="-mt-1 mb-3 rounded-xl bg-canvas px-3 py-2 text-xs text-muted">
-      🤝 Teams: <b className="text-navy">{teams}</b> paired
+      <Icon name="teams" /> Teams: <b className="text-navy">{teams}</b> paired
       {singles > 1 && (
         <>
           {" "}
@@ -891,7 +896,7 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                 </span>
               )}
               {!isOrganizer && d.fixedTeams && partnerOf(d, p) && (
-                <span className="block truncate text-xs text-muted">🤝 with {partnerOf(d, p)!.name}</span>
+                <span className="block truncate text-xs text-muted"><Icon name="teams" /> with {partnerOf(d, p)!.name}</span>
               )}
               {isOrganizer && <MergeHint d={d} p={p} run={run} busyKey={busyKey} />}
             </span>
@@ -917,7 +922,7 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                   disabled={busyKey === `p-${p.id}`}
                   onClick={() => run(`p-${p.id}`, () => Api.playerAction(d.id, p.id, "drop"))}
                 >
-                  {busyKey === `p-${p.id}` ? <Spinner className="size-4" /> : "✕"}
+                  {busyKey === `p-${p.id}` ? <Spinner className="size-4" /> : <Icon name="x" />}
                 </button>
               )}
             </div>
@@ -948,7 +953,7 @@ function NewbieHint({ d, players }: { d: SessionDetail; players: PlayerRow[] }) 
   if (d.beginnerCourtCoached) {
     return (
       <p className="mt-3 rounded-xl bg-canvas px-3 py-2 text-xs text-muted">
-        🎓 With the coach: <b className={n === 0 ? "text-amber-dark" : "text-navy"}>{n}</b> of {players.length} · they train on Court{" "}
+        <Icon name="coach" /> With the coach: <b className={n === 0 ? "text-amber-dark" : "text-navy"}>{n}</b> of {players.length} · they train on Court{" "}
         {courtLabel(d.courtLabels, d.beginnerCourtNo)} and aren't in the draw{n === 0 && " — set their level to New above"}. Change someone's level to bring them into the
         tournament.
       </p>
@@ -956,7 +961,7 @@ function NewbieHint({ d, players }: { d: SessionDetail; players: PlayerRow[] }) 
   }
   return (
     <p className="mt-3 rounded-xl bg-canvas px-3 py-2 text-xs text-muted">
-      🌱 Newbies (level New): <b className={n === 0 ? "text-amber-dark" : "text-navy"}>{n}</b> of {players.length} · they play Court{" "}
+      <Icon name="beginner" /> Newbies (level New): <b className={n === 0 ? "text-amber-dark" : "text-navy"}>{n}</b> of {players.length} · they play Court{" "}
       {courtLabel(d.courtLabels, d.beginnerCourtNo)} among themselves{n === 0 && " — set a player's level to New above, or the court runs as a normal court"}
       {n > 0 && n < 4 && " — it takes 4 for a game there; until a fourth arrives they play the main draw"}.
     </p>
@@ -974,12 +979,12 @@ function MyStatusCard({ d, run, busyKey }: { d: SessionDetail; run: Run; busyKey
       ) : me.status === "checked_in" ? (
         <p className="text-sm font-semibold text-navy">
           {d.rounds.length > 0
-            ? "You're in ✓ — the game resumes when the organizer deals the next round."
-            : "You're in ✓ — pairings drop when the organizer starts the session."}
+            ? "You're in. The game resumes when the organizer deals the next round."
+            : "You're in. Pairings drop when the organizer starts the session."}
         </p>
       ) : (
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-semibold text-navy">You're in ✓</p>
+          <p className="text-sm font-semibold text-navy">You're in <Icon name="check" /></p>
           <Button variant="subtle" size="sm" busy={busyKey === "leave"} onClick={() => run("leave", () => Api.leave(d.id))}>
             Can't make it
           </Button>
@@ -1026,7 +1031,7 @@ function StartPreview({ d, run, busyKey }: { d: SessionDetail; run?: Run; busyKe
         points={d.pointsPerMatch}
         coachNote={
           d.coachedActive
-            ? `🎓 Court ${courtLabel(d.courtLabels, d.beginnerCourtNo)} is the coached court${coachedCount ? ` (${coachedCount} with the coach)` : ""}. These numbers are for the tournament on the other ${d.courts - 1} court${d.courts - 1 === 1 ? "" : "s"}.`
+            ? `Court ${courtLabel(d.courtLabels, d.beginnerCourtNo)} is the coached court${coachedCount ? ` (${coachedCount} with the coach)` : ""}. These numbers are for the tournament on the other ${d.courts - 1} court${d.courts - 1 === 1 ? "" : "s"}.`
             : undefined
         }
         beginnerCourt={d.beginnerCourt && !d.fixedTeams && !d.coachedActive}
@@ -1056,7 +1061,7 @@ function DraftView({ d, isOrganizer, run, busyKey }: ViewProps) {
             {/* Starting skips signup and deals round 1 with the names added — only once there's a court's worth. */}
             {ready && (
               <Button busy={busyKey === "start"} onClick={() => run("start", () => Api.sessionAction(d.id, "start"))}>
-                Start session →
+                Start session
               </Button>
             )}
             <Button variant="secondary" busy={busyKey === "open"} onClick={() => run("open", () => Api.sessionAction(d.id, "open"))}>
@@ -1083,7 +1088,7 @@ function OpenView({ d, isOrganizer, run, busyKey }: ViewProps) {
       {isOrganizer && (
         <Card className="border-royal/30">
           <SectionHeader title="Game day?" />
-          <p className="text-sm text-muted">Everyone signed up plays — ✕ anyone who doesn't show, then start.</p>
+          <p className="text-sm text-muted">Everyone signed up plays. Remove anyone who doesn't show, then start.</p>
           <StartPreview d={d} run={run} busyKey={busyKey} />
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
@@ -1091,7 +1096,7 @@ function OpenView({ d, isOrganizer, run, busyKey }: ViewProps) {
               disabled={roundCapacity(d, signedUp(d)).courts === 0}
               onClick={() => run("start", () => Api.sessionAction(d.id, "start"))}
             >
-              Start session →
+              Start session
             </Button>
           </div>
         </Card>
@@ -1119,12 +1124,12 @@ function CheckinView({ d, isOrganizer, run, busyKey }: ViewProps) {
           <p className="text-sm text-muted">
             {paused
               ? `${d.rounds.length} round${d.rounds.length === 1 ? "" : "s"} played, standings kept. Change who's playing, then resume.`
-              : "Everyone signed up plays — ✕ anyone who doesn't show, then start."}
+              : "Everyone signed up plays. Remove anyone who doesn't show, then start."}
           </p>
           {!paused && <StartPreview d={d} run={run} busyKey={busyKey} />}
           <div className="mt-4 flex flex-wrap gap-2">
             <Button busy={busyKey === "start"} disabled={courtsUsed === 0} onClick={() => run("start", () => Api.sessionAction(d.id, "start"))}>
-              {paused ? `▶️ Resume · round ${nextRound}` : "Start session →"}
+              <Icon name="play" /> {paused ? `Resume round ${nextRound}` : "Start session"}
             </Button>
           </div>
         </Card>
@@ -1227,13 +1232,13 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button busy={busyKey === "next"} disabled={roundCapacity(d, checkedIn(d)).courts === 0} onClick={() => run("next", () => Api.nextRound(d.id))}>
-                  ▶️ Start round 1
+                  <Icon name="play" /> Start round 1
                 </Button>
                 <Button variant="secondary" busy={busyKey === "pause"} onClick={() => run("pause", () => Api.sessionAction(d.id, "pause"))}>
-                  ↩ Back to setup
+                  <Icon name="undo" /> Back to setup
                 </Button>
                 <Button variant="ghost" onClick={scrollToPlayers}>
-                  Manage players ↓
+                  Manage players <Icon name="down" />
                 </Button>
               </div>
             </>
@@ -1245,14 +1250,14 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
       {isOrganizer && d.warnings.length > 0 && (
         <div className="rounded-2xl bg-amber-soft px-4 py-3 text-sm font-medium text-amber-dark">
           {d.warnings.map((w, i) => (
-            <p key={i}>⚠ {w}</p>
+            <p key={i}><Icon name="alert" /> {w}</p>
           ))}
         </div>
       )}
 
       {d.finals && (
         <div className="rounded-2xl bg-navy px-4 py-3 text-white" data-testid="finals-banner">
-          <p className="text-sm font-black uppercase tracking-wider text-lime">🏆 Finals</p>
+          <p className="text-sm font-black uppercase tracking-wider text-lime"><Icon name="trophy" /> Finals</p>
           <p className="mt-0.5 text-sm">
             The top {finalsSpots} on the table play the remaining rounds. If you're not in the next round, that's your night — thanks for playing.
           </p>
@@ -1322,7 +1327,7 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
               busy={busyKey === "next"}
               onClick={() => run("next", () => Api.nextRound(d.id, { force: !last.complete }))}
             >
-              {last.complete ? "Next round →" : `Deal round ${last.number + 1} now`}
+              {last.complete ? "Next round" : `Deal round ${last.number + 1} now`}
             </Button>
           )}
           {/* Start deals round 1 alone: the roster is still moving, so round 2 waits for the first score (or this button). */}
@@ -1347,7 +1352,7 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
                     run("regen", () => Api.nextRound(d.id, { regenerate: true }));
                 }}
               >
-                🔀 Reshuffle round {last.number}
+                <Icon name="shuffle" /> Reshuffle round {last.number}
               </Button>
             )}
             <Button
@@ -1373,7 +1378,7 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
                   if (window.confirm(ask)) run("finals", () => Api.sessionAction(d.id, d.finals ? "finals_off" : "finals_on"));
                 }}
               >
-                {d.finals ? "End finals" : `🏆 Start finals · top ${finalsSpots}`}
+                {!d.finals && <Icon name="trophy" />} {d.finals ? "End finals" : `Start finals, top ${finalsSpots}`}
               </Button>
             )}
             <Button
@@ -1454,7 +1459,7 @@ function NudgesCard({ d, nameOf, run, busyKey }: { d: SessionDetail; nameOf: (id
           <li key={n.playerId} className="flex items-center justify-between gap-3 py-2">
             <span className="min-w-0">
               <span className="block truncate font-bold text-navy">
-                {n.kind === "up" ? "▲" : "▼"} {nameOf(n.playerId)}
+                <Icon name={n.kind === "up" ? "up" : "down"} /> {nameOf(n.playerId)}
               </span>
               <span className="block text-xs text-muted">{n.reason}</span>
             </span>
@@ -1516,7 +1521,7 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
   // Beginner court on: the newbies' own table sits under the ladder's.
   const sections = [
     { key: "ladder", title: d.beginnerStandings ? "Ladder" : null, rows: playing },
-    ...(d.beginnerStandings ? [{ key: "beginner", title: `🌱 Beginner court · Court ${courtLabel(d.courtLabels, d.beginnerCourtNo)}`, rows: d.beginnerStandings.filter(here) }] : []),
+    ...(d.beginnerStandings ? [{ key: "beginner", title: `Beginner court · Court ${courtLabel(d.courtLabels, d.beginnerCourtNo)}`, rows: d.beginnerStandings.filter(here) }] : []),
   ];
   const benched = d.players.filter((p) => p.status === "waitlist" || p.status === "dropped");
   const inCount = d.counts.confirmed + d.counts.checkedIn;
@@ -1633,7 +1638,7 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                         {/* Only facts worth reading: nothing before a first game, no "playing" for everyone. */}
                         {(() => {
                           const facts = [
-                            !isOrganizer && d.fixedTeams && partnerOf(d, p) && `🤝 with ${partnerOf(d, p)!.name}`,
+                            !isOrganizer && d.fixedTeams && partnerOf(d, p) && `with ${partnerOf(d, p)!.name}`,
                             row.played > 0 && `${row.wins}-${row.losses}${row.ties > 0 ? `-${row.ties}` : ""}`,
                             row.played > 0 && `${perGame(row)} per game`,
                             row.played > 0 && !row.ranked && "too few games to rank",
@@ -1678,7 +1683,7 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                           disabled={removing.has(p.id)}
                           onClick={() => remove(p.id)}
                         >
-                          {removing.has(p.id) ? <Spinner className="size-4" /> : "✕"}
+                          {removing.has(p.id) ? <Spinner className="size-4" /> : <Icon name="x" />}
                         </button>
                       </div>
                     </td>
@@ -1719,7 +1724,7 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
 
       {isOrganizer && <AddPlayerForm d={d} run={run} busyKey={busyKey} pools={pools} placeholder="Add a late arrival by name" />}
       {isOrganizer && (
-        <p className="mt-2 text-xs text-muted">Player changes apply to rounds not dealt yet — 🔀 Reshuffle the round up next to include them now.</p>
+        <p className="mt-2 text-xs text-muted">Player changes apply to rounds not dealt yet — Reshuffle the round up next to include them now.</p>
       )}
     </Card>
   );
@@ -2113,17 +2118,17 @@ function CourtCard({
       >
         <div className="mb-3 flex items-center justify-between gap-2">
           <span className="flex flex-wrap items-center gap-2 text-2xl font-black uppercase tracking-tight text-royal">
-            <span aria-hidden>🏟️</span>
+            <span aria-hidden><Icon name="court" /></span>
             <span>{court}</span>
             {beginner && isOrganizer && (
               <span className="rounded-full bg-mint-soft px-2 py-0.5 text-[11px] font-black tracking-wide text-mint-dark" data-testid="beginner-court">
-                🌱 Beginner court
+                <Icon name="beginner" /> Beginner court
               </span>
             )}
           </span>
           <MatchStatusBadge m={m} />
         </div>
-        {waitingFor && <p className="-mt-1 mb-2 text-xs font-bold text-amber-dark">⏳ Starts when {waitingFor} finishes</p>}
+        {waitingFor && <p className="-mt-1 mb-2 text-xs font-bold text-amber-dark"><Icon name="clock" /> Starts when {waitingFor} finishes</p>}
         <div className="space-y-1.5 text-sm">
           {[m.a, m.b].map((side, t) => (
             <div key={t} className={cls("flex items-center justify-between gap-2 border-l-4 pl-2", TEAM_BAND[t])}>
@@ -2145,7 +2150,7 @@ function CourtCard({
                 setEditing(true);
               }}
             >
-              {scored ? "✏️ Edit score" : "📝 Enter score"}
+              <Icon name={scored ? "edit" : "score"} /> {scored ? "Edit score" : "Enter score"}
             </Button>
             {canSwap && (
               <Button
@@ -2157,7 +2162,7 @@ function CourtCard({
                   setSwapping(true);
                 }}
               >
-                ⇄ Swap {d.fixedTeams ? "team" : "player"}
+                <Icon name="swap" /> Swap {d.fixedTeams ? "team" : "player"}
               </Button>
             )}
           </div>
@@ -2458,10 +2463,10 @@ function MyMatchCard({
       </div>
       {standBy && myMatch.scoreA == null && <p className="text-center text-sm font-bold text-navy">Stand by at</p>}
       <p className="text-center text-4xl font-black tracking-tight text-royal">
-        <span aria-hidden>🏟️</span> COURT {courtLabel(d.courtLabels, myMatch.court)}
+        <span aria-hidden><Icon name="court" /></span> COURT {courtLabel(d.courtLabels, myMatch.court)}
       </p>
       {startsAfter ? (
-        <p className="mt-1 text-center text-sm font-bold text-amber-dark">⏳ Starts when {startsAfter} finishes</p>
+        <p className="mt-1 text-center text-sm font-bold text-amber-dark"><Icon name="clock" /> Starts when {startsAfter} finishes</p>
       ) : (
         standBy &&
         myMatch.scoreA == null && <p className="mt-1 text-center text-sm font-bold text-mint-dark">Court's free — all four are ready</p>
@@ -2490,7 +2495,7 @@ function MyMatchCard({
           <>
             {!editing ? (
               <Button className="w-full" size="lg" onClick={() => setEditing(true)}>
-                📝 Enter score
+                <Icon name="score" /> Enter score
               </Button>
             ) : (
               <ScoreEntry
@@ -2525,7 +2530,7 @@ function MyMatchCard({
             </p>
             <div className="grid grid-cols-2 gap-2">
               <Button busy={busyKey === `confirm-${myMatch.id}`} onClick={() => run(`confirm-${myMatch.id}`, () => Api.confirmScore(myMatch.id))}>
-                ✓ Confirm
+                <Icon name="check" /> Confirm
               </Button>
               <Button variant="danger" busy={busyKey === `dispute-${myMatch.id}`} onClick={() => run(`dispute-${myMatch.id}`, () => Api.disputeScore(myMatch.id))}>
                 Dispute
@@ -2538,10 +2543,10 @@ function MyMatchCard({
 
         {myMatch.status === "confirmed" && (
           <div className="text-center">
-            <p className="text-lg font-black text-navy">Final: {scoreLine} ✓</p>
+            <p className="text-lg font-black text-navy">Final: {scoreLine} <Icon name="check" /></p>
             {outcome && (
               <p className="text-xs font-semibold text-muted">
-                {outcome === "win" ? "You won 🎉" : outcome === "loss" ? "Good game — on to the next one" : "A tie"}
+                {outcome === "win" ? "You won!" : outcome === "loss" ? "Good game — on to the next one" : "A tie"}
               </p>
             )}
           </div>
@@ -2557,7 +2562,7 @@ function RoundHistory({ rounds, nameOf }: { rounds: RoundRow[]; nameOf: (id: str
     <Card>
       <button className="flex w-full items-center justify-between" onClick={() => setOpen((o) => !o)}>
         <h3 className="text-lg font-black text-navy">Previous rounds</h3>
-        <span className="text-faint">{open ? "▴" : "▾"}</span>
+        <span className="text-faint"><Icon name={open ? "up" : "down"} /></span>
       </button>
       {open && (
         <div className="mt-3 space-y-4">
@@ -2594,7 +2599,7 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
       {podium.length > 0 && (
         <Card className="border-lime bg-lime-soft/60 text-center">
           <p className="text-xs font-bold uppercase tracking-widest text-muted">Final result</p>
-          <p className="mt-2 text-3xl">🏆</p>
+          <p className="mt-2 text-3xl"><Icon name="trophy" /></p>
           <div className="mt-1 flex justify-center">
             {podium[0].members ? (
               <span className="flex -space-x-3">
@@ -2614,19 +2619,21 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
             <div className="mt-4 flex justify-center gap-6 text-sm font-semibold text-ink">
               {podium[1] && (
                 <span>
-                  🥈 {podium[1].name} · {podium[1].points}
+                  <Medal place={2} /> {podium[1].name} · {podium[1].points}
                 </span>
               )}
               {podium[2] && (
                 <span>
-                  🥉 {podium[2].name} · {podium[2].points}
+                  <Medal place={3} /> {podium[2].name} · {podium[2].points}
                 </span>
               )}
             </div>
           )}
           <Button className="mt-5 w-full" onClick={share}>
             {copied ? (
-              "✓ Results copied — paste them in your group chat"
+              <>
+                <Icon name="check" /> Copied. Paste them in your group chat.
+              </>
             ) : (
               <>
                 <ShareIcon />
@@ -2642,7 +2649,7 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
       </Card>
       {d.beginnerStandings && d.beginnerStandings.some((s) => s.played > 0) && (
         <Card>
-          <SectionHeader title={`🌱 Beginner court · Court ${courtLabel(d.courtLabels, d.beginnerCourtNo)}`} />
+          <SectionHeader title={`Beginner court · Court ${courtLabel(d.courtLabels, d.beginnerCourtNo)}`} />
           <StandingsTable standings={d.beginnerStandings.filter((s) => s.played > 0)} highlightId={d.myPlayerId} />
         </Card>
       )}
@@ -2673,7 +2680,7 @@ function ProfileBadges({ p }: { p: PlayerRow }) {
           title={formatPhone(p.phone)}
           aria-label={`Call ${p.name}`}
         >
-          📞
+          <Icon name="phone" />
         </a>
       )}
     </>
@@ -2695,11 +2702,11 @@ function CoachedCourtCard({ d, me, isOrganizer }: { d: SessionDetail; me: Player
     <Card className="border-mint-dark/30 bg-mint-soft/40">
       {mine && !isOrganizer ? (
         <>
-          <p className="text-lg font-black text-navy">🎓 You're on Court {court} with the coach</p>
+          <p className="text-lg font-black text-navy"><Icon name="coach" /> You're on Court {court} with the coach</p>
           <p className="mt-1 text-sm text-muted">No scores to enter. The organizer brings you into the tournament when you're ready.</p>
         </>
       ) : (
-        <p className="text-sm font-black uppercase tracking-wider text-mint-dark">🎓 Court {court} · with the coach</p>
+        <p className="text-sm font-black uppercase tracking-wider text-mint-dark"><Icon name="coach" /> Court {court} · with the coach</p>
       )}
       {withCoach.length > 0 ? (
         <p className="mt-2 text-sm text-ink">{withCoach.map((p) => p.name).join(" · ")}</p>
@@ -2733,7 +2740,7 @@ function BeginnerGamesCard({ d, nameOf, isOrganizer, run, busyKey }: ViewProps &
       <Card className="border-mint-dark/30">
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-mint-dark">🌱 Beginner court</p>
+            <p className="text-xs font-black uppercase tracking-[0.16em] text-mint-dark"><Icon name="beginner" /> Beginner court</p>
             <h2 className="text-xl font-black leading-tight text-navy">{waiting ? `Game ${waiting.number}` : `Court ${court}`}</h2>
           </div>
           <span className="text-xs font-semibold text-muted">
@@ -2772,11 +2779,11 @@ function BeginnerGamesCard({ d, nameOf, isOrganizer, run, busyKey }: ViewProps &
                 title="These four are done and nobody kept score: bring on the next four"
                 onClick={() => run("bnext", () => Api.beginnerNext(d.id))}
               >
-                ⏭ Next game · no score
+                <Icon name="skip" /> Next game · no score
               </Button>
             )}
             <Button size="sm" variant="secondary" busy={busyKey === "bgame"} onClick={() => run("bgame", () => Api.beginnerGame(d.id))}>
-              {waiting ? `🔀 Reshuffle game ${waiting.number}` : "▶️ Deal a game"}
+              <Icon name={waiting ? "shuffle" : "play"} /> {waiting ? `Reshuffle game ${waiting.number}` : "Deal a game"}
             </Button>
           </div>
         )}
@@ -2892,7 +2899,7 @@ function AddPlayerForm({ d, run, busyKey, pools, placeholder }: { d: SessionDeta
                     <span className="block truncate text-xs text-muted">{realEmail(m.email) || "Signs in by phone"}</span>
                   </span>
                   <span className="shrink-0 text-xs font-semibold text-muted">
-                    {gender?.emoji} {level ? `${level.emoji} ${level.short}` : ""}
+                    {gender && <Icon name={gender.icon} label={gender.label} />} {level && <><Icon name={level.icon} /> {level.short}</>}
                   </span>
                   <span className="shrink-0 text-xs font-black text-royal">+ Add</span>
                 </button>

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { NIGHT_TYPES, NIGHT_TYPE_KEYS, nightTypeOf } from "../../shared/nightTypes";
 import type { NightTypeFlags, NightTypeKey } from "../../shared/nightTypes";
 import { cls } from "./ui";
@@ -41,8 +42,8 @@ export function NightTypePicker({
                 on ? "border-royal bg-royal-soft/60 ring-2 ring-royal/30" : "border-line bg-white hover:border-line-strong",
               )}
             >
-              <span className="mt-0.5 text-xl" aria-hidden>
-                {t.emoji}
+              <span className="mt-0.5 text-xl text-royal" aria-hidden>
+                <Icon name={t.icon} />
               </span>
               <span className="min-w-0">
                 <span className="block font-black text-navy">
@@ -67,7 +68,7 @@ export function FineTune({ custom, children }: { custom: boolean; children: Reac
   return (
     <details className="group rounded-2xl border border-line" open={custom}>
       <summary className="cursor-pointer select-none px-3.5 py-3 text-sm font-bold text-navy">
-        🎛️ Fine-tune <span className="font-medium text-muted">— style, mixed pairs, levels, beginner court, teams</span>
+        <Icon name="settings" /> Fine-tune <span className="font-medium text-muted">— style, mixed pairs, levels, beginner court, teams</span>
       </summary>
       <div className="space-y-3 border-t border-line p-3">{children}</div>
     </details>

@@ -1,3 +1,5 @@
+import { NightStrip, inviteCode } from "../components/NightStrip";
+import { Icon } from "../components/Icon";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
@@ -44,11 +46,15 @@ function ProfileScreen({ next }: { next: string | null }) {
   if (loading) return <PageSpinner />;
   if (error || !data) return <ErrorNote message={error ?? "Couldn't load your profile"} />;
   return (
-    <div className="flex min-h-dvh items-start justify-center bg-canvas px-4 pb-44 pt-6">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex justify-center">
-          <Logo to={data.user.profileComplete ? "/app" : "/"} />
-        </div>
+    <div className="min-h-dvh bg-canvas pb-44">
+      {/* Signing up from a night's link: which night this is for, as on the screens before. */}
+      <NightStrip next={next} />
+      <div className="mx-auto w-full max-w-sm px-4 pt-6">
+        {!inviteCode(next) && (
+          <div className="mb-6 flex justify-center">
+            <Logo to={data.user.profileComplete ? "/app" : "/"} />
+          </div>
+        )}
         <ProfileForm user={data.user} next={next} />
       </div>
     </div>
@@ -181,7 +187,7 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
         {!firstTime && (
           <p className="text-center text-sm">
             <Link to={safeNext(next, "/app")} className="font-semibold text-muted hover:text-royal">
-              ← Back
+              <Icon name="back" /> Back
             </Link>
           </p>
         )}
@@ -195,7 +201,7 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
             )}
             <ErrorNote message={error} />
             <Button className="w-full" size="lg" busy={busy} type="submit">
-              {stage === "check" ? "That's me, save" : firstTime ? "Let's play" : saved ? "Saved ✓" : "Save changes"}
+              {stage === "check" ? "That's me, save" : firstTime ? "Let's play" : saved ? "Saved" : "Save changes"}
             </Button>
           </div>
         </div>

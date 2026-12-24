@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ladderCourts, poolsActive } from "../../shared/formats/pools";
@@ -298,7 +299,7 @@ export function PrintSheetPage() {
         <div className="mx-auto flex max-w-4xl flex-wrap items-end justify-between gap-4">
           <div>
             <Link to={sessionId ? `/app/sessions/${sessionId}` : "/"} className="text-sm font-semibold text-muted hover:text-royal">
-              ← {sessionId ? "Back to session" : "BH Padel"}
+              <Icon name="back" /> {sessionId ? "Back to session" : "BH Padel"}
             </Link>
             <h1 className="text-lg font-black text-navy">
               {sessionId ? "Pen & paper sheet for this session" : "Printable Americano sheet"}
@@ -316,10 +317,10 @@ export function PrintSheetPage() {
             {field("Rounds", "rounds", rounds, 3, 8)}
             {!sessionId && field("Points", "points", points, 4, 99)}
             <Button variant="secondary" size="sm" onClick={() => set("seed", (seed % 999999) + 1)}>
-              ↻ {sessionId ? "Redraw future rounds" : "Shuffle pairings"}
+              <Icon name="shuffle" /> {sessionId ? "Redraw future rounds" : "Shuffle pairings"}
             </Button>
             <Button onClick={() => window.print()} disabled={!sheet}>
-              🖨 Print / Save PDF
+              <Icon name="print" /> Print / Save PDF
             </Button>
           </div>
         </div>
@@ -346,7 +347,7 @@ export function PrintSheetPage() {
             {/* Header */}
             <div className="flex items-end justify-between border-b-2 border-zinc-900 pb-2">
               <div>
-                <p className="text-xl font-black tracking-tight">🎾 {sheet.title}</p>
+                <p className="text-xl font-black tracking-tight"><Icon name="ball" /> {sheet.title}</p>
                 <p className="text-[11px] text-zinc-600">
                   {sheet.subtitle} · {sheet.rounds.length} rounds · <b>{sheet.points} points per match</b>
                 </p>
