@@ -74,7 +74,8 @@ export function Landing() {
           <div className="rounded-3xl bg-lime p-6 text-navy sm:p-8">
             <h2 className="text-2xl font-black tracking-tight">Never played padel?</h2>
             <p className="mt-2 text-[17px] leading-relaxed">
-              Come anyway. Pick "Newbie" when you sign up, so the organizer knows it's new to you. You don't need to bring a partner either.
+              We're beginner friendly, and everyone should come play at least once. Some nights have more room for first-timers than others,
+              so take a few lessons first and get familiar with the game. Already play tennis at NTRP 2.5 or higher? You'll be fine.
             </p>
           </div>
           <div className="rounded-3xl border border-line bg-white p-6 sm:p-8">
