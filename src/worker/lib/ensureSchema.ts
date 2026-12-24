@@ -68,11 +68,11 @@ export const COLUMNS: Column[] = [
   { migration: "0019_payments.sql", table: "game_sessions", column: "price_women_cents", type: "integer" },
   { migration: "0019_payments.sql", table: "game_sessions", column: "price_newbie_cents", type: "integer" },
   { migration: "0021_zelle_phone.sql", table: "payout_details", column: "zelle_phone", type: "text" },
-  { migration: "0022_profile_extras.sql", table: "user", column: "plays_tennis", type: "integer" },
-  { migration: "0022_profile_extras.sql", table: "user", column: "ntrp", type: "real" },
-  { migration: "0022_profile_extras.sql", table: "user", column: "instagram", type: "text" },
-  { migration: "0022_profile_extras.sql", table: "user", column: "heard_from", type: "text" },
-  { migration: "0022_profile_extras.sql", table: "user", column: "profile_asked", type: "text" },
+  { migration: "0025_profile_extras.sql", table: "user", column: "plays_tennis", type: "integer" },
+  { migration: "0025_profile_extras.sql", table: "user", column: "ntrp", type: "real" },
+  { migration: "0025_profile_extras.sql", table: "user", column: "instagram", type: "text" },
+  { migration: "0025_profile_extras.sql", table: "user", column: "heard_from", type: "text" },
+  { migration: "0025_profile_extras.sql", table: "user", column: "profile_asked", type: "text" },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */
