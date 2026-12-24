@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Stepper } from "./ui";
 
-// One control drives both numbers: team B is always total − team A,
+// Either team's − / + drives both numbers: the two always add up to the total,
 // because Americano matches are a fixed number of rally points.
 export function ScoreEntry({
   total,
@@ -25,16 +25,12 @@ export function ScoreEntry({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 flex-1 truncate text-sm font-bold text-navy">{teamA}</span>
-        <Stepper value={a} onChange={setA} min={0} max={total} big />
+        <span className="min-w-0 flex-1 break-words text-sm font-bold text-navy">{teamA}</span>
+        <Stepper label={`score, ${teamA}`} value={a} onChange={setA} min={0} max={total} big />
       </div>
       <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 flex-1 truncate text-sm font-bold text-muted">{teamB}</span>
-        <span className="inline-flex items-center gap-3">
-          <span className="size-12" />
-          <span className="tabular w-14 text-center text-4xl font-black text-faint">{b}</span>
-          <span className="size-12" />
-        </span>
+        <span className="min-w-0 flex-1 break-words text-sm font-bold text-navy">{teamB}</span>
+        <Stepper label={`score, ${teamB}`} value={b} onChange={(v) => setA(total - v)} min={0} max={total} big />
       </div>
       <Button className="w-full" size="lg" busy={busy} onClick={() => onSubmit(a, b)}>
         {submitLabel} · {a}–{b}
