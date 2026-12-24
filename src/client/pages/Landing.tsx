@@ -80,7 +80,12 @@ export function Landing() {
           <div className="rounded-3xl border border-line bg-white p-6 sm:p-8">
             <h2 className="text-2xl font-black tracking-tight text-navy">Why "BH"?</h2>
             <p className="mt-2 text-[17px] leading-relaxed text-ink">
-              Baruch Hashem: thank God. For the game, for the good company, and for whoever you end up meeting.
+              <b className="font-bold text-navy">Baruch Hashem</b> (
+              <bdi lang="he" dir="rtl" className="whitespace-nowrap">
+                ברוך השם
+              </bdi>
+              ) is Hebrew for "blessed is the Name". It's how we say "thank G*d": for the game, for the good company, and for whoever you
+              end up meeting.
             </p>
           </div>
         </div>
