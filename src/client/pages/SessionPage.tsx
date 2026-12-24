@@ -97,7 +97,17 @@ export function SessionPage() {
   if (pay && payFirst) {
     return (
       <div className="space-y-4">
-        <Hero d={d} isOrganizer={false} onSettings={() => {}} />
+        {/* A slim header here, so the ways to pay show without scrolling. */}
+        <div className="flex items-center gap-3 rounded-3xl bg-royal p-3 pr-5 text-white">
+          <Link to="/app" aria-label="Back to sessions" className="shrink-0">
+            <span className="flex size-10 items-center justify-center rounded-full bg-white text-navy shadow-md">←</span>
+          </Link>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-black leading-tight">{d.name}</h1>
+            {d.startsAt != null && <p className="text-sm">{fmtTimeRange(d.startsAt, d.durationMin)}</p>}
+            {d.venue && <p className="truncate text-sm">{d.venue}</p>}
+          </div>
+        </div>
         <ErrorNote message={actionErr} />
         <PayScreen d={d} p={pay} run={run} busyKey={busyKey} />
       </div>

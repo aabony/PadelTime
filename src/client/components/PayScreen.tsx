@@ -8,7 +8,7 @@ import { Button, Card, cls } from "./ui";
 
 type Run = (key: string, fn: () => Promise<unknown>) => Promise<void>;
 
-function Copy({ text, label, onCopied, className }: { text: string; label: string; onCopied?: () => void; className?: string }) {
+function Copy({ text, label, className }: { text: string; label: string; className?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -22,7 +22,6 @@ function Copy({ text, label, onCopied, className }: { text: string; label: strin
         } catch {
           window.prompt("Copy this:", text);
         }
-        onCopied?.();
       }}
       className={cls("h-11 shrink-0 rounded-full px-4 text-sm font-bold", className)}
     >
@@ -34,6 +33,7 @@ function Copy({ text, label, onCopied, className }: { text: string; label: strin
 /** Amount, code and the ways to pay. `method` is remembered so "I've sent it" can say how. */
 function PayCard({ p, setMethod }: { p: MyPayment; setMethod: (m: PayMethod) => void }) {
   const { venmo, cashapp, zelle, zelleName } = p.payout;
+  const [zelleOpen, setZelleOpen] = useState(false);
   const button = "flex h-[52px] w-full items-center justify-center rounded-full text-base font-bold text-white";
   return (
     <Card className="space-y-4">
@@ -56,8 +56,40 @@ function PayCard({ p, setMethod }: { p: MyPayment; setMethod: (m: PayMethod) => 
           <p className="mt-1.5 text-center text-xs text-muted">Amount and code are filled in for you · @{venmo}</p>
         </div>
       )}
-      {cashapp && (
+      {zelle && (
         <div>
+          {/* Zelle has no link: it lives in each bank's app. The button copies who to pay and says what to do next. */}
+          <button
+            type="button"
+            aria-expanded={zelleOpen}
+            onClick={() => {
+              setMethod("zelle");
+              setZelleOpen(!zelleOpen);
+              if (!zelleOpen) navigator.clipboard?.writeText(zelle).catch(() => {});
+            }}
+            className={cls(button, "bg-[#6d1ed4]")}
+          >
+            Pay with Zelle
+          </button>
+          {zelleOpen && (
+            <div className="mt-3 rounded-2xl bg-canvas p-3.5">
+              <p className="text-sm text-ink">
+                Open your bank's app, choose Zelle, and send {money(p.amountCents)} to this {zelle.includes("@") ? "email" : "number"}. Put the code{" "}
+                <b className="whitespace-nowrap text-navy">{p.code}</b> in the memo.
+              </p>
+              <div className="mt-2 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="break-all text-sm font-bold text-navy">{zelle.startsWith("+") ? formatPhone(zelle) : zelle}</p>
+                  {zelleName && <p className="text-xs text-muted">{zelleName}</p>}
+                </div>
+                <Copy text={zelle} label="Copy the Zelle address" className="bg-royal-soft text-royal" />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {cashapp && (
+        <div className="border-t border-line pt-4">
           <a
             href={cashAppLink(cashapp, p.amountCents)}
             target="_blank"
@@ -67,24 +99,11 @@ function PayCard({ p, setMethod }: { p: MyPayment; setMethod: (m: PayMethod) => 
               // Cash App links can't carry the note, so have the code ready to paste.
               navigator.clipboard?.writeText(p.code).catch(() => {});
             }}
-            className={cls(button, "bg-[#00813a]")}
+            className={"flex h-11 w-full items-center justify-center rounded-full border border-line-strong text-sm font-bold text-navy"}
           >
             Pay with Cash App
           </a>
           <p className="mt-1.5 text-center text-xs text-muted">Amount is filled in. Paste the code in the note · ${cashapp}</p>
-        </div>
-      )}
-      {zelle && (
-        <div className={cls((venmo || cashapp) && "border-t border-line pt-4")}>
-          <p className="font-bold text-navy">Zelle</p>
-          <p className="text-xs text-muted">Send {money(p.amountCents)} from your bank's app, with the code in the memo</p>
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="break-all text-sm font-bold text-navy">{zelle.startsWith("+") ? formatPhone(zelle) : zelle}</p>
-              {zelleName && <p className="text-xs text-muted">{zelleName}</p>}
-            </div>
-            <Copy text={zelle} label="Copy the Zelle address" onCopied={() => setMethod("zelle")} className="bg-royal-soft text-royal" />
-          </div>
         </div>
       )}
       {!hasPayout(p.payout) && <p className="text-sm text-muted">Ask {p.organizerName} where to send it.</p>}
