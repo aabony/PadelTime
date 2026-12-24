@@ -118,6 +118,7 @@ export function PrivacyPage() {
       <ul>
         <li><b>Profile:</b> your first and last name, email, phone number, date of birth, gender, playing level and (optionally) your Playtomic level, your tennis level, your Instagram name, who invited you and a profile photo. Your Instagram name, tennis level and who invited you are only seen by you and the people who run the app. The photo is cropped and shrunk on your phone, so its location and other hidden details never reach us.</li>
         <li><b>Game nights:</b> which nights you sign up for, check-ins, partners, scores, results and standings.</li>
+        <li><b>Photos from a night:</b> pictures you choose to add once a night is over. They are shrunk on your phone, so their location and other hidden details never reach us.</li>
         <li><b>Payments:</b> where a night tracks payments, whether you've marked yours sent and whether it was confirmed, with the amount and payment code. We never see or store bank or card details.</li>
         <li><b>Messages:</b> a log of the reminders we send you and whether they were delivered or read.</li>
         <li><b>Technical:</b> sign-in sessions and basic logs (such as IP address and browser) to keep the app secure and working.</li>
@@ -135,6 +136,7 @@ export function PrivacyPage() {
       <ul>
         <li><b>Other players</b> see your name and your games, scores and standings on nights you play.</li>
         <li><b>Your photo</b>, if you add one, is only shown to signed-in players on the same nights as you and to organizers. It is never public.</li>
+        <li><b>Photos from a night</b> are only shown to signed-in people who had a place in that night and to organizers, with the first name of whoever added them. They are never public.</li>
         <li><b>Organizers</b> of a night you join also see your level, gender and phone number, to run the night and contact you.</li>
         <li>Your date of birth, email and phone number are never shown to other players.</li>
       </ul>
@@ -150,12 +152,14 @@ export function PrivacyPage() {
       <p>
         We keep your account and game history while your account is active, so results and standings stay complete. When you
         ask us to delete your account, we delete your profile and contact details. Scores from nights already played may be
-        kept without your contact details, so other players' standings stay correct.
+        kept without your contact details, so other players' standings stay correct. Photos you added to a night stay with it,
+        without your name, unless you delete them first or ask us to.
       </p>
 
       <H>Your choices</H>
       <ul>
         <li>Edit your profile, or change or remove your photo, any time from your name at the top of the app.</li>
+        <li>Delete a photo you added to a night any time by opening it. To take down a photo of you that someone else added, ask the organizer or email us.</li>
         <li>Stop texts by replying STOP. Stop WhatsApp messages by emailing us.</li>
         <li>Ask for a copy of your data, a correction or deletion by emailing <Mail />. We'll respond within 30 days.</li>
       </ul>

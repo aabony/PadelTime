@@ -10,6 +10,7 @@ import type {
 } from "../../shared/types";
 import type { MembersResponse } from "../../shared/members";
 import type { WhatsAppSummary } from "../../shared/whatsapp";
+import type { NightPhotos } from "../../shared/nightPhotos";
 import type { NightPrices, PayMethod, PaymentsSummary, PayoutDetails } from "../../shared/payments";
 
 export class ApiError extends Error {
@@ -22,6 +23,8 @@ export class ApiError extends Error {
 
 /** No request should leave a spinner turning forever: give up after this long and say so. */
 export const REQUEST_TIMEOUT_MS = 20000;
+/** A photo from the courts on a weak signal needs longer. */
+const UPLOAD_TIMEOUT_MS = 90000;
 export const TIMED_OUT = "That took too long — check your connection and try again";
 
 /** Reject with a plain message if `work` hasn't settled in time (the request itself may still finish). */
@@ -33,9 +36,9 @@ export function withTimeout<T>(work: Promise<T>, ms = REQUEST_TIMEOUT_MS): Promi
   return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
-async function req<T>(path: string, init?: RequestInit): Promise<T> {
+async function req<T>(path: string, init?: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
   // AbortSignal.timeout cancels the request itself where the browser has it.
-  const signal = typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(REQUEST_TIMEOUT_MS) : undefined;
+  const signal = typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(timeoutMs) : undefined;
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -108,6 +111,15 @@ export const Api = {
   updateSession: (id: string, body: Record<string, unknown>) => req(`/sessions/${id}`, patch(body)),
   deleteSession: (id: string) => req(`/sessions/${id}`, { method: "DELETE" }),
   sessionAction: (id: string, action: string) => req(`/sessions/${id}/status`, post({ action })),
+  nightPhotos: (id: string) => req<NightPhotos>(`/sessions/${id}/photos`),
+  addNightPhoto: (id: string, photo: Blob, thumb: Blob) => {
+    const body = new FormData();
+    body.append("photo", photo, "photo.jpg");
+    body.append("thumb", thumb, "thumb.jpg");
+    // No content type of our own: the browser writes it, with the form's boundary.
+    return req<{ id: string }>(`/sessions/${id}/photos`, { method: "POST", body, headers: undefined }, UPLOAD_TIMEOUT_MS);
+  },
+  deleteNightPhoto: (id: string, photoId: string) => req<{ ok: true }>(`/sessions/${id}/photos/${photoId}`, { method: "DELETE" }),
   whatsapp: (id: string) => req<WhatsAppSummary>(`/sessions/${id}/whatsapp`),
   registerWhatsApp: (pin: string) => req<{ ok: true }>("/whatsapp/register", post({ pin })),
   sendReminder: (id: string, again = false) =>

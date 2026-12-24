@@ -352,3 +352,18 @@ export const payoutDetails = sqliteTable("payout_details", {
   zelleName: text("zelle_name"),
   updatedAt: integer("updated_at").notNull(),
 });
+
+/** Photos of a night, added once it's over (src/shared/nightPhotos.ts). The pictures are in the PHOTOS bucket. */
+export const sessionPhotos = sqliteTable(
+  "session_photos",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => gameSessions.id, { onDelete: "cascade" }),
+    /** Who added it; null once their account is gone. */
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("ix_session_photos").on(t.sessionId, t.createdAt)],
+);

@@ -17,6 +17,7 @@ import type { RoundRow } from "../../shared/types";
 import { asInt, newId, now, trimmed } from "../lib/util";
 import type { ApiCtx, AuthedUser } from "./context";
 import { notifyOffWaitlist, timeZoneOf } from "../lib/whatsapp";
+import { deleteNightPhotos } from "../lib/nightPhotos";
 import { deletePayments, movePayment, myPayment } from "../lib/payments";
 import { normalizePrices } from "../../shared/payments";
 
@@ -176,6 +177,7 @@ sessionRoutes.delete("/sessions/:id", async (c) => {
   if (!(await canManage(db, loaded.session, u))) return c.json({ error: "Organizers only" }, 403);
   await deletePayments(db, loaded.session.id);
   await db.delete(gameSessions).where(eq(gameSessions.id, loaded.session.id));
+  await deleteNightPhotos(c.env.PHOTOS, loaded.session.id);
   return c.json({ ok: true });
 });
 

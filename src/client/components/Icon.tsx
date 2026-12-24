@@ -28,6 +28,12 @@ const SHAPES: Record<IconName, ReactNode> = {
     </>
   ),
   cake: <path d="M4 20.5v-8h16v8zM4 16c2.7 2 5.3-2 8 0s5.3-2 8 0M12 12.5V8.5M12 5.5v-2" />,
+  camera: (
+    <>
+      <path d="M3 7.5h4.5L9 5h6l1.5 2.5H21v12H3z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
   check: <path d="M4.5 12.5l5 5 10-11" />,
   clock: (
     <>
