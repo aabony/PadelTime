@@ -13,7 +13,7 @@ import { GroupByLevelToggle } from "../components/GroupByLevelToggle";
 import { BeginnerCourtToggle, CompetitiveToggle, DEFAULT_NEWBIE_CAP } from "../components/BeginnerCourtToggle";
 import { DEFAULT_DROP_AFTER } from "../../shared/drop";
 import { FineTune, NightTypePicker } from "../components/NightTypePicker";
-import { flagsOf, nightTypeOf } from "../../shared/nightTypes";
+import { flagsOf } from "../../shared/nightTypes";
 import { PriceFields, priceProblem } from "../components/PriceFields";
 import { NO_PRICES } from "../../shared/payments";
 import type { NightPrices } from "../../shared/payments";
@@ -52,14 +52,12 @@ function SessionCard({ s }: { s: SessionSummary }) {
       <Card className="flex items-center gap-4 transition-shadow hover:shadow-md">
         <DateBlock ms={s.startsAt} muted={done} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className="truncate font-black text-navy">{s.name}</p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="min-w-0 break-words font-black leading-snug text-navy">{s.name}</p>
             <Badge tone={statusTone(s.status)}>{SESSION_STATUS_LABEL[s.status]}</Badge>
           </div>
-          <p className="truncate text-sm text-muted">
-            {fmtTimeRange(s.startsAt, s.durationMin)}
-            {s.venue ? ` · ${s.venue}` : ""}
-          </p>
+          <p className="mt-0.5 text-sm text-help">{fmtTimeRange(s.startsAt, s.durationMin)}</p>
+          {s.venue && <p className="text-sm text-help">{s.venue}</p>}
           {done ? (
             <p className="mt-1 text-sm font-semibold text-navy">
               <Icon name="trophy" /> {s.winnerName ?? "No scores recorded"}
@@ -67,7 +65,7 @@ function SessionCard({ s }: { s: SessionSummary }) {
           ) : (
             <div className="mt-2 flex items-center gap-3">
               <ProgressBar value={s.confirmedCount} max={s.maxPlayers} className="max-w-40" />
-              <span className="tabular text-xs font-semibold text-muted">
+              <span className="tabular whitespace-nowrap text-xs font-semibold text-help">
                 {s.confirmedCount} / {s.maxPlayers}
               </span>
             </div>
@@ -196,25 +194,29 @@ export function NewSessionModal({
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Most nights repeat the last one: start from its place and setup. Only a night that was played counts,
+  // and a plan brought over from the night planner wins.
+  const last = previous.filter((p) => p.status === "complete").sort((a, b) => (b.startsAt ?? 0) - (a.startsAt ?? 0))[0];
+  const planned = initial?.courts != null || initial?.maxPlayers != null;
   const [form, setForm] = useState({
     name: "",
     when: "",
-    venue: "",
-    durationMin: initial?.durationMin ?? 90,
-    courts: initial?.courts ?? 2,
-    courtLabels: "",
-    maxPlayers: initial?.maxPlayers ?? 12,
-    pointsPerMatch: initial?.pointsPerMatch ?? 24,
+    venue: last?.venue ?? "",
+    durationMin: initial?.durationMin ?? (planned ? null : last?.durationMin) ?? 90,
+    courts: initial?.courts ?? (planned ? null : last?.courts) ?? 2,
+    courtLabels: planned ? "" : (last?.courtLabels ?? ""),
+    maxPlayers: initial?.maxPlayers ?? (planned ? null : last?.maxPlayers) ?? 12,
+    pointsPerMatch: initial?.pointsPerMatch ?? (planned ? null : last?.pointsPerMatch) ?? 24,
     copyPlayersFrom: "",
-    format: "americano" as FormatKey,
+    format: (last?.format ?? "americano") as FormatKey,
     mixedPairs: false,
     groupByLevel: false,
     fixedTeams: false,
-    beginnerCourt: false,
+    beginnerCourt: last?.beginnerCourt ?? false,
     beginnerCourtNo: 1,
     beginnerCourtCoached: false,
     maxNewbies: DEFAULT_NEWBIE_CAP as number | null,
-    competitiveSitouts: false,
+    competitiveSitouts: last?.competitiveSitouts ?? false,
     competitiveAfterRound: DEFAULT_DROP_AFTER,
     prices: NO_PRICES as NightPrices,
   });
@@ -261,23 +263,25 @@ export function NewSessionModal({
   return (
     <Modal open={open} onClose={onClose} title="New session">
       <form className="space-y-4" onSubmit={submit}>
+        {last && !planned && (
+          <p className="text-sm text-help">Set up like your last night, {last.name}. Change anything you like.</p>
+        )}
         <Field label="Name">
           <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Thursday Padel Jam" autoFocus />
         </Field>
-        <NightTypePicker flags={form} courts={form.courts} onChange={(key) => setForm({ ...form, ...flagsOf(key) })} hint="You can change this later — even mid-session." />
         <Field label="When">
           <Input type="datetime-local" value={form.when} onChange={(e) => setForm({ ...form, when: e.target.value })} />
         </Field>
         <Field label="Venue">
           <Input value={form.venue} onChange={(e) => setForm({ ...form, venue: e.target.value })} placeholder="Real Padel" />
         </Field>
-        <CourtNumbersField courts={form.courts} value={form.courtLabels} onChange={(courtLabels, courts) => setForm({ ...form, courtLabels, courts })} />
         {/* − / + rows: one tap per change, and the number itself can be typed over. */}
         <div className="divide-y divide-line rounded-2xl border border-line px-3.5 py-1">
           <StepperField label="Max players" value={form.maxPlayers} min={4} max={64} onChange={(maxPlayers) => setForm({ ...form, maxPlayers })} />
-          <StepperField label="Points per game" value={form.pointsPerMatch} min={4} max={99} onChange={(pointsPerMatch) => setForm({ ...form, pointsPerMatch })} />
+          <StepperField label="Courts" value={form.courts} min={1} max={12} onChange={(courts) => setForm({ ...form, courts, courtLabels: fitCourtLabels(parseCourtLabels(form.courtLabels), courts).join(", ") })} />
           <StepperField label="Court time (min)" presets={[60, 90, 120]} step={15} value={form.durationMin} min={15} max={600} onChange={(durationMin) => setForm({ ...form, durationMin })} />
         </div>
+        <NightTypePicker compact flags={form} courts={form.courts} onChange={(key) => setForm({ ...form, ...flagsOf(key) })} />
         <NightSummary
           players={form.maxPlayers}
           courts={coachedForm ? form.courts - 1 : form.courts}
@@ -292,9 +296,31 @@ export function NewSessionModal({
               ? `Court ${beginnerCourtName} is the coached court: players whose level is New train there and aren't in the draw. These numbers are for the tournament on the other ${form.courts - 1} court${form.courts - 1 === 1 ? "" : "s"}.`
               : undefined
           }
+          folded
           onPick={(pointsPerMatch) => setForm({ ...form, pointsPerMatch })}
         />
-        <FineTune custom={nightTypeOf(form) == null}>
+        <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
+        {previous.length > 0 && (
+          <Field label="Bring back the players from" hint="Everyone from that session is added to this one — no re-inviting.">
+            <select
+              className="w-full rounded-2xl border border-line-strong bg-white px-3.5 py-2.5 text-sm text-ink outline-none focus:border-royal focus:ring-4 focus:ring-royal/15"
+              value={form.copyPlayersFrom}
+              onChange={(e) => setForm({ ...form, copyPlayersFrom: e.target.value })}
+            >
+              <option value="">— start with an empty roster —</option>
+              {previous.slice(0, 15).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {dateParts(p.startsAt)?.month ?? ""} {dateParts(p.startsAt)?.day ?? ""} ({p.confirmedCount} players)
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <FineTune custom={false} title="More options" what="Points, court numbers, mixed pairs, levels, beginner court, teams">
+          <div className="space-y-2 rounded-2xl border border-line px-3.5 py-2">
+            <StepperField label="Points per game" value={form.pointsPerMatch} min={4} max={99} onChange={(pointsPerMatch) => setForm({ ...form, pointsPerMatch })} />
+            <CourtNumbersField numbersOnly courts={form.courts} value={form.courtLabels} onChange={(courtLabels, courts) => setForm({ ...form, courtLabels, courts })} />
+          </div>
           <StylePicker value={form.format} onChange={(format) => setForm({ ...form, format })} teams={form.fixedTeams} />
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line px-3.5 py-3">
             <input type="checkbox" className="mt-0.5 size-5 accent-royal" checked={form.mixedPairs} onChange={(e) => setForm({ ...form, mixedPairs: e.target.checked })} />
@@ -326,27 +352,13 @@ export function NewSessionModal({
           />
           <TeamsToggle checked={form.fixedTeams} onChange={(fixedTeams) => setForm({ ...form, fixedTeams })} />
         </FineTune>
-        <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
-        {previous.length > 0 && (
-          <Field label="Bring back the players from" hint="Everyone from that session is added to this one — no re-inviting.">
-            <select
-              className="w-full rounded-2xl border border-line-strong bg-white px-3.5 py-2.5 text-sm text-ink outline-none focus:border-royal focus:ring-4 focus:ring-royal/15"
-              value={form.copyPlayersFrom}
-              onChange={(e) => setForm({ ...form, copyPlayersFrom: e.target.value })}
-            >
-              <option value="">— start with an empty roster —</option>
-              {previous.slice(0, 15).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · {dateParts(p.startsAt)?.month ?? ""} {dateParts(p.startsAt)?.day ?? ""} ({p.confirmedCount} players)
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        <ErrorNote message={err} />
-        <Button className="w-full" size="lg" busy={busy} type="submit">
-          Create session
-        </Button>
+        {/* Always in reach: the form scrolls behind it. */}
+        <div className="sticky -bottom-5 z-10 -mx-5 -mb-5 space-y-2 border-t border-line bg-white px-5 pb-5 pt-3">
+          <ErrorNote message={err} />
+          <Button className="w-full" size="lg" busy={busy} type="submit">
+            Create session
+          </Button>
+        </div>
       </form>
     </Modal>
   );

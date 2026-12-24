@@ -13,19 +13,22 @@ export function NightTypePicker({
   onChange,
   hint,
   courts,
+  compact = false,
 }: {
   flags: NightTypeFlags;
   onChange: (key: NightTypeKey) => void;
   hint?: string;
   /** With one court there is no beginner court: the open-night and tournament types still work, minus that court. */
   courts?: number;
+  /** Explain only the picked type, so the three fit in little room. */
+  compact?: boolean;
 }) {
   const current = nightTypeOf(flags);
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between">
         <p className="text-sm font-semibold text-navy">Night type</p>
-        {current == null && <span className="text-xs font-bold text-amber-dark">Custom (see Fine-tune)</span>}
+        {current == null && <span className="text-xs font-bold text-amber-dark">{compact ? "Custom, see More options" : "Custom (see Fine-tune)"}</span>}
       </div>
       <div className="grid gap-2" data-testid="night-types">
         {NIGHT_TYPE_KEYS.map((key) => {
@@ -47,12 +50,14 @@ export function NightTypePicker({
               </span>
               <span className="min-w-0">
                 <span className="block font-black text-navy">
-                  {t.name} <span className="font-bold text-royal">· {t.tagline}</span>
+                  {t.name} {(on || !compact) && <span className="font-bold text-royal">· {t.tagline}</span>}
                 </span>
-                <span className="mt-0.5 block text-xs leading-snug text-muted">
-                  {t.blurb}
-                  {t.beginnerCourt && courts != null && courts < 2 && " (needs 2+ courts for the beginner court)"}
-                </span>
+                {(on || !compact) && (
+                  <span className={cls("mt-0.5 block leading-snug", compact ? "text-sm font-normal text-help" : "text-xs text-muted")}>
+                    {t.blurb}
+                    {t.beginnerCourt && courts != null && courts < 2 && " (needs 2+ courts for the beginner court)"}
+                  </span>
+                )}
               </span>
             </button>
           );
@@ -64,11 +69,22 @@ export function NightTypePicker({
 }
 
 /** The switches behind the night type, folded away. Open by default when they match no type. */
-export function FineTune({ custom, children }: { custom: boolean; children: React.ReactNode }) {
+export function FineTune({
+  custom,
+  title = "Fine-tune",
+  what = "style, mixed pairs, levels, beginner court, teams",
+  children,
+}: {
+  custom: boolean;
+  title?: string;
+  /** What's inside, so nobody has to open it to find out. */
+  what?: string;
+  children: React.ReactNode;
+}) {
   return (
     <details className="group rounded-2xl border border-line" open={custom}>
       <summary className="cursor-pointer select-none px-3.5 py-3 text-sm font-bold text-navy">
-        <Icon name="settings" /> Fine-tune <span className="font-medium text-muted">— style, mixed pairs, levels, beginner court, teams</span>
+        <Icon name="settings" /> {title} <span className="mt-0.5 block font-medium text-muted">{what}</span>
       </summary>
       <div className="space-y-3 border-t border-line p-3">{children}</div>
     </details>
