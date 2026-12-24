@@ -225,6 +225,8 @@ export interface JoinInfo {
   confirmedCount: number;
   waitlistCount: number;
   roundsPlayed: number;
+  /** A sign-up night: not a game, its link asks people to sign up or check their profile. */
+  profileNight: boolean;
   myStatus: PlayerStatus | null;
   /** Signed in but hasn't finished the profile yet (null when signed out). */
   myProfileComplete: boolean | null;

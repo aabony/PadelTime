@@ -34,10 +34,9 @@ export function NightStrip({ next }: { next: string | null | undefined }) {
     <div className="min-h-[76px] bg-royal px-5 py-4 text-white" data-testid="night-strip">
       {night && (
         <div className="mx-auto max-w-sm">
-          <p className="truncate text-[17px] font-extrabold">{night.name}</p>
+          <p className="truncate text-[17px] font-extrabold">{night.profileNight ? "BH Padel" : night.name}</p>
           <p className="truncate text-[15px]">
-            {fmtDateTime(night.startsAt)}
-            {night.venue ? ` at ${night.venue}` : ""}
+            {night.profileNight ? "Sign up or update your profile" : `${fmtDateTime(night.startsAt)}${night.venue ? ` at ${night.venue}` : ""}`}
           </p>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { StandbyList, WhosPlaying } from "../components/WhosPlaying";
+import { ProfileNight } from "../components/ProfileNight";
 import { Icon, Medal } from "../components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { isNewbie } from "../../shared/levels";
@@ -316,6 +317,20 @@ export function JoinPage() {
   };
   const checkIn = () => act("here", () => Api.selfCheckin(data.sessionId));
   const openSession = () => navigate(`/app/sessions/${data.sessionId}`);
+
+  if (data.profileNight && data.status === "open") {
+    return (
+      <ProfileNight
+        code={code}
+        signedIn={!!session}
+        name={firstName(session?.user.name ?? "")}
+        done={joined}
+        busy={busy === "join"}
+        error={joinErr}
+        onStart={() => joinIntent.set(code)}
+      />
+    );
+  }
 
   if (joined && data.status === "open") {
     return (

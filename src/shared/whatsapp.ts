@@ -132,10 +132,12 @@ export function reminderTargets(
 
 /** Automatic reminders: a night is due once it starts within `hours` and hasn't started yet. */
 export function dueForAutoReminder(
-  s: { startsAt: number | null; status: string },
+  s: { startsAt: number | null; status: string; profileNight?: boolean },
   now: number,
   hours: number,
 ): boolean {
+  // Nobody plays on a sign-up night, so there is no game to remind anyone about.
+  if (s.profileNight) return false;
   if (!(hours > 0) || s.startsAt == null) return false;
   if (s.status !== "open" && s.status !== "checkin") return false;
   return s.startsAt > now && s.startsAt - now <= hours * 3600_000;

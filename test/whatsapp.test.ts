@@ -90,6 +90,7 @@ describe("automatic reminders", () => {
     expect(dueForAutoReminder({ startsAt: now + hour, status: "active" }, now, 4)).toBe(false);
     expect(dueForAutoReminder({ startsAt: now + hour, status: "draft" }, now, 4)).toBe(false);
     expect(dueForAutoReminder({ startsAt: null, status: "open" }, now, 4)).toBe(false);
+    expect(dueForAutoReminder({ startsAt: now + hour, status: "open", profileNight: true }, now, 4)).toBe(false);
     expect(dueForAutoReminder({ startsAt: now + hour, status: "open" }, now, 0)).toBe(false);
   });
 

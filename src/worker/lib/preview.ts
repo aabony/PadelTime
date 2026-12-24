@@ -9,7 +9,16 @@ import { whenText } from "../../shared/whatsapp";
 export interface PageMeta {
   title: string;
   description: string;
+  /** The picture, when it isn't the site's own (a file in public/). */
+  image?: string;
 }
+
+/** The card for a sign-up night. Raise ?v= when the picture changes: chat apps keep the old one. */
+export const PROFILE_NIGHT_META: PageMeta = {
+  title: "Sign up or update your profile",
+  description: "New here? Sign up in a minute. Already a member? Check that your details and level are right.",
+  image: "/og-profile.png?v=1",
+};
 
 /** What someone needs to decide from a chat: when, where, what it's like, and whether to hurry. */
 export function inviteText(
@@ -50,5 +59,6 @@ export async function previewFor(db: DB, code: string, timeZone = "America/New_Y
   if (session.status === "cancelled") {
     return { title: session.name, description: "This night was cancelled." };
   }
+  if (session.profileNight) return PROFILE_NIGHT_META;
   return { title: session.name, description: inviteText(session, inCount, timeZone) };
 }

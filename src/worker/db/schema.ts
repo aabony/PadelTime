@@ -152,6 +152,8 @@ export const gameSessions = sqliteTable(
     priceCents: integer("price_cents"),
     priceWomenCents: integer("price_women_cents"),
     // price_newbie_cents is in the table too, no longer used: there are two prices, men and women.
+    /** A sign-up night: not a game, its link asks people to sign up or check their profile. */
+    profileNight: integer("profile_night", { mode: "boolean" }).notNull().default(false),
     status: text("status").notNull().default("draft"),
     inviteCode: text("invite_code").notNull().unique(),
     createdBy: text("created_by")

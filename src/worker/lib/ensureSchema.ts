@@ -68,6 +68,7 @@ export const COLUMNS: Column[] = [
   { migration: "0019_payments.sql", table: "game_sessions", column: "price_women_cents", type: "integer" },
   { migration: "0019_payments.sql", table: "game_sessions", column: "price_newbie_cents", type: "integer" },
   { migration: "0021_zelle_phone.sql", table: "payout_details", column: "zelle_phone", type: "text" },
+  { migration: "0023_profile_night.sql", table: "game_sessions", column: "profile_night", type: NN0 },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */
