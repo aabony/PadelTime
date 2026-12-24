@@ -15,7 +15,7 @@ const night = [
   },
   {
     title: "Meet and play with everyone",
-    text: "Games are short, and you get a new partner for each one. Your phone shows your court and who you're playing with.",
+    text: "Games are 6-8 minutes each, and you play with new players each match. Every game moves you closer to your competition bracket! Your phone shows your court and who you're playing with.",
   },
   {
     title: "Mingle between games",
