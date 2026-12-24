@@ -11,7 +11,7 @@ Everything runs in a **single Cloudflare Worker**:
 | Runtime | Cloudflare Workers (TypeScript) |
 | API | [Hono](https://hono.dev) under `/api/*` |
 | Database | Cloudflare **D1** (SQLite at the edge) via Drizzle ORM |
-| Auth | [Better Auth](https://better-auth.com) — passwordless email OTP (6-digit sign-in codes via [Resend](https://resend.com); 90-day sessions in D1). Players register a profile (name, phone, DOB, gender, level, optional Playtomic level); admins listed in `ADMIN_EMAILS` run tournaments — see `docs/registration-and-sign-in.md` |
+| Auth | [Better Auth](https://better-auth.com) — passwordless email OTP (6-digit sign-in codes via [Nightmail](https://nightmail.dev), [Resend](https://resend.com) as backup; 90-day sessions in D1). Players register a profile (name, phone, DOB, gender, level, optional Playtomic level); admins listed in `ADMIN_EMAILS` run tournaments — see `docs/registration-and-sign-in.md` |
 | Frontend | React 19 + Vite + Tailwind v4, served as [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) with SPA fallback |
 | "Real-time" | 4-second visibility-aware polling (upgrade path: Durable Objects + WebSockets) |
 
@@ -57,11 +57,12 @@ The Worker is `padeltime`; the D1 database `padeltime-db` already exists (id in 
 ```bash
 npm run db:migrate:remote                          # apply schema to production D1
 npx wrangler secret put BETTER_AUTH_SECRET         # openssl rand -base64 32
-npx wrangler secret put RESEND_API_KEY             # sends the sign-in codes
+npx wrangler secret put NIGHTMAIL_API_KEY          # sends the emailed sign-in codes
+npx wrangler secret put RESEND_API_KEY             # backup sender
 npm run deploy                                     # vite build && wrangler deploy
 ```
 
-Sign-in codes are sent from `MAIL_FROM` (wrangler.jsonc). Until your own domain is verified in Resend, the `onboarding@resend.dev` sender only delivers to the Resend account owner's email — verify the domain in Resend (DNS records on Cloudflare), then set `MAIL_FROM` to e.g. `BH Padel <login@bhpadel.app>`.
+Emailed sign-in codes go through Nightmail from `MAIL_FROM` (wrangler.jsonc). If Nightmail can't take one, Resend sends it from `RESEND_MAIL_FROM`. Each address's domain must be verified with its service.
 
 Lives at https://bhpadel.app, set in `routes` in `wrangler.jsonc`. Pages on the old address, padeltime.andrewabony.com, forward there (`src/shared/oldHost.ts`); its `/api` keeps answering for Meta's WhatsApp webhook. The Worker and database keep the name `padeltime`: renaming the Worker would drop its secrets.
 

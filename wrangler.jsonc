@@ -5,7 +5,7 @@
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
   // The Worker keeps its original name: renaming it would create a new Worker
-  // without the secrets (Twilio, WhatsApp, Resend, sign-in). Players never see it.
+  // without the secrets (Twilio, WhatsApp, email, sign-in). Players never see it.
   "routes": [
     { "pattern": "bhpadel.app", "custom_domain": true },
     // The old address stays attached: links already shared forward to bhpadel.app
@@ -14,9 +14,10 @@
   ],
   "workers_dev": true,
   "vars": {
-    // Sending domain verified in Resend — codes deliver to any address. Switch to
-    // login@bhpadel.app only once bhpadel.app is verified in Resend too.
-    "MAIL_FROM": "BH Padel <login@padeltime.andrewabony.com>",
+    // Emailed sign-in codes go out through Nightmail, where bhpadel.app is verified.
+    "MAIL_FROM": "BH Padel <login@bhpadel.app>",
+    // Backup when Nightmail can't take one: Resend, where only the old domain is verified.
+    "RESEND_MAIL_FROM": "BH Padel <login@padeltime.andrewabony.com>",
     // Who can run tournaments. Everyone else who signs in is a player.
     // Comma-separated emails; "*@example.com" allows a whole domain.
     "ADMIN_EMAILS": "andrew@adbloom.com, andrewabony@gmail.com",
