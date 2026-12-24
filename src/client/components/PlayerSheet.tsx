@@ -6,6 +6,7 @@ import type { PlayerRow } from "../../shared/types";
 import { GenderToggle } from "./GenderSelect";
 import { Icon } from "./Icon";
 import { LevelToggle } from "./LevelSelect";
+import { PlayerFace } from "./PlayerArt";
 import { Modal } from "./ui";
 
 /** Woman or man, small, beside the photo. The organizer sees "?" when it isn't set, since it decides pairs and price. */
@@ -13,8 +14,8 @@ export function GenderMark({ gender, askIfMissing = false }: { gender: Gender | 
   const meta = genderMeta(gender);
   if (!meta && !askIfMissing) return null;
   return (
-    <span className="-ml-1 flex w-4 shrink-0 justify-center text-sm font-bold leading-none text-muted" title={meta?.label ?? "Woman or man not set"}>
-      {meta ? <Icon name={meta.icon} label={meta.label} /> : <span aria-label="Woman or man not set">?</span>}
+    <span className="-ml-1 flex w-5 shrink-0 justify-center text-sm font-bold leading-none text-muted" title={meta?.label ?? "Woman or man not set"}>
+      {meta ? <PlayerFace gender={meta.value} label={meta.label} /> : <span aria-label="Woman or man not set">?</span>}
     </span>
   );
 }

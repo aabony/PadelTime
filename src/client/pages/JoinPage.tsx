@@ -1,3 +1,4 @@
+import { StandbyList, WhosPlaying } from "../components/WhosPlaying";
 import { Icon, Medal } from "../components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { isNewbie } from "../../shared/levels";
@@ -101,6 +102,7 @@ function YoureIn({
 }) {
   const [leaving, setLeaving] = useState(false);
   const waiting = night.myStatus === "waitlist";
+  const place = (night.standby?.findIndex((r) => r.me) ?? -1) + 1;
   const price = night.charging ? night.myPriceCents : null;
   const owes = !waiting && night.myPaymentStatus === "unpaid" && !!price;
   const paid = night.myPaymentStatus === "sent" || night.myPaymentStatus === "confirmed";
@@ -113,7 +115,12 @@ function YoureIn({
           {waiting ? "You're on the waitlist" : "You're in"}
           {name && `, ${name}`}
         </h1>
-        <p className="mt-2 text-[17px]">
+        {place > 0 && (
+          <p className="mx-auto mt-4 inline-flex items-baseline gap-2 rounded-full bg-lime px-5 py-1.5 font-black text-navy">
+            <span className="tabular text-3xl leading-tight">#{place}</span> in line
+          </p>
+        )}
+        <p className={place > 0 ? "mt-3 text-[17px]" : "mt-2 text-[17px]"}>
           {waiting ? "If a spot opens up, it's yours automatically." : `${night.confirmedCount} of ${night.maxPlayers} spots are taken.`}
         </p>
       </div>
@@ -168,12 +175,18 @@ function YoureIn({
             Add to my calendar
           </a>
         )}
-        {/* The player list opens once they've paid. */}
-        {!owes && (
-          <Button className="w-full" size="lg" variant="outline" onClick={onOpen}>
-            See who's playing
-          </Button>
+        {night.standby && (
+          <StandbyList
+            rows={night.standby}
+            note={
+              night.newbieSpotsLeft === 0 && isNewbie(night.myLevel)
+                ? "Places go in this order. The newbie places are full, so yours comes when one of those opens."
+                : "Places go in this order."
+            }
+          />
         )}
+        {/* The player list opens once they've paid. */}
+        {!owes && night.crowd && <WhosPlaying crowd={night.crowd} onOpen={onOpen} />}
         {leaving ? (
           <Card>
             <p className="font-bold text-navy">{waiting ? "Leave the waitlist?" : "Give up your spot?"}</p>

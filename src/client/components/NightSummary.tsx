@@ -1,5 +1,6 @@
 import { Icon } from "./Icon";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { NEWBIE_CAP_PER_COURT, compareGameLengths, estimateRounds, poolPlan, rosterWarnings, sweetSpot } from "../../shared/timing";
 import type { GameLengthOption } from "../../shared/timing";
 import { cls } from "./ui";
@@ -69,39 +70,37 @@ export function NightSummary({
     .reduce<GameLengthOption | null>((b, r) => (!b || r.playMin * r.points > b.playMin * b.points ? r : b), null);
   const warn = rosterWarnings(players, courts);
   const spot = sweetSpot(courts);
+  const picked = rows.find((r) => r.points === points);
 
   return (
     <div className="rounded-2xl bg-canvas p-3 text-sm text-ink">
-      <p className="px-1">
-        <span className="font-black text-navy">{total}</span> {label} · <span className="font-black text-navy">{courtsUsed}</span>{" "}
-        court{courtsUsed === 1 ? "" : "s"} →{" "}
-        {sitting > 0 ? (
+      <dl className="divide-y divide-line px-1">
+        {courtsUsed < courts && <Fact label="Courts filled" value={`${courtsUsed} of ${courts}`} />}
+        <Fact label="Sit out each round" value={sitting > 0 ? sitting : "Nobody"} />
+        {!open && picked && (
           <>
-            <span className="font-black text-navy">{sitting}</span> sit out each round
+            <Fact label="Points per game" value={picked.points} />
+            <Fact label="Rounds" value={picked.rounds} />
+            <Fact
+              label={teams ? "Games per team" : "Games each"}
+              value={
+                <>
+                  {range(picked.playMin, picked.playMax)}
+                  {picked.even && sitting > 0 && <> <Icon name="check" className="text-mint-dark" /></>}
+                </>
+              }
+            />
           </>
-        ) : (
-          "nobody sits out"
         )}
-        {courtsUsed < courts && <span className="text-muted"> (fills {courtsUsed} of {courts} courts)</span>}
-      </p>
-      {rows.length > 0 && open && <p className="px-1 text-[11px] text-muted">Assumes a 10-min warm-up.</p>}
+        {beginnerCourt && courts >= 2 && newbies == null && (
+          <Fact label={`Newbies on Court ${courtName ?? "1"}`} value={`Up to ${NEWBIE_CAP_PER_COURT}`} />
+        )}
+      </dl>
 
       {rows.length > 0 && !open ? (
-        (() => {
-          const now = rows.find((r) => r.points === points);
-          return (
-            <button type="button" onClick={() => setOpen(true)} className="mt-1 w-full px-1 text-left text-xs text-muted">
-              {now && (
-                <>
-                  <b className="text-navy">{points} pts</b> → {now.rounds} rounds, {teams ? "each team" : "everyone"} plays{" "}
-                  <b className={now.even ? "text-mint-dark" : "text-navy"}>{range(now.playMin, now.playMax)}</b>
-                  {now.even && <> <Icon name="check" /></>} ·{" "}
-                </>
-              )}
-              <span className="font-bold text-royal">Compare game lengths <Icon name="down" /></span>
-            </button>
-          );
-        })()
+        <button type="button" onClick={() => setOpen(true)} className="mt-1 w-full border-t border-line px-1 pt-2.5 text-left text-sm font-bold text-royal">
+          Compare game lengths <Icon name="down" />
+        </button>
       ) : rows.length > 0 ? (
         <div className="mt-2 overflow-hidden rounded-xl border border-line bg-white" data-testid="game-lengths">
           <div className="grid grid-cols-[1fr_3.5rem_3.25rem_2.5rem] gap-x-2 whitespace-nowrap border-b border-line px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
@@ -142,7 +141,7 @@ export function NightSummary({
       )}
 
       {coachNote && <p className="mt-2 px-1 text-xs text-muted">{coachNote}</p>}
-      {beginnerCourt && courts >= 2 && (
+      {beginnerCourt && courts >= 2 && newbies != null && (
         <BeginnerCourtLines players={players} newbies={newbies} courts={courts} rounds={estimateRounds(durationMin, points)} courtName={courtName} />
       )}
       {idle > 0 && (
@@ -170,6 +169,16 @@ export function NightSummary({
   );
 }
 
+/** One line of the list: what it is on the left, the number on the right. */
+function Fact({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-2">
+      <dt className="text-help">{label}</dt>
+      <dd className="tabular font-black text-navy">{value}</dd>
+    </div>
+  );
+}
+
 /**
  * The beginner court's share of the night: how many games a newbie and a ladder
  * player each get, and how many newbies to admit so the newbies still play two
@@ -183,21 +192,13 @@ function BeginnerCourtLines({
   courtName,
 }: {
   players: number;
-  newbies?: number;
+  newbies: number;
   courts: number;
   rounds: number | null;
   courtName?: string;
 }) {
   const cap = NEWBIE_CAP_PER_COURT;
   const court = courtName ?? "1";
-  if (newbies == null) {
-    return (
-      <p className="mt-2 px-1 text-xs text-muted">
-        <Icon name="beginner" /> Court {court} is the beginner court. Admit at most <b className="text-navy">{cap}</b> newbies so they still play two rounds in three — set
-        their level to New in the roster.
-      </p>
-    );
-  }
   const ladder = Math.max(0, players - newbies);
   const plan = rounds ? poolPlan(newbies, ladder, courts, rounds) : null;
   const games = (lo: number, hi: number) => (lo === hi ? `${lo}` : `${lo}–${hi}`);

@@ -1,4 +1,4 @@
-import { Icon } from "./Icon";
+import { LevelBalls } from "./PlayerArt";
 import { LEVELS, levelMeta } from "../../shared/levels";
 import { cls } from "./ui";
 
@@ -80,8 +80,8 @@ export function LevelToggle({
                 on ? "border-royal bg-royal text-white" : "border-line bg-white text-navy hover:border-line-strong",
               )}
             >
-              <Icon name={l.icon} className="size-5" />
-              <span className="mt-1">{l.label}</span>
+              <LevelBalls level={l.value} />
+              <span className="mt-1.5">{l.label}</span>
             </button>
           );
         })}
@@ -109,14 +109,17 @@ export function LevelToggle({
           >
             {layout === "big" ? (
               <>
-                <span className="text-[17px] font-bold leading-snug">{l.label}</span>
+                <span className="flex w-full items-center justify-between gap-3 text-[17px] font-bold leading-snug">
+                  {l.label}
+                  <LevelBalls level={l.value} />
+                </span>
                 <span className={cls("text-sm", on ? "text-white" : "text-help")}>{l.line}</span>
               </>
             ) : (
               <>
-                <span className="flex w-[7.5rem] shrink-0 items-center gap-2 text-sm font-black">
-                  <Icon name={l.icon} className="size-5" />
+                <span className="flex w-[7.5rem] shrink-0 flex-col items-start gap-1 text-sm font-black">
                   {l.label}
+                  <LevelBalls level={l.value} />
                 </span>
                 <span className={cls("min-w-0 text-xs leading-snug", on ? "text-white/90" : "text-muted")}>{l.blurb}</span>
               </>

@@ -1,3 +1,4 @@
+import { LevelBalls, PlayerFace } from "../components/PlayerArt";
 import { Icon } from "../components/Icon";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -260,12 +261,12 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
         <p className="min-w-0 truncate text-base font-black text-navy">{m.name.trim() || realEmail(m.email) || formatPhone(m.phone)}</p>
         {gender && (
           <span title={gender.label} aria-label={gender.label}>
-            <Icon name={gender.icon} />
+            <PlayerFace gender={gender.value} />
           </span>
         )}
         {level && (
           <Badge tone="sky">
-            <Icon name={level.icon} /> {level.label}
+            <LevelBalls level={level.value} /> {level.label}
           </Badge>
         )}
         {m.playtomicLevel != null && <Badge tone="zinc">Playtomic {m.playtomicLevel.toFixed(1)}</Badge>}

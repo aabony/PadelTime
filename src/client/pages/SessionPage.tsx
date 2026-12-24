@@ -1,3 +1,4 @@
+import { LevelBalls, PlayerFace } from "../components/PlayerArt";
 import { ask } from "../components/Ask";
 import type { Question } from "../components/Ask";
 import { Icon, Medal } from "../components/Icon";
@@ -2903,7 +2904,7 @@ function AddPlayerForm({ d, run, busyKey, pools, placeholder }: { d: SessionDeta
                     <span className="block truncate text-xs text-muted">{realEmail(m.email) || "Signs in by phone"}</span>
                   </span>
                   <span className="shrink-0 text-xs font-semibold text-muted">
-                    {gender && <Icon name={gender.icon} label={gender.label} />} {level && <><Icon name={level.icon} /> {level.short}</>}
+                    {gender && <PlayerFace gender={gender.value} label={gender.label} />} {level && <><LevelBalls level={level.value} /> {level.short}</>}
                   </span>
                   <span className="shrink-0 text-xs font-black text-royal">+ Add</span>
                 </button>

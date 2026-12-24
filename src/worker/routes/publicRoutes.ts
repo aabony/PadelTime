@@ -1,3 +1,4 @@
+import { crowdOf, standbyOf } from "../../shared/crowd";
 import { nightIcs } from "../../shared/calendar";
 import { fitCourtLabels, parseCourtLabels } from "../../shared/courts";
 import { and, desc, eq, isNotNull, like } from "drizzle-orm";
@@ -111,6 +112,9 @@ publicRoutes.get("/join/:code", async (c) => {
     u || !pricesVary(session)
       ? priceFor(session, parseGender(c.req.query("gender")) ?? myGender)
       : null;
+  // Names and photos are for the night's own people, never for whoever opens the invite.
+  const onTheNight = !!mine && mine.status !== "dropped";
+  const owes = payment?.status === "unpaid" && !!payment.amountCents && mine?.status !== "waitlist";
   const info: JoinInfo = {
     sessionId: session.id,
     name: session.name,
@@ -141,6 +145,8 @@ publicRoutes.get("/join/:code", async (c) => {
     charging: session.priceCents != null,
     myPriceCents: payment ? payment.amountCents : quoted,
     myPaymentStatus: payment?.status ?? null,
+    crowd: onTheNight && !owes ? crowdOf(roster) : null,
+    standby: mine?.status === "waitlist" ? standbyOf(roster, mine.id) : null,
   };
   return c.json(info);
 });

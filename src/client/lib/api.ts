@@ -91,7 +91,6 @@ export const Api = {
       maxPlayers: number;
       pointsPerMatch: number;
       format: string;
-      copyPlayersFrom?: string | null;
       mixedPairs?: boolean;
       groupByLevel?: boolean;
       fixedTeams?: boolean;
