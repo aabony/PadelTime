@@ -4,6 +4,8 @@ import {
   dueForAutoReminder,
   greetingName,
   nextStatus,
+  profileReminderTargets,
+  profileReminderText,
   reminderTargets,
   templateMessage,
   waRecipient,
@@ -77,6 +79,29 @@ describe("who gets a reminder", () => {
 
   it("one message per number even on two roster rows", () => {
     expect(reminderTargets([p("a", "+15550000001"), p("b", "+15550000001")], new Set()).send).toHaveLength(1);
+  });
+});
+
+describe("the profile reminder", () => {
+  const full = { firstName: "Dana", lastName: "Levi", phone: "+13055550001", dob: "1990-05-04", gender: "woman" as const, level: 2, playtomicLevel: null };
+  const account = (id: string, over = {}) => ({ ...full, id, name: "Dana Levi", email: `${id}@example.com`, ...over });
+
+  it("goes to unfinished profiles with a phone, never twice", () => {
+    const accounts = [account("done"), account("a", { dob: null, level: null }), account("nophone", { phone: null }), account("sent", { dob: null, phone: "+13055550002" }), account("same", { dob: null })];
+    expect(profileReminderTargets(accounts, new Set(["sent"]))).toEqual([{ userId: "a", name: "Dana Levi", first: "Dana", missing: "date of birth and level", to: "13055550001" }]);
+  });
+  it("skips a number that was messaged under another account", () => {
+    expect(profileReminderTargets([account("b", { dob: null })], new Set(["a", "13055550001"]))).toEqual([]);
+  });
+  it("never lists a name we already have, and never leaves the list empty", () => {
+    const [t] = profileReminderTargets([account("old", { firstName: null, lastName: null })], new Set());
+    expect(t).toMatchObject({ first: "Dana", missing: "first and last name" });
+  });
+  it("reads as one message and sends its two values", () => {
+    expect(profileReminderText("Dana", "level")).toBe(
+      "Hi Dana, your BH Padel player profile is missing some details: level. We use them to put you on the right court on game night. You can add them with the button below.",
+    );
+    expect(templateMessage("13055550001", "finish_profile", ["Dana", "level"]).template.components[0].parameters).toHaveLength(2);
   });
 });
 

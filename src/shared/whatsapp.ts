@@ -1,11 +1,15 @@
 // WhatsApp reminders and notifications (Meta WhatsApp Cloud API, direct).
 //
-// Only one-to-one messages from templates Meta has approved. Every template
-// takes the same four values, in this order:
+// Only one-to-one messages from templates Meta has approved. The templates about
+// a night all take the same four values, in this order:
 //   {{1}} the player's first name   {{2}} the night's name
 //   {{3}} when it is                {{4}} the night's join link
+// finish_profile is about the account instead: {{1}} first name, {{2}} what is missing.
 // The wording lives in Meta (WhatsApp Manager > Message templates): the app
 // only names the template and fills the values in.
+
+import { isProfileComplete, listWords, namesFromLegacy, stillMissing } from "./profile";
+import type { StoredProfile } from "./profile";
 
 export const WA_TEMPLATES = {
   /** "Hi {{1}}, a reminder that you're signed up for {{2}} on {{3}}. …: {{4}} See you on court!" */
@@ -14,6 +18,8 @@ export const WA_TEMPLATES = {
   waitlist_spot_open: { label: "Off the waitlist" },
   /** "Hi {{1}}, your spot for {{2}} on {{3}} isn't marked as paid yet. …: {{4}} Thanks!" The link opens the join page, which leads to paying. */
   payment_reminder: { label: "Payment reminder" },
+  /** PROFILE_REMINDER below, with an "Update my profile" button to /activate that is part of the template. */
+  finish_profile: { label: "Finish your profile" },
 } as const;
 
 export type WaKind = keyof typeof WA_TEMPLATES;
@@ -75,7 +81,7 @@ export function cleanParam(s: string): string {
 }
 
 /** The JSON body for POST /{phone-number-id}/messages. */
-export function templateMessage(to: string, kind: WaKind, values: [string, string, string, string], language: string = WA_LANGUAGE) {
+export function templateMessage(to: string, kind: WaKind, values: string[], language: string = WA_LANGUAGE) {
   return {
     messaging_product: "whatsapp",
     recipient_type: "individual",
@@ -128,6 +134,49 @@ export function reminderTargets(
     send.push({ ...p, to });
   }
   return { send, noPhone, alreadySent: skipped };
+}
+
+/** The finish_profile template as submitted to Meta. Only shown here: a change has to be made, and approved, there. */
+export const PROFILE_REMINDER = "Hi {{1}}, your BH Padel player profile is missing some details: {{2}}. We use them to put you on the right court on game night. You can add them with the button below.";
+export const PROFILE_REMINDER_BUTTON = "Update my profile";
+
+export const profileReminderText = (first: string, missing: string): string => PROFILE_REMINDER.replace("{{1}}", first).replace("{{2}}", missing);
+
+export interface ProfileReminderTarget {
+  userId: string;
+  name: string;
+  first: string;
+  missing: string;
+  to: string;
+}
+
+/**
+ * Who gets the profile reminder: an unfinished profile and a usable phone. `sentTo` holds the account ids
+ * and numbers already messaged; a number on two accounts gets one message.
+ */
+export function profileReminderTargets(
+  accounts: (StoredProfile & { id: string; name: string; email: string })[],
+  sentTo: Set<string>,
+): ProfileReminderTarget[] {
+  const out: ProfileReminderTarget[] = [];
+  const seen = new Set(sentTo);
+  for (const a of accounts) {
+    const to = waRecipient(a.phone);
+    if (!to || seen.has(a.id) || seen.has(to) || isProfileComplete(a)) continue;
+    seen.add(to);
+    const missing = stillMissing(a);
+    // Only a name to confirm, from before the profile form: the form still asks, but there's nothing to list.
+    out.push({ userId: a.id, name: a.name, first: greetingName(a.firstName, namesFromLegacy(a.name, a.email).firstName), missing: listWords(missing) || "first and last name", to });
+  }
+  return out;
+}
+
+/** What GET /admin/whatsapp/profile returns. */
+export interface ProfileReminders {
+  configured: boolean;
+  /** Who would get one now, with what their message says is missing. */
+  targets: { name: string; first: string; missing: string }[];
+  messages: { name: string; status: WaStatus; error: string | null }[];
 }
 
 /** Automatic reminders: a night is due once it starts within `hours` and hasn't started yet. */

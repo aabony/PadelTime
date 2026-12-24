@@ -1,19 +1,22 @@
 import { desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { waMessages } from "../db/schema";
-import { loadSession } from "../lib/detail";
+import { user, waMessages } from "../db/schema";
+import { loadSession, type DB } from "../lib/detail";
 import {
   alreadySent,
   applyStatuses,
   autoRemindHours,
   candidatesFor,
   registerNumber,
+  sendProfileReminders,
+  sendTemplate,
   sendToPlayers,
   statusUpdates,
   validSignature,
   whatsappConfigured,
 } from "../lib/whatsapp";
-import { reminderTargets, type WaKind, type WaStatus, type WhatsAppSummary } from "../../shared/whatsapp";
+import { parseGender } from "../../shared/genders";
+import { greetingName, profileReminderTargets, reminderTargets, waRecipient, type ProfileReminders, type WaKind, type WaStatus, type WhatsAppSummary } from "../../shared/whatsapp";
 import type { ApiCtx } from "./context";
 import { canManage } from "./sessions";
 
@@ -108,6 +111,52 @@ whatsappRoutes.post("/sessions/:id/whatsapp/remind", async (c) => {
   const { send, noPhone, alreadySent: skipped } = reminderTargets(players, await alreadySent(db, session.id, "game_reminder"), body.again === true);
   const result = await sendToPlayers(c.env, db, session, "game_reminder", send, new URL(c.req.url).origin);
   return c.json({ ...result, noPhone: noPhone.map((p) => p.name), alreadySent: skipped.length });
+});
+
+// ---------------------------------------------------------------------------
+// Admins: ask everyone with an unfinished profile to finish it, once each.
+
+/** Meta takes a night's worth easily; this keeps one tap within what a Worker may do per request. */
+const PROFILE_BATCH = 40;
+
+async function profileReminders(db: DB) {
+  const accounts = await db.select().from(user).orderBy(user.name);
+  const log = await db.select().from(waMessages).where(eq(waMessages.kind, "finish_profile")).orderBy(desc(waMessages.updatedAt));
+  const sentTo = new Set(log.filter((m) => m.status !== "failed").flatMap((m) => [m.userId ?? "", m.phone]));
+  return { accounts, log, targets: profileReminderTargets(accounts.map((a) => ({ ...a, gender: parseGender(a.gender) })), sentTo) };
+}
+
+whatsappRoutes.get("/admin/whatsapp/profile", async (c) => {
+  const u = c.get("user");
+  if (!u) return c.json({ error: "Sign in required" }, 401);
+  if (!u.isAdmin) return c.json({ error: "Admins only" }, 403);
+  const { accounts, log, targets } = await profileReminders(c.get("db"));
+  const names = new Map(accounts.map((a) => [a.id, a.name]));
+  const res: ProfileReminders = {
+    configured: whatsappConfigured(c.env),
+    targets: targets.map(({ name, first, missing }) => ({ name, first, missing })),
+    messages: log.map((m) => ({ name: names.get(m.userId ?? "") ?? `+${m.phone}`, status: m.status as WaStatus, error: m.error })),
+  };
+  return c.json(res);
+});
+
+whatsappRoutes.post("/admin/whatsapp/profile", async (c) => {
+  const u = c.get("user");
+  if (!u) return c.json({ error: "Sign in required" }, 401);
+  if (!u.isAdmin) return c.json({ error: "Admins only" }, 403);
+  if (!whatsappConfigured(c.env)) return c.json({ error: "WhatsApp isn't connected yet" }, 400);
+  const body = (await c.req.json().catch(() => ({}))) as { test?: unknown; count?: unknown };
+  if (body.test === true) {
+    // To the admin's own phone, and not in the log: it isn't their reminder.
+    const to = waRecipient(u.phone);
+    if (!to) return c.json({ error: "Add your phone number to your profile first" }, 400);
+    const r = await sendTemplate(c.env, to, "finish_profile", [greetingName(u.firstName, u.name), "date of birth, gender and level"]);
+    return r.ok ? c.json({ sent: 1, failed: [] }) : c.json({ error: r.error }, 400);
+  }
+  const { targets } = await profileReminders(c.get("db"));
+  // Messages can't be taken back: only send to the number of people the admin was shown.
+  if (body.count !== targets.length) return c.json({ error: "The list has changed. Check it and send again." }, 409);
+  return c.json(await sendProfileReminders(c.env, c.get("db"), targets.slice(0, PROFILE_BATCH)));
 });
 
 // Admins: switch the business number on for sending (fixes 133010 "Account not registered").
