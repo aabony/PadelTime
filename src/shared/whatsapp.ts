@@ -20,6 +20,23 @@ export type WaKind = keyof typeof WA_TEMPLATES;
 export const WA_KINDS = Object.keys(WA_TEMPLATES) as WaKind[];
 export const isWaKind = (v: unknown): v is WaKind => typeof v === "string" && v in WA_TEMPLATES;
 
+/**
+ * The automatic reminders. Each one sends the game_reminder template, but is
+ * logged under its own kind so each goes out once per player.
+ */
+export const AUTO_REMINDERS = {
+  reminder_day_before: { label: "Day-before reminder" },
+  reminder_morning: { label: "Morning-of reminder" },
+} as const;
+export type AutoReminderKind = keyof typeof AUTO_REMINDERS;
+
+/** What a row in the message log can be: a template's name, or one of the automatic reminders. */
+export type WaLogKind = WaKind | AutoReminderKind;
+/** Every log kind that is a game reminder (the organizer's button and the automatic ones). */
+export const REMINDER_KINDS: WaLogKind[] = ["game_reminder", "reminder_day_before", "reminder_morning"];
+export const waKindLabel = (k: string): string =>
+  (WA_TEMPLATES as Record<string, { label: string }>)[k]?.label ?? (AUTO_REMINDERS as Record<string, { label: string }>)[k]?.label ?? k;
+
 /** Template language registered in Meta: "English (US)", or plain "English" if that's how it was created. */
 export const WA_LANGUAGE = "en_US";
 export const WA_LANGUAGES = ["en_US", "en"] as const;
@@ -143,10 +160,125 @@ export function dueForAutoReminder(
   return s.startsAt > now && s.startsAt - now <= hours * 3600_000;
 }
 
+// ---------------------------------------------------------------------------
+// Day-before and morning-of reminders, at set local times.
+
+const HOUR = 3600_000;
+/** No automatic message after this local hour (10 PM): a late sign-up waits for the morning one. */
+const QUIET_FROM_HOUR = 22;
+/** The morning one stops this long before the start: by then players are on their way. */
+const MORNING_CUTOFF = HOUR;
+
+/** "18:00" → minutes after midnight. "", "0", "off" or anything unreadable → null (that reminder is off). */
+export function parseClock(v: string | null | undefined): number | null {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(v ?? "");
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h < 24 && min < 60 ? h * 60 + min : null;
+}
+
+/** "6 PM", "9:30 AM" for the organizer's card. */
+export function clockText(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
+}
+
+/** The calendar date of an instant in a time zone. */
+function localDate(at: number, timeZone: string): { y: number; m: number; d: number } {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date(at));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  return { y: get("year"), m: get("month"), d: get("day") };
+}
+
+/** How far ahead of UTC the zone's clock is at this instant, in ms (New York in winter: -5h). */
+function zoneOffset(at: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  }).formatToParts(new Date(at));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
+  return asUtc - Math.floor(at / 1000) * 1000;
+}
+
+/** The instant a local date and time happens in a time zone (daylight saving included). */
+export function zonedInstant(y: number, m: number, d: number, minutes: number, timeZone: string): number {
+  const guess = Date.UTC(y, m - 1, d, 0, minutes);
+  const first = guess - zoneOffset(guess, timeZone);
+  return guess - zoneOffset(first, timeZone);
+}
+
+export interface AutoReminderTimes {
+  /** Minutes after midnight, local time; null = that reminder is off. */
+  dayBefore: number | null;
+  morning: number | null;
+  timeZone: string;
+}
+
+/**
+ * Which automatic reminder a night is due for right now, if any, and when its
+ * window opened. A player is sent it once (a message logged since `since`
+ * counts), so someone who signs up late still gets the one that's open, and a
+ * night moved to another day gets a fresh one.
+ *
+ * - Day before: from that time until 10 PM the evening before.
+ * - Morning of: from that time until an hour before the start.
+ */
+export function dueAutoReminder(
+  s: { startsAt: number | null; status: string; profileNight?: boolean },
+  now: number,
+  times: AutoReminderTimes,
+): { kind: AutoReminderKind; since: number } | null {
+  // Nobody plays on a sign-up night, so there is no game to remind anyone about.
+  if (s.profileNight || s.startsAt == null) return null;
+  if (s.status !== "open" && s.status !== "checkin") return null;
+  if (now >= s.startsAt) return null;
+  let tz = times.timeZone;
+  try {
+    localDate(s.startsAt, tz);
+  } catch {
+    tz = "America/New_York";
+  }
+  const day = localDate(s.startsAt, tz);
+  if (times.morning != null) {
+    const from = zonedInstant(day.y, day.m, day.d, times.morning, tz);
+    if (now >= from && now < s.startsAt - MORNING_CUTOFF) return { kind: "reminder_morning", since: from };
+  }
+  if (times.dayBefore != null) {
+    // Date.UTC rolls "day 0" back into the previous month.
+    const prev = new Date(Date.UTC(day.y, day.m - 1, day.d - 1));
+    const y = prev.getUTCFullYear(), m = prev.getUTCMonth() + 1, d = prev.getUTCDate();
+    const from = zonedInstant(y, m, d, times.dayBefore, tz);
+    const until = Math.min(Math.max(zonedInstant(y, m, d, QUIET_FROM_HOUR * 60, tz), from + HOUR), s.startsAt - MORNING_CUTOFF);
+    if (now >= from && now < until) return { kind: "reminder_day_before", since: from };
+  }
+  return null;
+}
+
+/** "at 6 PM the day before and at 9 AM on the day", for the organizer's card. Null when both are off. */
+export function autoReminderText(times: AutoReminderTimes, hoursBefore = 0): string | null {
+  const parts: string[] = [];
+  if (times.dayBefore != null) parts.push(`at ${clockText(times.dayBefore)} the day before`);
+  if (times.morning != null) parts.push(`at ${clockText(times.morning)} on the day`);
+  if (hoursBefore > 0) parts.push(`${hoursBefore} hour${hoursBefore === 1 ? "" : "s"} before the start`);
+  if (parts.length === 0) return null;
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
 /** What GET /sessions/:id/whatsapp returns to the organizer. */
 export interface WhatsAppSummary {
   configured: boolean;
-  autoRemindHours: number;
+  /** When players get a reminder without anyone pressing a button, e.g. "at 6 PM the day before and at 9 AM on the day". */
+  autoText: string | null;
   /** Players in with a usable phone who haven't had a game reminder yet. */
   toRemind: number;
   /** Players in with no usable phone on their profile. */
@@ -154,7 +286,7 @@ export interface WhatsAppSummary {
   messages: {
     playerId: string | null;
     name: string;
-    kind: WaKind;
+    kind: WaLogKind;
     status: WaStatus;
     error: string | null;
     at: number;

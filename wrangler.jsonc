@@ -21,10 +21,14 @@
     // Who can run tournaments. Everyone else who signs in is a player.
     // Comma-separated emails; "*@example.com" allows a whole domain.
     "ADMIN_EMAILS": "andrew@adbloom.com, andrewabony@gmail.com",
-    // WhatsApp game reminders go out automatically this many hours before a
-    // night starts, to everyone signed up with a phone ("0" turns it off).
+    // Automatic WhatsApp game reminders to everyone in with a phone, at these
+    // local times: the day before each night and the morning of it ("off"
+    // turns one off). A late sign-up gets whichever one is still open.
+    "WHATSAPP_REMIND_DAY_BEFORE": "18:00",
+    "WHATSAPP_REMIND_MORNING": "09:00",
+    // The older reminder this many hours before the start ("0" = off).
     // The WhatsApp keys themselves are Cloudflare secrets (see src/worker/env.ts).
-    "WHATSAPP_AUTO_REMIND_HOURS": "4",
+    "WHATSAPP_AUTO_REMIND_HOURS": "0",
     // Times in messages ("Thu Dec 17 at 7:00 PM") are in this time zone.
     "TIME_ZONE": "America/New_York",
     "APP_URL": "https://bhpadel.app"
