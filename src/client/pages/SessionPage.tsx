@@ -55,6 +55,9 @@ import { newbiesIn } from "../../shared/newbieCap";
 import { NightSummary } from "../components/NightSummary";
 import { formatMeta } from "../../shared/formatMeta";
 import { WhatsAppCard } from "../components/WhatsAppCard";
+import { PaymentsCard } from "../components/PaymentsCard";
+import { MyPaymentCard, PayScreen } from "../components/PayScreen";
+import { PriceFields, priceProblem } from "../components/PriceFields";
 
 type Run = (key: string, fn: () => Promise<unknown>) => Promise<void>;
 type ViewProps = { d: SessionDetail; isOrganizer: boolean; run: Run; busyKey: string | null };
@@ -86,12 +89,37 @@ export function SessionPage() {
 
   const d = data;
   const isOrganizer = d.myRole === "organizer";
+  // A player who hasn't paid gets the pay screen instead of the lobby, but only before the game: once it's on,
+  // nothing stands between them and their court.
+  const pay = isOrganizer ? null : d.myPayment;
+  const payFirst = pay?.status === "unpaid" && (d.status === "open" || (d.status === "checkin" && d.rounds.length === 0));
+
+  if (pay && payFirst) {
+    return (
+      <div className="space-y-4">
+        {/* A slim header here, so the ways to pay show without scrolling. */}
+        <div className="flex items-center gap-3 rounded-3xl bg-royal p-3 pr-5 text-white">
+          <Link to="/app" aria-label="Back to sessions" className="shrink-0">
+            <span className="flex size-10 items-center justify-center rounded-full bg-white text-navy shadow-md">←</span>
+          </Link>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-black leading-tight">{d.name}</h1>
+            {d.startsAt != null && <p className="text-sm">{fmtTimeRange(d.startsAt, d.durationMin)}</p>}
+            {d.venue && <p className="truncate text-sm">{d.venue}</p>}
+          </div>
+        </div>
+        <ErrorNote message={actionErr} />
+        <PayScreen d={d} p={pay} run={run} busyKey={busyKey} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
       <Hero d={d} isOrganizer={isOrganizer} onSettings={() => setShowSettings(true)} />
       <LifecycleStepper d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />
       <ErrorNote message={actionErr} />
+      {pay && d.status !== "cancelled" && <MyPaymentCard d={d} p={pay} run={run} busyKey={busyKey} />}
 
       {d.status === "draft" && <DraftView d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />}
       {d.status === "open" && <OpenView d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />}
@@ -103,6 +131,8 @@ export function SessionPage() {
           <p className="text-muted">This session was cancelled.</p>
         </Card>
       )}
+
+      {isOrganizer && d.priceCents != null && (d.rounds.length > 0 || d.status === "cancelled") && <PaymentsCard d={d} />}
 
       {!["cancelled", "complete"].includes(d.status) && <RulesCard d={d} />}
 
@@ -433,7 +463,9 @@ function SettingsModal({
     maxNewbies: d.maxNewbies,
     competitiveSitouts: d.competitiveSitouts,
     competitiveAfterRound: d.competitiveAfterRound,
+    prices: { priceCents: d.priceCents, priceWomenCents: d.priceWomenCents, priceNewbieCents: d.priceNewbieCents },
   });
+  const pricesWrong = priceProblem(form.prices);
   // Every score on the board adds up to the points per game, so they can't change once one is in.
   const pointsLocked = d.rounds.some((r) => r.matches.some((m) => m.scoreA != null));
   const live = d.rounds.length > 0;
@@ -517,9 +549,12 @@ function SettingsModal({
             onChange={(fixedTeams) => setForm({ ...form, fixedTeams })}
           />
         </FineTune>
+        <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
+        <ErrorNote message={pricesWrong} />
         <Button
           className="w-full"
           busy={busyKey === "settings"}
+          disabled={!!pricesWrong}
           onClick={() =>
             run("settings", async () => {
               await Api.updateSession(d.id, {
@@ -542,6 +577,7 @@ function SettingsModal({
                 maxNewbies: form.maxNewbies,
                 competitiveSitouts: form.competitiveSitouts,
                 competitiveAfterRound: form.competitiveAfterRound,
+                ...form.prices,
               });
               onClose();
             })
@@ -949,6 +985,9 @@ function MyStatusCard({ d, run, busyKey }: { d: SessionDetail; run: Run; busyKey
           </Button>
         </div>
       )}
+      {me.status === "confirmed" && (d.myPayment?.status === "sent" || d.myPayment?.status === "confirmed") && (
+        <p className="mt-1 text-xs text-muted">If you can't make it, ask {d.myPayment.organizerName} about a refund.</p>
+      )}
       {d.mixedPairs && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line/60 pt-3">
           <div className="min-w-0">
@@ -1030,6 +1069,7 @@ function DraftView({ d, isOrganizer, run, busyKey }: ViewProps) {
           <p className="text-muted">Signup hasn't opened yet.</p>
         </Card>
       )}
+      {isOrganizer && d.priceCents != null && d.rounds.length === 0 && <PaymentsCard d={d} />}
       <PlayersCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />
     </div>
   );
@@ -1056,6 +1096,7 @@ function OpenView({ d, isOrganizer, run, busyKey }: ViewProps) {
           </div>
         </Card>
       )}
+      {isOrganizer && d.priceCents != null && d.rounds.length === 0 && <PaymentsCard d={d} />}
       <PlayersCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />
       {isOrganizer && <WhatsAppCard d={d} />}
     </div>
@@ -1096,6 +1137,7 @@ function CheckinView({ d, isOrganizer, run, busyKey }: ViewProps) {
           </Card>
         )
       )}
+      {isOrganizer && d.priceCents != null && d.rounds.length === 0 && <PaymentsCard d={d} />}
       <PlayersCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />
       {paused && (
         <Card>

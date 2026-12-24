@@ -147,6 +147,10 @@ export const gameSessions = sqliteTable(
     competitiveAfterRound: integer("competitive_after_round").notNull().default(3),
     /** Finals: called by the organizer mid-session — each round goes to the top of the table, the rest sit. */
     finals: integer("finals", { mode: "boolean" }).notNull().default(false),
+    /** What the night costs, in cents (src/shared/payments.ts); null = free, or no separate price. */
+    priceCents: integer("price_cents"),
+    priceWomenCents: integer("price_women_cents"),
+    priceNewbieCents: integer("price_newbie_cents"),
     status: text("status").notNull().default("draft"),
     inviteCode: text("invite_code").notNull().unique(),
     createdBy: text("created_by")
@@ -296,3 +300,43 @@ export const waMessages = sqliteTable(
   },
   (t) => [index("ix_wa_session").on(t.sessionId, t.kind), index("ix_wa_wa_id").on(t.waId)],
 );
+
+// One payment per player per night (src/shared/payments.ts). Players pay the organizer directly; this only
+// records what was marked. No FKs: a record of money outlives the roster entry and the account.
+export const payments = sqliteTable(
+  "payments",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id").notNull(),
+    playerId: text("player_id").notNull(),
+    userId: text("user_id"),
+    /** The player's name, kept for when they're no longer on the roster. */
+    name: text("name").notNull(),
+    /** "BH-7K2Q": one per player and night. Not shown for now; the payment note is the night's (see paymentNote). */
+    code: text("code").notNull(),
+    /** unpaid | sent | confirmed | refunded */
+    status: text("status").notNull().default("unpaid"),
+    /** The organizer's own price for this player; 0 = plays free, null = the night's price. */
+    customCents: integer("custom_cents"),
+    /** The amount when it was marked sent or confirmed; later price changes don't touch it. */
+    paidCents: integer("paid_cents"),
+    /** venmo | cashapp | zelle */
+    method: text("method"),
+    sentAt: integer("sent_at"),
+    confirmedAt: integer("confirmed_at"),
+    confirmedBy: text("confirmed_by"),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [uniqueIndex("uq_payment_player").on(t.sessionId, t.playerId), uniqueIndex("uq_payment_code").on(t.code)],
+);
+
+/** Where an organizer is paid: their Venmo, Cash App and Zelle, used for every night they create. */
+export const payoutDetails = sqliteTable("payout_details", {
+  userId: text("user_id").primaryKey(),
+  venmo: text("venmo"),
+  cashapp: text("cashapp"),
+  zelle: text("zelle"),
+  zelleName: text("zelle_name"),
+  updatedAt: integer("updated_at").notNull(),
+});

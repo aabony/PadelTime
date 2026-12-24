@@ -12,7 +12,7 @@ export const WA_TEMPLATES = {
   game_reminder: { label: "Game reminder" },
   /** "Hi {{1}}, good news: a spot opened up and you're now in for {{2}} on {{3}}. Details: {{4}} …" */
   waitlist_spot_open: { label: "Off the waitlist" },
-  /** "Hi {{1}}, your spot for {{2}} on {{3}} isn't marked as paid yet. …: {{4}} Thanks!" (waits on payments) */
+  /** "Hi {{1}}, your spot for {{2}} on {{3}} isn't marked as paid yet. …: {{4}} Thanks!" The link opens the join page, which leads to paying. */
   payment_reminder: { label: "Payment reminder" },
 } as const;
 

@@ -13,6 +13,9 @@ import { BeginnerCourtToggle, CompetitiveToggle, DEFAULT_NEWBIE_CAP } from "../c
 import { DEFAULT_DROP_AFTER } from "../../shared/drop";
 import { FineTune, NightTypePicker } from "../components/NightTypePicker";
 import { flagsOf, nightTypeOf } from "../../shared/nightTypes";
+import { PriceFields, priceProblem } from "../components/PriceFields";
+import { NO_PRICES } from "../../shared/payments";
+import type { NightPrices } from "../../shared/payments";
 import { TeamsToggle } from "../components/TeamsToggle";
 import { Badge, Button, Card, EmptyState, ErrorNote, Field, Input, Modal, PageSpinner, ProgressBar, StepperField, cls } from "../components/ui";
 
@@ -212,12 +215,15 @@ export function NewSessionModal({
     maxNewbies: DEFAULT_NEWBIE_CAP as number | null,
     competitiveSitouts: false,
     competitiveAfterRound: DEFAULT_DROP_AFTER,
+    prices: NO_PRICES as NightPrices,
   });
   // Coached court: that court isn't part of the tournament, and its players aren't in the draw.
   const coachedForm = form.beginnerCourt && form.beginnerCourtCoached && !form.fixedTeams && form.courts >= 2;
   const beginnerCourtName = courtLabel(fitCourtLabels(parseCourtLabels(form.courtLabels), form.courts), Math.min(form.beginnerCourtNo, form.courts));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const problem = priceProblem(form.prices);
+    if (problem) return setErr(problem);
     setBusy(true);
     setErr(null);
     try {
@@ -241,6 +247,7 @@ export function NewSessionModal({
         competitiveSitouts: form.competitiveSitouts,
         competitiveAfterRound: form.competitiveAfterRound,
         copyPlayersFrom: form.copyPlayersFrom || null,
+        ...form.prices,
       });
       onClose();
       onCreated(id);
@@ -318,6 +325,7 @@ export function NewSessionModal({
           />
           <TeamsToggle checked={form.fixedTeams} onChange={(fixedTeams) => setForm({ ...form, fixedTeams })} />
         </FineTune>
+        <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
         {previous.length > 0 && (
           <Field label="Bring back the players from" hint="Everyone from that session is added to this one — no re-inviting.">
             <select

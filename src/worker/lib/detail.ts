@@ -412,6 +412,11 @@ export async function buildDetail(
     competitiveAfterRound: dropAfter,
     finals: session.finals,
     poolsActive: pools,
+    // The three prices are the organizer's; a player only ever sees their own (myPayment).
+    ...(myRole === "organizer"
+      ? { priceCents: session.priceCents, priceWomenCents: session.priceWomenCents, priceNewbieCents: session.priceNewbieCents }
+      : { priceCents: null, priceWomenCents: null, priceNewbieCents: null }),
+    myPayment: null,
     inviteCode: session.inviteCode,
     myRole,
     myPlayerId,
