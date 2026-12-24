@@ -209,8 +209,8 @@ export function JoinPage() {
   // undefined = untouched → fall back to what the server remembers
   const [genderPick, setGenderPick] = useState<Gender | null | undefined>(undefined);
   const [levelPick, setLevelPick] = useState<number | null | undefined>(undefined);
-  // The price can depend on both, so it's asked for again when either changes.
-  const { data, error, loading, reload } = useLoad(() => Api.joinInfo(code, { gender: genderPick, level: levelPick }), [code, genderPick, levelPick]);
+  // The price can depend on gender, so it's asked for again when that changes.
+  const { data, error, loading, reload } = useLoad(() => Api.joinInfo(code, genderPick), [code, genderPick]);
   const navigate = useNavigate();
   /** With something to pay, straight on to the session's page, where they pay. Otherwise the invite shows they're in. */
   const afterJoin = (status: string) => {

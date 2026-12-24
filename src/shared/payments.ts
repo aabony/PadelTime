@@ -5,16 +5,18 @@
 // Amounts are whole cents everywhere.
 
 import { normalizePhone, isValidPhone } from "./phone";
-import { isNewbie } from "./levels";
 
-/** What a night costs. A null base price is a free night; the other two are optional and fall back to it. */
+/** What a night costs, for men and for women. A null base price is a free night. */
 export interface NightPrices {
   priceCents: number | null;
+  /** Null falls back to the base price. */
   priceWomenCents: number | null;
-  priceNewbieCents: number | null;
 }
 
-export const NO_PRICES: NightPrices = { priceCents: null, priceWomenCents: null, priceNewbieCents: null };
+export const NO_PRICES: NightPrices = { priceCents: null, priceWomenCents: null };
+
+/** What a new night costs unless the organizer says otherwise. */
+export const STANDARD_PRICES: NightPrices = { priceCents: 3600, priceWomenCents: 800 };
 
 export type PayMethod = "venmo" | "cashapp" | "zelle";
 export const PAY_METHODS: PayMethod[] = ["venmo", "cashapp", "zelle"];
@@ -32,19 +34,21 @@ export interface PayoutDetails {
   venmo: string | null;
   /** Without the $. */
   cashapp: string | null;
-  /** Email, or a phone in international form. */
-  zelle: string | null;
+  /** Zelle finds a person by email, phone, or either: whichever they enrolled with their bank. */
+  zelleEmail: string | null;
+  /** In international form. */
+  zellePhone: string | null;
   zelleName: string | null;
 }
 
-export const NO_PAYOUT: PayoutDetails = { venmo: null, cashapp: null, zelle: null, zelleName: null };
-export const hasPayout = (p: PayoutDetails): boolean => !!(p.venmo || p.cashapp || p.zelle);
+export const NO_PAYOUT: PayoutDetails = { venmo: null, cashapp: null, zelleEmail: null, zellePhone: null, zelleName: null };
+export const hasPayout = (p: PayoutDetails): boolean => !!(p.venmo || p.cashapp || p.zelleEmail || p.zellePhone);
 
 /** A player's own payment for a night. */
 export interface MyPayment {
   status: PaymentStatus;
   amountCents: number;
-  /** What to write in the payment's note, the same for everyone on the night. */
+  /** What to write in the payment's memo. */
   note: string;
   method: PayMethod | null;
   organizerName: string;
@@ -56,8 +60,8 @@ export interface PaymentRow {
   name: string;
   status: PaymentStatus;
   amountCents: number;
-  /** The organizer set this player's price by hand. */
-  custom: boolean;
+  /** The memo their payment comes with. */
+  note: string;
   method: PayMethod | null;
   /** Off the roster (or back on the waitlist) with money sent. */
   left: boolean;
@@ -66,8 +70,6 @@ export interface PaymentRow {
 /** What GET /sessions/:id/payments returns to the organizer. */
 export interface PaymentsSummary {
   payments: PaymentRow[];
-  /** The note players put on their payment. */
-  note: string;
   /** The night's organizer has filled in at least one way to be paid. */
   payoutReady: boolean;
   /** The payout details are this viewer's to fill in. */
@@ -106,18 +108,15 @@ export const money = (cents: number): string => `$${dollars(cents)}`;
 export function normalizePrices(body: Record<string, unknown>): NightPrices {
   const priceCents = normalizeCents(body.priceCents);
   if (!priceCents) return { ...NO_PRICES };
-  return { priceCents, priceWomenCents: normalizeCents(body.priceWomenCents), priceNewbieCents: normalizeCents(body.priceNewbieCents) };
+  return { priceCents, priceWomenCents: normalizeCents(body.priceWomenCents) };
 }
 
-export const pricesVary = (p: NightPrices): boolean =>
-  [p.priceWomenCents, p.priceNewbieCents].some((x) => x != null && x !== p.priceCents);
+export const pricesVary = (p: NightPrices): boolean => p.priceWomenCents != null && p.priceWomenCents !== p.priceCents;
 
-/** The night's price for this player: the newbie price first, then the women's, then everyone's. Null on a free night. */
-export function priceFor(prices: NightPrices, player: { gender: string | null; level: number | null; newbie?: boolean }): number | null {
+/** The night's price for this player. Without a gender on file it's the base price. Null on a free night. */
+export function priceFor(prices: NightPrices, gender: string | null): number | null {
   if (prices.priceCents == null) return null;
-  if (prices.priceNewbieCents != null && (player.newbie || isNewbie(player.level))) return prices.priceNewbieCents;
-  if (prices.priceWomenCents != null && player.gender === "woman") return prices.priceWomenCents;
-  return prices.priceCents;
+  return gender === "woman" && prices.priceWomenCents != null ? prices.priceWomenCents : prices.priceCents;
 }
 
 /**
@@ -133,15 +132,23 @@ export function paymentView(
   return { status: due === 0 ? "free" : "unpaid", amountCents: due };
 }
 
-/** The note on a payment: "BH Padel 0328" for a night on March 28, by the calendar where the games are. */
-export function paymentNote(startsAt: number | null, timeZone: string): string {
-  if (startsAt == null) return "BH Padel";
-  const parts = new Intl.DateTimeFormat("en-US", { month: "2-digit", day: "2-digit", timeZone }).formatToParts(startsAt);
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return `BH Padel ${part("month")}${part("day")}`;
+/**
+ * The memo on a payment: "AndrewA 0328 BH PADEL" for Andrew Abony on a March 28 night, by the calendar where the
+ * games are. The name says who paid, the date for which night.
+ */
+export function paymentNote(name: string, startsAt: number | null, timeZone: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const who = (words[0] ?? "") + (words.length > 1 ? [...words[words.length - 1]][0].toUpperCase() : "");
+  let date = "";
+  if (startsAt != null) {
+    const parts = new Intl.DateTimeFormat("en-US", { month: "2-digit", day: "2-digit", timeZone }).formatToParts(startsAt);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    date = part("month") + part("day");
+  }
+  return [who, date, "BH PADEL"].filter(Boolean).join(" ");
 }
 
-/** One player's own code for the night. Stored, not shown: the note is the night's, and payers are matched by name and amount. */
+/** One player's own code for the night. Stored, not shown: the memo carries their name instead. */
 export const paymentCode = (random: string): string => `BH-${random}`;
 
 const enc = encodeURIComponent;
@@ -164,15 +171,18 @@ export function validatePayout(body: Record<string, unknown>): { ok: true; payou
   if (venmo && !/^[A-Za-z0-9_-]{5,30}$/.test(venmo)) return { ok: false, error: "That Venmo username doesn't look right. It's the name after the @ on your Venmo profile." };
   const cashapp = text(body.cashapp).replace(/^(https?:\/\/)?(www\.)?cash\.app\//i, "").replace(/^\$/, "").replace(/[/?].*$/, "");
   if (cashapp && !/^(?=.*[A-Za-z])[A-Za-z0-9_-]{1,20}$/.test(cashapp)) return { ok: false, error: "That $cashtag doesn't look right. It's the name after the $ in Cash App." };
-  let zelle = text(body.zelle);
-  if (zelle.includes("@")) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(zelle) || zelle.length > 120) return { ok: false, error: "That Zelle email doesn't look right." };
-  } else if (zelle) {
-    zelle = normalizePhone(zelle);
-    if (!isValidPhone(zelle)) return { ok: false, error: "For Zelle, enter an email or a mobile number." };
-  }
+  const zelleEmail = text(body.zelleEmail);
+  if (zelleEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(zelleEmail) || zelleEmail.length > 120)) return { ok: false, error: "That Zelle email doesn't look right." };
+  const zellePhone = text(body.zellePhone) ? normalizePhone(text(body.zellePhone)) : "";
+  if (text(body.zellePhone) && !isValidPhone(zellePhone)) return { ok: false, error: "That Zelle phone number doesn't look right." };
   return {
     ok: true,
-    payout: { venmo: venmo || null, cashapp: cashapp || null, zelle: zelle || null, zelleName: zelle ? text(body.zelleName).slice(0, 80) || null : null },
+    payout: {
+      venmo: venmo || null,
+      cashapp: cashapp || null,
+      zelleEmail: zelleEmail || null,
+      zellePhone: zellePhone || null,
+      zelleName: zelleEmail || zellePhone ? text(body.zelleName).slice(0, 80) || null : null,
+    },
   };
 }

@@ -8,106 +8,123 @@ import { Button, Card, cls } from "./ui";
 
 type Run = (key: string, fn: () => Promise<unknown>) => Promise<void>;
 
-function Copy({ text, label, className }: { text: string; label: string; className?: string }) {
+/** One line of the payment details. What a player pastes into their bank or Venmo is a box they tap to copy; the rest is plain text. */
+function Detail({ label, value, copy }: { label: string; value: string; copy?: string }) {
   const [copied, setCopied] = useState(false);
+  if (!copy) {
+    return (
+      <div className="flex min-h-9 items-center gap-2 pr-3.5">
+        <span className="w-[82px] shrink-0 text-xs text-muted">{label}</span>
+        <span className="min-w-0 break-words text-[15px] font-bold text-navy">{value}</span>
+      </div>
+    );
+  }
   return (
     <button
       type="button"
-      aria-label={label}
+      aria-label={`Copy the ${label.toLowerCase()}`}
       onClick={async () => {
         try {
-          await navigator.clipboard.writeText(text);
+          await navigator.clipboard.writeText(copy);
           setCopied(true);
           setTimeout(() => setCopied(false), 1500);
         } catch {
-          window.prompt("Copy this:", text);
+          window.prompt("Copy this:", copy);
         }
       }}
-      className={cls("h-11 shrink-0 rounded-full px-4 text-sm font-bold", className)}
+      className="flex w-full items-center gap-2 text-left"
     >
-      {copied ? "Copied" : "Copy"}
+      <span className="w-[82px] shrink-0 whitespace-nowrap text-xs text-muted">{label}</span>
+      <span
+        className={cls(
+          "flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border px-2.5 transition-colors",
+          copied ? "border-go-dark bg-mint-soft" : "border-dashed border-royal/50 bg-royal-soft",
+        )}
+      >
+        <span className="min-w-0 break-words text-sm font-bold leading-snug tracking-tight text-navy">{value}</span>
+        <span className={cls("shrink-0 text-xs font-bold", copied ? "text-mint-dark" : "text-royal")} role="status">
+          {copied ? "Copied" : "Copy"}
+        </span>
+      </span>
     </button>
   );
 }
 
-/** Amount, note and the ways to pay. `method` is remembered so "I've sent it" can say how. */
+/** Who to pay, how much and the memo in one card, then the ways to pay. `method` is remembered so the confirm button can say how. */
 function PayCard({ p, setMethod }: { p: MyPayment; setMethod: (m: PayMethod) => void }) {
-  const { venmo, cashapp, zelle, zelleName } = p.payout;
+  const { venmo, cashapp, zelleEmail, zellePhone, zelleName } = p.payout;
+  const zelle = zellePhone ?? zelleEmail;
   const [zelleOpen, setZelleOpen] = useState(false);
-  const button = "flex h-[52px] w-full items-center justify-center rounded-full text-base font-bold text-white";
+  const [copied, setCopied] = useState(false);
+  const button = "flex h-[52px] w-full items-center justify-center whitespace-nowrap rounded-full text-base font-bold text-white";
   return (
-    <Card className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-black text-navy">To pay</h2>
-        <span className="tabular text-3xl font-black text-navy">{money(p.amountCents)}</span>
-      </div>
-      <div className="flex items-center justify-between gap-3 rounded-2xl bg-lime-soft px-3.5 py-3">
-        <div>
-          <p className="text-xs text-ink">Put this in the note</p>
-          <p className="text-2xl font-black text-navy">{p.note}</p>
+    <div className="space-y-3">
+      <Card>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-black text-navy">Payment Details</h2>
+          <span className="tabular text-3xl font-black text-navy">{money(p.amountCents)}</span>
         </div>
-        <Copy text={p.note} label="Copy the note" className="bg-white text-navy" />
-      </div>
-      {venmo && (
-        <div>
-          <a href={venmoLink(venmo, p.amountCents, p.note)} target="_blank" rel="noreferrer" onClick={() => setMethod("venmo")} className={cls(button, "bg-[#0070d8]")}>
-            Pay with Venmo
-          </a>
-          <p className="mt-1.5 text-center text-xs text-muted">Amount and note are filled in for you · @{venmo}</p>
+        <div className="mt-2 space-y-1.5">
+          {zelleName && <Detail label="Name" value={zelleName} />}
+          {zelleEmail && <Detail label="Email" value={zelleEmail} copy={zelleEmail} />}
+          {zellePhone && <Detail label="Phone number" value={formatPhone(zellePhone)} copy={zellePhone} />}
+          <Detail label="Memo" value={p.note} copy={p.note} />
         </div>
-      )}
-      {zelle && (
+        {!hasPayout(p.payout) && <p className="mt-2 text-sm text-muted">Ask {p.organizerName} where to send it.</p>}
+      </Card>
+      {(venmo || zelle) && (
         <div>
-          {/* Zelle has no link: it lives in each bank's app. The button copies who to pay and says what to do next. */}
-          <button
-            type="button"
-            aria-expanded={zelleOpen}
-            onClick={() => {
-              setMethod("zelle");
-              setZelleOpen(!zelleOpen);
-              if (!zelleOpen) navigator.clipboard?.writeText(zelle).catch(() => {});
-            }}
-            className={cls(button, "bg-[#6d1ed4]")}
-          >
-            Pay with Zelle
-          </button>
-          {zelleOpen && (
-            <div className="mt-3 rounded-2xl bg-canvas p-3.5">
-              <p className="text-sm text-ink">
-                Open your bank's app, choose Zelle, and send {money(p.amountCents)} to this {zelle.includes("@") ? "email" : "number"}. Put{" "}
-                <b className="whitespace-nowrap text-navy">{p.note}</b> in the memo.
-              </p>
-              <div className="mt-2 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="break-all text-sm font-bold text-navy">{zelle.startsWith("+") ? formatPhone(zelle) : zelle}</p>
-                  {zelleName && <p className="text-xs text-muted">{zelleName}</p>}
-                </div>
-                <Copy text={zelle} label="Copy the Zelle address" className="bg-royal-soft text-royal" />
-              </div>
-            </div>
+          <div className="flex gap-2.5">
+            {venmo && (
+              <a href={venmoLink(venmo, p.amountCents, p.note)} target="_blank" rel="noreferrer" onClick={() => setMethod("venmo")} className={cls(button, "bg-[#0070d8]")}>
+                Pay with Venmo
+              </a>
+            )}
+            {/* Zelle has no link: it lives in each bank's app. The button copies who to pay and says what to do next. */}
+            {zelle && (
+              <button
+                type="button"
+                onClick={async () => {
+                  setMethod("zelle");
+                  setZelleOpen(true);
+                  setCopied(await navigator.clipboard.writeText(zelle).then(() => true, () => false));
+                }}
+                className={cls(button, "bg-[#6d1ed4]")}
+              >
+                Pay with Zelle
+              </button>
+            )}
+          </div>
+          {zelleOpen ? (
+            // Plain text, not a box: this is what to do, not something to copy.
+            <p className="mt-2 px-1 text-center text-sm text-ink" role="status">
+              {copied && <b className="block text-mint-dark">{zellePhone ? "Phone number" : "Email"} copied</b>}
+              Open your bank's app and send {money(p.amountCents)} with Zelle.
+            </p>
+          ) : (
+            venmo && <p className="mt-2 text-center text-xs text-muted">Venmo opens with the amount and memo filled in · @{venmo}</p>
           )}
         </div>
       )}
       {cashapp && (
-        <div className="border-t border-line pt-4">
+        <div>
           <a
             href={cashAppLink(cashapp, p.amountCents)}
             target="_blank"
             rel="noreferrer"
             onClick={() => {
               setMethod("cashapp");
-              // Cash App links can't carry the note, so have it ready to paste.
+              // Cash App links can't carry the memo, so have it ready to paste.
               navigator.clipboard?.writeText(p.note).catch(() => {});
             }}
-            className={"flex h-11 w-full items-center justify-center rounded-full border border-line-strong text-sm font-bold text-navy"}
+            className="flex h-11 w-full items-center justify-center rounded-full border border-line-strong bg-white text-sm font-bold text-navy"
           >
             Pay with Cash App
           </a>
-          <p className="mt-1.5 text-center text-xs text-muted">Amount is filled in. Paste the note · ${cashapp}</p>
+          <p className="mt-1.5 text-center text-xs text-muted">Amount is filled in. Paste the memo · ${cashapp}</p>
         </div>
       )}
-      {!hasPayout(p.payout) && <p className="text-sm text-muted">Ask {p.organizerName} where to send it.</p>}
-    </Card>
+    </div>
   );
 }
 
@@ -126,8 +143,8 @@ function usePay(d: SessionDetail, run: Run) {
 export function PayScreen({ d, p, run, busyKey }: { d: SessionDetail; p: MyPayment; run: Run; busyKey: string | null }) {
   const { setMethod, send } = usePay(d, run);
   return (
-    <div className="space-y-4 pb-28">
-      <p className="px-1 text-xl font-black text-navy">You're in. Pay to open the session.</p>
+    <div className="space-y-3 pb-28">
+      <p className="px-1 text-lg font-black text-navy">You're in. Pay to open the session.</p>
       <PayCard p={p} setMethod={setMethod} />
       <div className="text-center">
         <Button variant="subtle" size="sm" busy={busyKey === "leave"} onClick={() => run("leave", () => Api.leave(d.id))}>
@@ -138,7 +155,7 @@ export function PayScreen({ d, p, run, busyKey }: { d: SessionDetail; p: MyPayme
         <div className="mx-auto max-w-3xl">
           <p className="mb-2 text-center text-xs text-muted">Paid? Tell {p.organizerName} so you can open the session.</p>
           <Button className="w-full" size="lg" busy={busyKey === "pay-sent"} onClick={send}>
-            I've sent it
+            Confirm Payment 💸
           </Button>
         </div>
       </div>
@@ -167,7 +184,7 @@ export function MyPaymentCard({ d, p, run, busyKey }: { d: SessionDetail; p: MyP
           <>
             <PayCard p={p} setMethod={setMethod} />
             <Button className="w-full" size="lg" busy={busyKey === "pay-sent"} onClick={send}>
-              I've sent it
+              Confirm Payment 💸
             </Button>
           </>
         )}

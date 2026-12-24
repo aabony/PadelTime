@@ -151,7 +151,7 @@ export const gameSessions = sqliteTable(
     /** What the night costs, in cents (src/shared/payments.ts); null = free, or no separate price. */
     priceCents: integer("price_cents"),
     priceWomenCents: integer("price_women_cents"),
-    priceNewbieCents: integer("price_newbie_cents"),
+    // price_newbie_cents is in the table too, no longer used: there are two prices, men and women.
     status: text("status").notNull().default("draft"),
     inviteCode: text("invite_code").notNull().unique(),
     createdBy: text("created_by")
@@ -313,7 +313,7 @@ export const payments = sqliteTable(
     userId: text("user_id"),
     /** The player's name, kept for when they're no longer on the roster. */
     name: text("name").notNull(),
-    /** "BH-7K2Q": one per player and night. Not shown for now; the payment note is the night's (see paymentNote). */
+    /** "BH-7K2Q": one per player and night. Not shown: the memo carries the player's name instead (see paymentNote). */
     code: text("code").notNull(),
     /** unpaid | sent | confirmed | refunded */
     status: text("status").notNull().default("unpaid"),
@@ -337,7 +337,8 @@ export const payoutDetails = sqliteTable("payout_details", {
   userId: text("user_id").primaryKey(),
   venmo: text("venmo"),
   cashapp: text("cashapp"),
-  zelle: text("zelle"),
+  zelleEmail: text("zelle"),
+  zellePhone: text("zelle_phone"),
   zelleName: text("zelle_name"),
   updatedAt: integer("updated_at").notNull(),
 });

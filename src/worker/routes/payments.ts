@@ -5,7 +5,7 @@ import { loadPlayers, loadSession } from "../lib/detail";
 import type { DB, SessionRow } from "../lib/detail";
 import { ensureMine, ensurePayments, loadPayments, owes, payoutOf, viewOf } from "../lib/payments";
 import { alreadySent, candidatesFor, sendToPlayers, timeZoneOf, whatsappConfigured } from "../lib/whatsapp";
-import { hasPayout, normalizeCents, parsePayMethod, paymentNote, validatePayout } from "../../shared/payments";
+import { hasPayout, parsePayMethod, paymentNote, validatePayout } from "../../shared/payments";
 import type { PaymentRow, PaymentsSummary } from "../../shared/payments";
 import { reminderTargets } from "../../shared/whatsapp";
 import { now } from "../lib/util";
@@ -79,7 +79,7 @@ async function managed(db: DB, u: AuthedUser | null, id: string): Promise<Manage
 }
 
 /** Everyone with a place, then anyone who paid and left. */
-async function listFor(db: DB, session: SessionRow): Promise<(PaymentRow & { playerId: string })[]> {
+async function listFor(db: DB, session: SessionRow, timeZone: string): Promise<(PaymentRow & { playerId: string })[]> {
   const roster = await loadPlayers(db, session.id);
   const playing = roster.filter(owes);
   const byPlayer = await ensurePayments(db, session, roster, playing);
@@ -88,7 +88,7 @@ async function listFor(db: DB, session: SessionRow): Promise<(PaymentRow & { pla
     playerId: r.playerId,
     name: player?.name ?? r.name,
     ...viewOf(session, r, player),
-    custom: r.customCents != null,
+    note: paymentNote(player?.name ?? r.name, session.startsAt, timeZone),
     method: parsePayMethod(r.method),
     left,
   });
@@ -113,11 +113,10 @@ paymentRoutes.get("/sessions/:id/payments", async (c) => {
   if ("error" in m) return c.json({ error: m.error }, m.status);
   const { session } = m;
   if (session.priceCents == null) return c.json({ error: "This night is free" }, 400);
-  const list = await listFor(db, session);
+  const list = await listFor(db, session, timeZoneOf(c.env));
   const targets = await unpaidTargets(db, session, list, false);
   const summary: PaymentsSummary = {
     payments: list.map(({ playerId: _, ...p }) => p),
-    note: paymentNote(session.startsAt, timeZoneOf(c.env)),
     payoutReady: hasPayout(await payoutOf(db, session.createdBy)),
     payoutMine: session.createdBy === u!.id,
     whatsapp: whatsappConfigured(c.env),
@@ -136,7 +135,7 @@ paymentRoutes.patch("/sessions/:id/payments/:pid", async (c) => {
   const { session } = m;
   const row = (await loadPayments(db, session.id)).find((r) => r.id === c.req.param("pid"));
   if (!row) return c.json({ error: "Payment not found" }, 404);
-  const body = (await c.req.json().catch(() => ({}))) as { action?: string; cents?: unknown };
+  const body = (await c.req.json().catch(() => ({}))) as { action?: string };
   const set = (changes: Partial<typeof payments.$inferInsert>, from: string[]) =>
     db
       .update(payments)
@@ -161,14 +160,6 @@ paymentRoutes.patch("/sessions/:id/payments/:pid", async (c) => {
     case "refund":
       await set({ status: "refunded" }, ["sent", "confirmed"]);
       break;
-    // This player's own price: 0 plays free, null goes back to the night's price.
-    case "price": {
-      const cents = body.cents === null ? null : normalizeCents(body.cents);
-      if (body.cents !== null && cents == null) return c.json({ error: "Enter a price in dollars" }, 400);
-      if (row.status !== "unpaid") return c.json({ error: "They've already paid. Undo that first to change the price." }, 400);
-      await set({ customCents: cents }, ["unpaid"]);
-      break;
-    }
     default:
       return c.json({ error: "Unknown action" }, 400);
   }
@@ -184,6 +175,6 @@ paymentRoutes.post("/sessions/:id/payments/remind", async (c) => {
   if (session.status === "cancelled") return c.json({ error: "This night was cancelled" }, 400);
   if (!whatsappConfigured(c.env)) return c.json({ error: "WhatsApp isn't connected yet" }, 400);
   const body = (await c.req.json().catch(() => ({}))) as { again?: boolean };
-  const { send } = await unpaidTargets(db, session, await listFor(db, session), body.again === true);
+  const { send } = await unpaidTargets(db, session, await listFor(db, session, timeZoneOf(c.env)), body.again === true);
   return c.json(await sendToPlayers(c.env, db, session, "payment_reminder", send, new URL(c.req.url).origin));
 });
