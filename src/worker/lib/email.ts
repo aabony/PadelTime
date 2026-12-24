@@ -1,4 +1,5 @@
 import type { Env } from "../env";
+import { codeBox, emailPage, heading, paragraph, smallPrint } from "./emailLayout";
 
 /** How long one attempt may take before it's abandoned and retried. */
 const ATTEMPT_TIMEOUT_MS = 8000;
@@ -40,6 +41,41 @@ function providersFor(env: Env): Provider[] {
   return list;
 }
 
+/** Why a code is being emailed: to sign in, or to confirm an address someone added to their profile. */
+export type CodeUse = "sign-in" | "confirm-email";
+
+const CODE_COPY: Record<CodeUse, { title: string; intro: string; ignore: string; reason: string }> = {
+  "sign-in": {
+    title: "Your sign-in code",
+    intro: "Type this into BH Padel to sign in.",
+    ignore: "If you didn't ask to sign in, you can ignore this email.",
+    reason: "You got this because someone entered this address to sign in.",
+  },
+  "confirm-email": {
+    title: "Confirm your email",
+    intro: "Type this code into BH Padel to add this email to your profile. You can then sign in with it too.",
+    ignore: "If you didn't add this email, you can ignore this message.",
+    reason: "You got this because someone added this address to a BH Padel profile.",
+  },
+};
+
+/** Subject, plain text and HTML of a code email. The code comes first in the subject, so it shows in a notification. */
+export function codeEmail(code: string, use: CodeUse, appUrl: string) {
+  const copy = CODE_COPY[use];
+  const safety = `It works for 10 minutes. Never share it: we'll never ask you for it. ${copy.ignore}`;
+  return {
+    subject: `${code} is your BH Padel code`,
+    text: `Your BH Padel code is ${code}.\n\n${copy.intro}\n\n${safety}\n\nBH Padel, Miami\n${appUrl}`,
+    html: emailPage({
+      appUrl,
+      title: copy.title,
+      preview: `Your BH Padel code is ${code}. It works for 10 minutes.`,
+      body: heading(copy.title) + paragraph(copy.intro) + codeBox(code) + smallPrint(safety),
+      reason: copy.reason,
+    }),
+  };
+}
+
 // Transactional email over HTTPS (no SMTP needed on Workers).
 // Without an API key (local dev) the code is logged instead — pair with
 // DEV_MODE=1 and GET /api/dev/otp for automated tests.
@@ -48,23 +84,13 @@ function providersFor(env: Env): Provider[] {
 // and network failures are retried with a short backoff. If the first service
 // still won't take it (down, daily limit, no credit), the next one gets it.
 // Runs in the background (see makeAuth), so the person isn't kept waiting.
-export async function sendOtpEmail(env: Env, email: string, otp: string, fetcher: typeof fetch = fetch): Promise<void> {
+export async function sendOtpEmail(env: Env, email: string, otp: string, use: CodeUse = "sign-in", fetcher: typeof fetch = fetch): Promise<void> {
   const providers = providersFor(env);
   if (providers.length === 0) {
     console.log(`[dev] sign-in code for ${email}: ${otp}`);
     return;
   }
-  const message = {
-    to: [email],
-    subject: `${otp} is your BH Padel code`,
-    text: `Your BH Padel code is ${otp}. It expires in 10 minutes.\n\nIf you didn't request this, you can ignore this email.`,
-    html: `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:0 auto;padding:24px">
-  <p style="font-size:18px;font-weight:800;margin:0 0 16px">BH <span style="color:#2f5bff">Padel</span></p>
-  <p style="font-size:14px;color:#3f3f46;margin:0 0 8px">Your code:</p>
-  <p style="font-size:36px;font-weight:800;letter-spacing:8px;margin:0 0 16px">${otp}</p>
-  <p style="font-size:12px;color:#71717a;margin:0">Expires in 10 minutes. If you didn't request this, ignore this email.</p>
-</div>`,
-  };
+  const message = { to: [email], ...codeEmail(otp, use, env.APP_URL || "https://bhpadel.app") };
   for (const provider of providers) {
     if (await sendVia(provider, message, fetcher)) return;
   }

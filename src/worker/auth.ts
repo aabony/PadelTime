@@ -86,8 +86,8 @@ export function makeAuth(env: Env, origin: string, waitUntil?: (p: Promise<unkno
         // new address and is required: whoever owns an email can sign in with it,
         // and ADMIN_EMAILS makes some of them admins.
         changeEmail: { enabled: true },
-        async sendVerificationOTP({ email, otp }) {
-          await sendOtpEmail(env, email, otp);
+        async sendVerificationOTP({ email, otp, type }) {
+          await sendOtpEmail(env, email, otp, type === "sign-in" ? "sign-in" : "confirm-email");
         },
       }),
     ],
