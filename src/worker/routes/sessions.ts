@@ -15,7 +15,9 @@ import { TEST_BATCH, TEST_PLAYERS, nextTestPlayers } from "../../shared/testPlay
 import { pickReplacement, swapInRound, swapTeamsInRound, waitingToStart } from "../../shared/swap";
 import type { RoundRow } from "../../shared/types";
 import { asInt, newId, now, trimmed } from "../lib/util";
+import { inBackground } from "./context";
 import type { ApiCtx, AuthedUser } from "./context";
+import { emailAboutNight } from "../lib/nightEmails";
 import { notifyOffWaitlist, timeZoneOf } from "../lib/whatsapp";
 import { deleteNightPhotos } from "../lib/nightPhotos";
 import { deletePayments, movePayment, myPayment } from "../lib/payments";
@@ -29,7 +31,7 @@ export async function canManage(db: DB, session: SessionRow, u: AuthedUser | nul
   return u.isAdmin || session.createdBy === u.id || (await isGroupOrganizer(db, session.groupId, u.id));
 }
 
-/** Fill freed confirmed spots from the waitlist, oldest joiners first, and tell them on WhatsApp (in the background). */
+/** Fill freed confirmed spots from the waitlist, oldest joiners first, and tell them on WhatsApp and by email (in the background). */
 async function promoteWaitlist(c: Context<ApiCtx>, db: DB, session: SessionRow): Promise<void> {
   const players = await db
     .select()
@@ -44,15 +46,11 @@ async function promoteWaitlist(c: Context<ApiCtx>, db: DB, session: SessionRow):
   tellOffWaitlist(c, session.id, promoted);
 }
 
-/** WhatsApp "a spot opened up" to players just moved off the waitlist; never holds up the response. */
+/** "A spot opened up" on WhatsApp and by email, to players just moved off the waitlist; never holds up the response. */
 function tellOffWaitlist(c: Context<ApiCtx>, sessionId: string, playerIds: string[]): void {
   if (playerIds.length === 0) return;
-  const work = notifyOffWaitlist(c.env, c.get("db"), sessionId, playerIds, new URL(c.req.url).origin);
-  try {
-    c.executionCtx.waitUntil(work);
-  } catch {
-    // No execution context (tests): let it run on its own.
-  }
+  inBackground(c, notifyOffWaitlist(c.env, c.get("db"), sessionId, playerIds, new URL(c.req.url).origin));
+  inBackground(c, emailAboutNight(c.env, c.get("db"), sessionId, "off_waitlist", playerIds));
 }
 
 sessionRoutes.get("/sessions/:id", async (c) => {

@@ -128,7 +128,7 @@ export function PrivacyPage() {
       <ul>
         <li>To sign you in and keep your account secure.</li>
         <li>To run game nights: spots, waitlists, balanced pairings by level and gender, scores and standings.</li>
-        <li>To send you sign-in codes, game reminders, waitlist updates and payment reminders by text, WhatsApp or email.</li>
+        <li>To send you sign-in codes, game reminders, sign-up confirmations, waitlist updates, and payment reminders and confirmations by text, WhatsApp or email.</li>
         <li>To fix problems and improve the app.</li>
       </ul>
 
@@ -145,8 +145,8 @@ export function PrivacyPage() {
       <H>Services we use</H>
       <p>
         We use a few providers that process data on our behalf, only to run {P}: Cloudflare (hosting and database), Twilio
-        (text-message sign-in codes), Meta's WhatsApp Business Platform (WhatsApp reminders) and Nightmail and Resend (email sign-in
-        codes). Each handles your data under its own privacy terms. We may also share information if the law requires it.
+        (text-message sign-in codes), Meta's WhatsApp Business Platform (WhatsApp reminders) and Nightmail and Resend (emailed
+        codes and game emails). Each handles your data under its own privacy terms. We may also share information if the law requires it.
       </p>
 
       <H>How long we keep it</H>

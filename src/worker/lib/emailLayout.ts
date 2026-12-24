@@ -25,6 +25,20 @@ export const codeBox = (code: string): string =>
 <td align="center" bgcolor="${COLOR.lime}" style="background-color:${COLOR.lime};border-radius:16px;padding:22px 8px 22px 16px;font-family:${FONT};font-size:42px;line-height:48px;font-weight:800;letter-spacing:8px;color:${COLOR.navy}">${escapeHtml(code)}</td>
 </tr></table>`;
 
+/** What a night's email is about, as label and value rows. */
+export const factList = (rows: [label: string, value: string][]): string =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">${rows
+    .map(([label, value]) => {
+      const cell = `padding:11px 0;border-top:1px solid ${COLOR.line};font-family:${FONT};font-size:15px;line-height:22px`;
+      return `<tr><td width="72" valign="top" style="${cell};color:${COLOR.help}">${escapeHtml(label)}</td><td valign="top" style="${cell};font-weight:700;color:${COLOR.navy}">${escapeHtml(value)}</td></tr>`;
+    })
+    .join("")}</table>`;
+
+export const button = (label: string, href: string): string =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px"><tr>
+<td align="center" bgcolor="${COLOR.royal}" style="background-color:${COLOR.royal};border-radius:14px"><a href="${escapeHtml(href)}" style="display:block;padding:15px;font-family:${FONT};font-size:16px;line-height:22px;font-weight:700;color:#ffffff;text-decoration:none">${escapeHtml(label)}</a></td>
+</tr></table>`;
+
 export interface EmailPage {
   /** The app's public address, for the header picture and links. */
   appUrl: string;
