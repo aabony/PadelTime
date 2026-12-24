@@ -1,44 +1,54 @@
 import type { DB } from "./detail";
 import { loadPlayers, loadRounds, loadSessionByCode } from "./detail";
 import { computeStandings, computeTeamStandings } from "../../shared/standings";
-import { formatMeta } from "../../shared/formatMeta";
+import { whenText } from "../../shared/whatsapp";
 
 // Link previews (WhatsApp, iMessage, Slack…) read the HTML, not the app, so
 // the Worker rewrites the SPA shell's <title>/og:* tags for shared links:
-// the invite link reads as "<session> · sign up", or the final standings once it's over.
+// the invite link reads as the night's name, when and where, or the final standings once it's over.
 export interface PageMeta {
   title: string;
   description: string;
 }
 
-export async function previewFor(db: DB, code: string): Promise<PageMeta | null> {
+/** What someone needs to decide from a chat: when, where, what it's like, and whether to hurry. */
+export function inviteText(
+  night: { startsAt: number | null; venue: string | null; maxPlayers: number; fixedTeams: boolean; mixedPairs: boolean; status: string },
+  inCount: number,
+  timeZone: string,
+): string {
+  const when = night.startsAt == null ? null : whenText(night.startsAt, timeZone);
+  const whenWhere = when && night.venue ? `${when}, ${night.venue}` : (when ?? night.venue);
+  const left = Math.max(0, night.maxPlayers - inCount);
+  // Only say how full it is once that helps: "0 of 64 in" puts people off.
+  const spots =
+    left === 0 ? "Full, but you can join the waitlist" : left <= night.maxPlayers / 4 ? `Only ${left} spot${left === 1 ? "" : "s"} left` : inCount >= 8 ? `${inCount} people are in` : null;
+  const play = night.fixedTeams ? "Same partner all night" : night.mixedPairs ? "A new partner every game, one woman and one man per team" : "A new partner every game";
+  const go = night.status === "active" ? "We're playing now, so come join the next round" : left === 0 ? null : "Tap to save your spot";
+  return [whenWhere, play, spots, go]
+    .filter(Boolean)
+    .map((x) => `${x}.`)
+    .join(" ");
+}
+
+export async function previewFor(db: DB, code: string, timeZone = "America/New_York"): Promise<PageMeta | null> {
   const loaded = await loadSessionByCode(db, code);
   if (!loaded) return null;
   const { session } = loaded;
   const players = await loadPlayers(db, session.id);
   const rounds = await loadRounds(db, session.id);
-  const format = formatMeta(session.format);
   const standings = (session.fixedTeams ? computeTeamStandings(players, rounds) : computeStandings(players, rounds)).filter((s) => s.ranked);
   const podium = standings
     .slice(0, 3)
     .map((s, i) => `${["🥇", "🥈", "🥉"][i]} ${s.name} ${s.points}`)
     .join(" · ");
   const inCount = players.filter((p) => p.status === "confirmed" || p.status === "checked_in").length;
-  const current = rounds[rounds.length - 1];
 
   if (session.status === "complete") {
-    return { title: `${session.name} · final standings`, description: podium || "Session finished." };
+    return { title: `${session.name} · final standings`, description: podium || "This night is over." };
   }
   if (session.status === "cancelled") {
-    return { title: session.name, description: "This session was cancelled." };
+    return { title: session.name, description: "This night was cancelled." };
   }
-  const bits = [
-    `${format.name} · ${session.pointsPerMatch}-point games`,
-    session.mixedPairs ? "mixed pairs" : null,
-    session.fixedTeams ? "fixed teams" : null,
-    session.venue,
-    `${inCount}/${session.maxPlayers} players in`,
-    session.status === "active" ? `round ${current?.number ?? 1} on court — join and you're dealt in next round` : "tap to sign up",
-  ].filter(Boolean);
-  return { title: `${session.name} · sign up`, description: bits.join(" · ") };
+  return { title: session.name, description: inviteText(session, inCount, timeZone) };
 }
