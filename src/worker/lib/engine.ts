@@ -38,7 +38,7 @@ export async function generateNextRound(
   const { coached, pools, newbies } = beginnerCourtState(session, players);
   const setAside = coached || pools;
   const tagged = new Set(newbies);
-  const eligible = players.filter((p) => p.status === "checked_in" && !(setAside && tagged.has(p.id))).map((p) => p.id);
+  const drawn = players.filter((p) => p.status === "checked_in" && !(setAside && tagged.has(p.id)));
   const levels: Record<string, number> = {};
   const genders: Record<string, "woman" | "man"> = {};
   for (const p of players) {
@@ -47,12 +47,18 @@ export async function generateNextRound(
     if (level != null) levels[p.id] = level;
     if (p.gender === "woman" || p.gender === "man") genders[p.id] = p.gender;
   }
+  const played = await loadRounds(db, session.id);
+  const latest = played[played.length - 1];
+  const roundNumber = (latest?.number ?? 0) + 1;
+  // Taking this round off: not dealt in, and it counts as their sit-out like anyone else's.
+  // (Unless there'd be no game without them.)
+  const off = drawn.filter((p) => p.awayRound === roundNumber).map((p) => p.id);
+  const away = drawn.length - off.length >= format.minPlayers ? off : [];
+  const eligible = drawn.map((p) => p.id).filter((id) => !away.includes(id));
   if (eligible.length < format.minPlayers) {
     return { error: `${format.name} needs at least ${format.minPlayers} checked-in players (currently ${eligible.length}).` };
   }
 
-  const played = await loadRounds(db, session.id);
-  const latest = played[played.length - 1];
   if (latest && !latest.complete && !opts.force) {
     return { error: "The current round still has unconfirmed scores. Confirm them first, or force-generate." };
   }
@@ -72,7 +78,6 @@ export async function generateNextRound(
     computeStandings(players.map((p) => ({ id: p.id, name: p.id })), setAside ? poolRounds(played, "ladder", beginnerCourt) : played),
   ).filter((r) => r.played > 0);
 
-  const roundNumber = (latest?.number ?? 0) + 1;
   const ctx: EngineContext = {
     players: eligible,
     courts: session.courts,
@@ -110,7 +115,7 @@ export async function generateNextRound(
     id: roundId,
     sessionId: session.id,
     number: ctx.roundNumber,
-    byesJson: JSON.stringify(plan.byes),
+    byesJson: JSON.stringify([...plan.byes, ...away]),
     track: "main",
     createdAt: ts,
   });

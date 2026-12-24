@@ -196,6 +196,8 @@ export const sessionPlayers = sqliteTable(
     partnerId: text("partner_id"),
     /** Organizer-tagged newbie: plays on the beginner court when the session has one. Organizer-only. */
     newbie: integer("newbie", { mode: "boolean" }).notNull().default(false),
+    /** The round they're sitting out by choice (a break); they're back in for the one after. */
+    awayRound: integer("away_round"),
   },
   (t) => [
     index("ix_sp_session").on(t.sessionId),

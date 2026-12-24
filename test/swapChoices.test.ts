@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { courtBoard } from "../src/shared/courtBoard";
-import { onCourtNow, swapChoices } from "../src/shared/swapChoices";
+import { onCourtNow, suggestSwap, swapChoices, teamSwapChoices } from "../src/shared/swapChoices";
 import type { MatchRow, RoundRow } from "../src/shared/types";
 
 const T0 = 1_000_000;
@@ -67,5 +67,56 @@ describe("swap choices", () => {
     const mixed = swapChoices({ rounds: [g1, g2], round: g2, game: g2.matches[0], out: "i", here: [], now: t, genders, mixedPairs: true });
     expect(mixed[0].ids[0]).toBe("f");
     expect(mixed[1].sameGender).toBe(false);
+  });
+});
+
+describe("who the app suggests", () => {
+  // Round 1 done: i sat, everyone else played. Round 2 (court 1) is up next: "a" isn't back yet.
+  const g1 = round(1, T0, [game(1, "abcd", T0 + 10 * MIN), game(2, "efgh", T0 + 10 * MIN)], ["i", "j"]);
+  const g2 = round(2, T0 + 5 * MIN, [game(1, "acij")], ["b", "d", "e", "k"]);
+  const at = T0 + 12 * MIN;
+  const level = () => 8;
+  const pick = (o: Partial<Parameters<typeof swapChoices>[0]>, perGame: (id: string) => number = level) => {
+    const choices = swapChoices({ rounds: [g1, g2], round: g2, game: g2.matches[0], out: "a", here: [], now: at, ...o });
+    return suggestSwap(choices, { mate: "c", rounds: [g1, g2], perGame, out: "a" })?.ids[0];
+  };
+
+  it("puts on whoever has played least", () => {
+    expect(pick({})).toBe("k");
+  });
+
+  it("never suggests someone taking the round off, but still lists them, last", () => {
+    expect(pick({ away: new Set(["k"]) })).not.toBe("k");
+    const ready = swapChoices({ rounds: [g1, g2], round: g2, game: g2.matches[0], out: "a", here: [], now: at, away: new Set(["k"]) }).filter((c) => c.group === "ready");
+    expect(ready.at(-1)).toMatchObject({ ids: ["k"], away: true });
+  });
+
+  it("with games and rest equal, avoids a repeat partner, then picks the closest level of play", () => {
+    // d already partnered c in round 1; b and e haven't. e plays closer to a.
+    const points: Record<string, number> = { a: 9, b: 4, d: 9, e: 8 };
+    expect(pick({ away: new Set(["k"]) }, (id) => points[id] ?? -1)).toBe("e");
+  });
+
+  it("mixed pairs: a player of the same gender comes on first", () => {
+    const genders = { a: "woman", b: "man", d: "woman", e: "man", k: "man" };
+    expect(pick({ genders, mixedPairs: true })).toBe("d");
+  });
+
+  it("falls back to someone still playing, and to nobody when only trades are left", () => {
+    const live = round(1, T0, [game(1, "abcd")]);
+    const next = round(2, T0 + 5 * MIN, [game(1, "abxy")], ["c", "d"]);
+    const some = swapChoices({ rounds: [live, next], round: next, game: next.matches[0], out: "x", here: [], now: at });
+    expect(suggestSwap(some, { rounds: [live, next], perGame: level, out: "x" })?.group).toBe("busy");
+    const full = round(1, T0, [game(1, "abcd"), game(2, "efgh")]);
+    const none = swapChoices({ rounds: [full], round: full, game: full.matches[0], out: "a", here: [], now: at });
+    expect(none.length).toBe(4);
+    expect(suggestSwap(none, { rounds: [full], perGame: level, out: "a" })).toBeNull();
+  });
+
+  it("teams that stay together are offered as teams, once each", () => {
+    const t1 = round(1, T0, [game(1, "abcd"), game(2, "efgh")], ["i", "j", "k"]);
+    const partners = new Map(["ab", "cd", "ef", "gh", "ij"].flatMap(([x, y]) => [[x, y], [y, x]] as [string, string][]));
+    const teams = teamSwapChoices({ rounds: [t1], round: t1, game: t1.matches[0], here: [], partners, now: at });
+    expect(teams.map((c) => [c.group, [...c.ids].sort().join("")])).toEqual([["ready", "ij"], ["trade", "ef"], ["trade", "gh"]]);
   });
 });
