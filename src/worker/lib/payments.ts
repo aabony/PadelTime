@@ -87,7 +87,6 @@ export async function payoutOf(db: DB, userId: string): Promise<PayoutDetails> {
   const phoneAsEmail = row.zelleEmail?.startsWith("+") ? row.zelleEmail : null;
   return {
     venmo: row.venmo,
-    cashapp: row.cashapp,
     zelleEmail: phoneAsEmail ? null : row.zelleEmail,
     zellePhone: row.zellePhone ?? phoneAsEmail,
     zelleName: row.zelleName,

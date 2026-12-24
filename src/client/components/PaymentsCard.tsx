@@ -111,10 +111,10 @@ export function PaymentsCard({ d }: { d: SessionDetail }) {
           <p className="font-semibold text-amber-dark">Players can't see where to send the money yet.</p>
           {data.payoutMine ? (
             <Link to={`/app/payout?next=${encodeURIComponent(`/app/sessions/${d.id}`)}`} className="mt-1 inline-flex min-h-11 items-center font-bold text-royal">
-              Add your Venmo, Cash App or Zelle
+              Add your Venmo or Zelle
             </Link>
           ) : (
-            <p className="mt-1 text-xs text-muted">Whoever created this night needs to add their Venmo, Cash App or Zelle.</p>
+            <p className="mt-1 text-xs text-muted">Whoever created this night needs to add their Venmo or Zelle.</p>
           )}
         </div>
       )}
