@@ -9,13 +9,29 @@ import { LevelToggle } from "./LevelSelect";
 import { PlayerFace } from "./PlayerArt";
 import { Modal } from "./ui";
 
-/** Woman or man, small, beside the photo. The organizer sees "?" when it isn't set, since it decides pairs and price. */
-export function GenderMark({ gender, askIfMissing = false }: { gender: Gender | null; askIfMissing?: boolean }) {
-  const meta = genderMeta(gender);
-  if (!meta && !askIfMissing) return null;
+/**
+ * The small man or woman beside the photo. When it isn't set, the organizer gets an amber "?" to tap,
+ * because it decides mixed pairs and what the player pays. Everyone else sees a gap, so names line up.
+ */
+export function GenderMark({ gender, name, onSet }: { gender: Gender | null; name: string; onSet?: () => void }) {
+  const label = genderMeta(gender)?.label;
   return (
-    <span className="-ml-1 flex w-5 shrink-0 justify-center text-sm font-bold leading-none text-muted" title={meta?.label ?? "Woman or man not set"}>
-      {meta ? <PlayerFace gender={meta.value} label={meta.label} /> : <span aria-label="Woman or man not set">?</span>}
+    <span className="-ml-1 flex w-5 shrink-0 justify-center text-sm leading-none" title={label}>
+      {gender ? (
+        <PlayerFace gender={gender} label={label} />
+      ) : (
+        onSet && (
+          <button
+            type="button"
+            aria-label={`Set gender for ${name}`}
+            title="Gender not set"
+            onClick={onSet}
+            className="relative size-5 rounded-full bg-amber-soft text-xs font-black text-amber-dark after:absolute after:-inset-x-1.5 after:-inset-y-3"
+          >
+            ?
+          </button>
+        )
+      )}
     </span>
   );
 }

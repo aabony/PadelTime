@@ -3,47 +3,6 @@ import type { Gender } from "../../shared/genders";
 import { PlayerFace, PlayerFigure } from "./PlayerArt";
 import { cls } from "./ui";
 
-/** Compact woman / man picker — just the icon (native select: one tap on a phone). */
-export function GenderSelect({
-  value,
-  onChange,
-  busy = false,
-  label = "Gender",
-}: {
-  value: Gender | null;
-  onChange: (gender: Gender | null) => void;
-  busy?: boolean;
-  label?: string;
-}) {
-  const meta = genderMeta(value);
-  return (
-    // Icon-sized: a roster row has room for the name, not for a wide picker. The list itself says Woman / Man.
-    <span className="relative inline-flex shrink-0">
-      <select
-        aria-label={label}
-        title="Woman / man — used for mixed pairs"
-        disabled={busy}
-        value={value ?? ""}
-        onChange={(e) => onChange(e.target.value === "woman" || e.target.value === "man" ? e.target.value : null)}
-        className={cls(
-          "h-7 w-9 appearance-none rounded-full border px-0 text-sm text-transparent outline-none [&>option]:text-ink focus:ring-2 focus:ring-royal/30 disabled:opacity-50",
-          meta ? "border-line bg-canvas" : "border-dashed border-line-strong bg-white",
-        )}
-      >
-        <option value="">Not set</option>
-        {GENDERS.map((g) => (
-          <option key={g.value} value={g.value}>
-            {g.label}
-          </option>
-        ))}
-      </select>
-      <span aria-hidden="true" className={cls("pointer-events-none absolute inset-0 flex items-center justify-center text-sm", meta ? "text-navy" : "text-muted")}>
-        {meta ? <PlayerFace gender={meta.value} /> : "?"}
-      </span>
-    </span>
-  );
-}
-
 export function GenderBadge({ gender, className }: { gender: Gender | null; className?: string }) {
   const meta = genderMeta(gender);
   if (!meta) return null;

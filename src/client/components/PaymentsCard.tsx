@@ -4,7 +4,7 @@ import { Api, usePoll } from "../lib/api";
 import { PAY_METHOD_LABEL, money } from "../../shared/payments";
 import type { PaymentRow, PaymentStatus } from "../../shared/payments";
 import type { SessionDetail } from "../../shared/types";
-import { Badge, Button, Card, ErrorNote, SectionHeader } from "./ui";
+import { Badge, Card, ErrorNote, SectionHeader } from "./ui";
 
 const LOOK: Record<PaymentStatus, { label: string; tone: "rose" | "amber" | "emerald" | "zinc" }> = {
   unpaid: { label: "Not paid", tone: "rose" },
@@ -18,6 +18,18 @@ const LOOK: Record<PaymentStatus, { label: string; tone: "rose" | "amber" | "eme
 const STEP_BACK: Partial<Record<PaymentStatus, string>> = { sent: "Didn't arrive", confirmed: "Undo", refunded: "Undo" };
 
 const total = (rows: PaymentRow[], status: PaymentStatus) => rows.filter((r) => r.status === status).reduce((n, r) => n + r.amountCents, 0);
+
+/** The status and the button beside it are the same size. */
+const PILL = "w-[4.75rem] shrink-0 justify-center";
+
+/** Looks as small as the status beside it, but the tappable area is a full 44px tall. */
+function RowButton({ label, name, busy, onClick }: { label: string; name: string; busy: boolean; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={`${label}: ${name}`} disabled={busy} onClick={onClick} className="group flex min-h-11 shrink-0 items-center disabled:opacity-50">
+      <span className={`inline-flex items-center rounded-full bg-royal py-0.5 text-xs font-bold text-white group-active:bg-royal-dark ${PILL}`}>{label}</span>
+    </button>
+  );
+}
 
 /** Organizer only: who has paid for this night, what's waiting to be checked, and a nudge for the rest. */
 export function PaymentsCard({ d }: { d: SessionDetail }) {
@@ -79,16 +91,12 @@ export function PaymentsCard({ d }: { d: SessionDetail }) {
               </button>
             )}
           </div>
-          <Badge tone={LOOK[r.status].tone}>{LOOK[r.status].label}</Badge>
+          <Badge tone={LOOK[r.status].tone} className={PILL}>{LOOK[r.status].label}</Badge>
           {(r.status === "sent" || r.status === "unpaid") && (
-            <Button variant="secondary" size="sm" className="h-11" aria-label={`Got it from ${r.name}`} busy={busy === r.id} onClick={() => act(r.id, () => Api.paymentAction(d.id, r.id, "confirm"))}>
-              Got it
-            </Button>
+            <RowButton label="Received" name={r.name} busy={busy === r.id} onClick={() => act(r.id, () => Api.paymentAction(d.id, r.id, "confirm"))} />
           )}
           {r.left && r.status === "confirmed" && (
-            <Button variant="secondary" size="sm" className="h-11" aria-label={`Refunded ${r.name}`} busy={busy === r.id} onClick={() => act(r.id, () => Api.paymentAction(d.id, r.id, "refund"))}>
-              Refunded
-            </Button>
+            <RowButton label="Refunded" name={r.name} busy={busy === r.id} onClick={() => act(r.id, () => Api.paymentAction(d.id, r.id, "refund"))} />
           )}
         </li>
       ))}
@@ -103,10 +111,10 @@ export function PaymentsCard({ d }: { d: SessionDetail }) {
           <p className="font-semibold text-amber-dark">Players can't see where to send the money yet.</p>
           {data.payoutMine ? (
             <Link to={`/app/payout?next=${encodeURIComponent(`/app/sessions/${d.id}`)}`} className="mt-1 inline-flex min-h-11 items-center font-bold text-royal">
-              Add your Venmo, Cash App or Zelle
+              Add your Venmo or Zelle
             </Link>
           ) : (
-            <p className="mt-1 text-xs text-muted">Whoever created this night needs to add their Venmo, Cash App or Zelle.</p>
+            <p className="mt-1 text-xs text-muted">Whoever created this night needs to add their Venmo or Zelle.</p>
           )}
         </div>
       )}

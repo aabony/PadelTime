@@ -15,7 +15,7 @@ import { canManage } from "./sessions";
 export const paymentRoutes = new Hono<ApiCtx>();
 
 // ---------------------------------------------------------------------------
-// The organizer's own Venmo, Cash App and Zelle.
+// The organizer's own Venmo and Zelle.
 
 paymentRoutes.get("/me/payout", async (c) => {
   const u = c.get("user");

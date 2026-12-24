@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   STANDARD_PRICES,
-  cashAppLink,
   normalizePrices,
   paymentNote,
   parseDollars,
+  parsePayMethod,
   paymentView,
   priceFor,
   validatePayout,
@@ -63,19 +63,24 @@ describe("paymentNote", () => {
 describe("payment links", () => {
   it("fills in the amount, and the note for Venmo", () => {
     expect(venmoLink("some-name", 2500, "BH Padel 0328")).toBe("https://venmo.com/some-name?txn=pay&audience=private&amount=25&note=BH%20Padel%200328");
-    expect(cashAppLink("somename", 1250)).toBe("https://cash.app/$somename/12.50");
   });
 });
 
 describe("validatePayout", () => {
-  it("accepts names, tags and pasted links", () => {
-    expect(validatePayout({ venmo: "https://venmo.com/u/some-name", cashapp: "$somename", zelleEmail: "sam@example.com", zellePhone: "(512) 555-0100", zelleName: " Sam Test " })).toEqual({
+  it("accepts names and pasted links", () => {
+    expect(validatePayout({ venmo: "https://venmo.com/u/some-name", zelleEmail: "sam@example.com", zellePhone: "(512) 555-0100", zelleName: " Sam Test " })).toEqual({
       ok: true,
-      payout: { venmo: "some-name", cashapp: "somename", zelleEmail: "sam@example.com", zellePhone: "+15125550100", zelleName: "Sam Test" },
+      payout: { venmo: "some-name", zelleEmail: "sam@example.com", zellePhone: "+15125550100", zelleName: "Sam Test" },
     });
-    expect(validatePayout({})).toEqual({ ok: true, payout: { venmo: null, cashapp: null, zelleEmail: null, zellePhone: null, zelleName: null } });
+    expect(validatePayout({})).toEqual({ ok: true, payout: { venmo: null, zelleEmail: null, zellePhone: null, zelleName: null } });
   });
   it("refuses what the links couldn't use", () => {
-    for (const bad of [{ venmo: "a b" }, { cashapp: "$123" }, { zelleEmail: "someone@" }, { zelleEmail: "5125550100" }, { zellePhone: "12" }]) expect(validatePayout(bad).ok).toBe(false);
+    for (const bad of [{ venmo: "a b" }, { zelleEmail: "someone@" }, { zelleEmail: "5125550100" }, { zellePhone: "12" }]) expect(validatePayout(bad).ok).toBe(false);
+  });
+});
+
+describe("ways to pay", () => {
+  it("are Venmo and Zelle only", () => {
+    expect(["venmo", "zelle", "cashapp", null].map(parsePayMethod)).toEqual(["venmo", "zelle", null, null]);
   });
 });

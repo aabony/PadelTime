@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Api, useLoad } from "../lib/api";
-import { cashAppLink, validatePayout, venmoLink } from "../../shared/payments";
+import { validatePayout, venmoLink } from "../../shared/payments";
 import type { PayoutDetails } from "../../shared/payments";
 import { formatPhone } from "../../shared/phone";
 import { Button, Card, ErrorNote, Field, Input, PageSpinner } from "../components/ui";
@@ -22,7 +22,6 @@ function PayoutForm({ initial }: { initial: PayoutDetails }) {
   const [saved, setSaved] = useState(initial);
   const [form, setForm] = useState({
     venmo: initial.venmo ? `@${initial.venmo}` : "",
-    cashapp: initial.cashapp ? `$${initial.cashapp}` : "",
     zelleEmail: initial.zelleEmail ?? "",
     zellePhone: initial.zellePhone ? formatPhone(initial.zellePhone) : "",
     zelleName: initial.zelleName ?? "",
@@ -66,12 +65,11 @@ function PayoutForm({ initial }: { initial: PayoutDetails }) {
     <div className="mx-auto max-w-md space-y-4">
       <div className="px-1">
         <h1 className="text-2xl font-black tracking-tight text-navy">How you get paid</h1>
-        <p className="mt-1 text-sm text-muted">Fill this in once. Every night you create uses it. Leave one blank to hide that button.</p>
+        <p className="mt-1 text-sm text-muted">Fill this in once. Every night you create uses it. Leave Venmo or Zelle blank to hide it.</p>
       </div>
       <Card>
         <form className="space-y-4" onSubmit={submit} noValidate>
           <Field label="Venmo username">{field("venmo", "@username")}</Field>
-          <Field label="Cash App $cashtag">{field("cashapp", "$cashtag")}</Field>
           <Field label="Zelle email">{field("zelleEmail", "name@email.com")}</Field>
           <Field label="Zelle phone number" hint="Fill in the ones your bank has for your Zelle: email, phone, or both.">
             {field("zellePhone", "(305) 555-0100")}
@@ -85,21 +83,14 @@ function PayoutForm({ initial }: { initial: PayoutDetails }) {
           </Button>
         </form>
       </Card>
-      {(saved.venmo || saved.cashapp) && (
+      {saved.venmo && (
         <Card>
-          <h2 className="text-lg font-black text-navy">Check the links</h2>
-          <p className="mt-1 text-sm text-muted">Opens each app with $1 filled in, so you can see it goes to you.</p>
+          <h2 className="text-lg font-black text-navy">Check the link</h2>
+          <p className="mt-1 text-sm text-muted">Opens Venmo with $1 filled in, so you can see it goes to you.</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {saved.venmo && (
-              <a className={test} href={venmoLink(saved.venmo, 100, "BH Padel test")} target="_blank" rel="noreferrer">
-                Test Venmo
-              </a>
-            )}
-            {saved.cashapp && (
-              <a className={test} href={cashAppLink(saved.cashapp, 100)} target="_blank" rel="noreferrer">
-                Test Cash App
-              </a>
-            )}
+            <a className={test} href={venmoLink(saved.venmo, 100, "BH Padel test")} target="_blank" rel="noreferrer">
+              Test Venmo
+            </a>
           </div>
         </Card>
       )}
