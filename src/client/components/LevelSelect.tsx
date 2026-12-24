@@ -3,45 +3,6 @@ import { LEVELS, levelMeta } from "../../shared/levels";
 import { cls } from "./ui";
 
 /**
- * The organizer's level picker for any player (Newbie / Beginner / Intermediate /
- * Advanced). A native select so it's one tap on a phone.
- */
-export function LevelSelect({
-  value,
-  onChange,
-  busy = false,
-  compact = false,
-}: {
-  value: number | null;
-  onChange: (level: number | null) => void;
-  busy?: boolean;
-  /** Short labels (Beg) for tight tables. */
-  compact?: boolean;
-}) {
-  const meta = levelMeta(value);
-  return (
-    <select
-      aria-label="Level"
-      title="Playing level — only you can see this. New plays the beginner court."
-      disabled={busy}
-      value={meta?.value ?? ""}
-      onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
-      className={cls(
-        "h-7 rounded-full border px-2 text-xs font-bold outline-none focus:ring-2 focus:ring-royal/30 disabled:opacity-50",
-        meta ? "border-line bg-canvas text-navy" : "border-dashed border-amber-dark/50 bg-white text-amber-dark",
-      )}
-    >
-      <option value="">{compact ? "— lvl —" : "— level —"}</option>
-      {LEVELS.map((l) => (
-        <option key={l.value} value={l.value}>
-          {compact ? l.short : l.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-/**
  * A player's own level. Two looks:
  * - "list" (the default): one row per level, top to bottom, with what that
  *   level means beside it — for the profile and the join page, where people
