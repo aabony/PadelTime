@@ -112,19 +112,6 @@ export const NEW_TABLES: { migration: string; table: string; statements: string[
   },
   {
     migration: "0024_claims.sql",
-    table: "claim_requests",
-    statements: [
-      "CREATE TABLE IF NOT EXISTS claim_requests (id text PRIMARY KEY NOT NULL, user_id text NOT NULL REFERENCES user(id) ON DELETE CASCADE, name text NOT NULL, phone text NOT NULL, status text NOT NULL DEFAULT 'open', created_at integer NOT NULL, decided_at integer)",
-      "CREATE INDEX IF NOT EXISTS ix_claim_status ON claim_requests (status, user_id)",
-    ],
-  },
-  {
-    migration: "0024_claims.sql",
-    table: "claim_misses",
-    statements: ["CREATE TABLE IF NOT EXISTS claim_misses (user_id text NOT NULL, day text NOT NULL, misses integer NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day))"],
-  },
-  {
-    migration: "0024_claims.sql",
     table: "share_cards",
     statements: [
       "CREATE TABLE IF NOT EXISTS share_cards (session_id text PRIMARY KEY NOT NULL REFERENCES game_sessions(id) ON DELETE CASCADE, data blob NOT NULL, hash text NOT NULL, updated_at integer NOT NULL)",

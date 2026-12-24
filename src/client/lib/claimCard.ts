@@ -26,7 +26,7 @@ function fit(c: CanvasRenderingContext2D, text: string, width: number): string {
 }
 
 export async function drawClaimCard(canvas: HTMLCanvasElement, players: ClaimPlayer[]): Promise<void> {
-  await Promise.all(["900 90px Inter", "800 36px Inter", "600 34px Inter"].map((f) => document.fonts.load(f)));
+  await Promise.all(["900 90px Inter", "800 36px Inter"].map((f) => document.fonts.load(f)));
   const icon = await image("/icon.svg");
   canvas.width = CARD_W;
   canvas.height = CARD_H;
@@ -70,7 +70,7 @@ export async function drawClaimCard(canvas: HTMLCanvasElement, players: ClaimPla
   text("Claim", 54, 300, "900 104px", "#fff", -4);
   text("your", 54, 402, "900 104px", "#fff", -4);
   text("profile", 54, 504, "900 104px", "#fff", -4);
-  text("Find your name", 58, 570, "600 36px", "#fff");
+  text("Count your points", 57, 572, "900 44px", LIME, -1);
 
   // The board
   const x = 470;
