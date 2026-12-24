@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  STANDARD_PRICES,
   cashAppLink,
   normalizePrices,
   paymentNote,
@@ -10,7 +11,7 @@ import {
   venmoLink,
 } from "../src/shared/payments";
 
-const night = { priceCents: 2500, priceWomenCents: 2000, priceNewbieCents: 1000 };
+const night = { priceCents: 2500, priceWomenCents: 2000 };
 
 describe("prices", () => {
   it("reads dollars as typed and refuses anything else", () => {
@@ -19,16 +20,20 @@ describe("prices", () => {
   });
 
   it("drops the other prices when there's no base price", () => {
-    expect(normalizePrices({ priceCents: 0, priceWomenCents: 2000 })).toEqual({ priceCents: null, priceWomenCents: null, priceNewbieCents: null });
-    expect(normalizePrices({ priceCents: 2500, priceWomenCents: "20" })).toEqual({ priceCents: 2500, priceWomenCents: null, priceNewbieCents: null });
+    expect(normalizePrices({ priceCents: 0, priceWomenCents: 2000 })).toEqual({ priceCents: null, priceWomenCents: null });
+    expect(normalizePrices({ priceCents: 2500, priceWomenCents: "20" })).toEqual({ priceCents: 2500, priceWomenCents: null });
   });
 
-  it("charges the newbie price first, then the women's, then everyone's", () => {
-    expect(priceFor(night, { gender: "man", level: 4 })).toBe(2500);
-    expect(priceFor(night, { gender: "woman", level: 4 })).toBe(2000);
-    expect(priceFor(night, { gender: "woman", level: 4, newbie: true })).toBe(1000);
-    expect(priceFor({ ...night, priceNewbieCents: null }, { gender: "man", level: 4, newbie: true })).toBe(2500);
-    expect(priceFor({ priceCents: null, priceWomenCents: null, priceNewbieCents: null }, { gender: "man", level: 4 })).toBeNull();
+  it("charges women the women's price and everyone else the base price", () => {
+    expect(priceFor(night, "man")).toBe(2500);
+    expect(priceFor(night, "woman")).toBe(2000);
+    expect(priceFor(night, null)).toBe(2500);
+    expect(priceFor({ ...night, priceWomenCents: null }, "woman")).toBe(2500);
+    expect(priceFor({ priceCents: null, priceWomenCents: null }, "woman")).toBeNull();
+  });
+
+  it("is $36 for men and $8 for women on a new night", () => {
+    expect([priceFor(STANDARD_PRICES, "man"), priceFor(STANDARD_PRICES, "woman")]).toEqual([3600, 800]);
   });
 });
 
@@ -44,11 +49,14 @@ describe("paymentView", () => {
 });
 
 describe("paymentNote", () => {
-  it("is BH Padel and the night's month and day where it's played", () => {
-    expect(paymentNote(Date.UTC(2027, 2, 28, 23), "America/New_York")).toBe("BH Padel 0328");
+  const NY = "America/New_York";
+  it("is the first name with the last initial, the night's date where it's played, and BH PADEL", () => {
+    expect(paymentNote("Andrew Abony", Date.UTC(2027, 2, 28, 23), NY)).toBe("AndrewA 0328 BH PADEL");
     // 11:11 PM in Miami is already the next day in UTC.
-    expect(paymentNote(Date.UTC(2027, 0, 1, 4, 11), "America/New_York")).toBe("BH Padel 1231");
-    expect(paymentNote(null, "America/New_York")).toBe("BH Padel");
+    expect(paymentNote("Mary Jo smith", Date.UTC(2027, 0, 1, 4, 11), NY)).toBe("MaryS 1231 BH PADEL");
+  });
+  it("copes with a single name and a night without a date", () => {
+    expect(paymentNote("Ann", null, NY)).toBe("Ann BH PADEL");
   });
 });
 

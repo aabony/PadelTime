@@ -8,40 +8,49 @@ import { Button, Card, cls } from "./ui";
 
 type Run = (key: string, fn: () => Promise<unknown>) => Promise<void>;
 
-function Copy({ text, label, className }: { text: string; label: string; className?: string }) {
+/** One line of the payment details. What a player pastes into their bank or Venmo is a box they tap to copy; the rest is plain text. */
+function Detail({ label, value, copy }: { label: string; value: string; copy?: string }) {
   const [copied, setCopied] = useState(false);
+  if (!copy) {
+    return (
+      <div className="flex min-h-9 items-center gap-2 pr-3.5">
+        <span className="w-[82px] shrink-0 text-xs text-muted">{label}</span>
+        <span className="min-w-0 break-words text-[15px] font-bold text-navy">{value}</span>
+      </div>
+    );
+  }
   return (
     <button
       type="button"
-      aria-label={label}
+      aria-label={`Copy the ${label.toLowerCase()}`}
       onClick={async () => {
         try {
-          await navigator.clipboard.writeText(text);
+          await navigator.clipboard.writeText(copy);
           setCopied(true);
           setTimeout(() => setCopied(false), 1500);
         } catch {
-          window.prompt("Copy this:", text);
+          window.prompt("Copy this:", copy);
         }
       }}
-      className={cls("h-11 shrink-0 rounded-full px-4 text-sm font-bold", className)}
+      className="flex w-full items-center gap-2 text-left"
     >
-      {copied ? "Copied" : "Copy"}
+      <span className="w-[82px] shrink-0 whitespace-nowrap text-xs text-muted">{label}</span>
+      <span
+        className={cls(
+          "flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border px-2.5 transition-colors",
+          copied ? "border-go-dark bg-mint-soft" : "border-dashed border-royal/50 bg-royal-soft",
+        )}
+      >
+        <span className="min-w-0 break-words text-sm font-bold leading-snug tracking-tight text-navy">{value}</span>
+        <span className={cls("shrink-0 text-xs font-bold", copied ? "text-mint-dark" : "text-royal")} role="status">
+          {copied ? "Copied" : "Copy"}
+        </span>
+      </span>
     </button>
   );
 }
 
-/** One line of the payment details, with its own copy button. */
-function Detail({ label, value, copy }: { label: string; value: string; copy?: string }) {
-  return (
-    <div className="flex min-h-11 items-center gap-2">
-      <dt className="w-24 shrink-0 whitespace-nowrap text-[13px] text-muted">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words text-[15px] font-bold leading-snug text-navy">{value}</dd>
-      {copy && <Copy text={copy} label={`Copy the ${label.toLowerCase()}`} className="-mr-3 text-royal hover:bg-royal-soft" />}
-    </div>
-  );
-}
-
-/** Who to pay, how much and the memo in one card, then the ways to pay. `method` is remembered so "I've sent it" can say how. */
+/** Who to pay, how much and the memo in one card, then the ways to pay. `method` is remembered so the confirm button can say how. */
 function PayCard({ p, setMethod }: { p: MyPayment; setMethod: (m: PayMethod) => void }) {
   const { venmo, cashapp, zelleEmail, zellePhone, zelleName } = p.payout;
   const zelle = zellePhone ?? zelleEmail;
@@ -55,12 +64,12 @@ function PayCard({ p, setMethod }: { p: MyPayment; setMethod: (m: PayMethod) => 
           <h2 className="text-lg font-black text-navy">Payment Details</h2>
           <span className="tabular text-3xl font-black text-navy">{money(p.amountCents)}</span>
         </div>
-        <dl className="mt-2 divide-y divide-line border-t border-line">
+        <div className="mt-2 space-y-1.5">
           {zelleName && <Detail label="Name" value={zelleName} />}
           {zelleEmail && <Detail label="Email" value={zelleEmail} copy={zelleEmail} />}
           {zellePhone && <Detail label="Phone number" value={formatPhone(zellePhone)} copy={zellePhone} />}
           <Detail label="Memo" value={p.note} copy={p.note} />
-        </dl>
+        </div>
         {!hasPayout(p.payout) && <p className="mt-2 text-sm text-muted">Ask {p.organizerName} where to send it.</p>}
       </Card>
       {(venmo || zelle) && (
@@ -87,9 +96,10 @@ function PayCard({ p, setMethod }: { p: MyPayment; setMethod: (m: PayMethod) => 
             )}
           </div>
           {zelleOpen ? (
-            <p className="mt-3 rounded-2xl bg-white p-3.5 text-sm text-ink" role="status">
-              {copied && <b className="text-navy">{zellePhone ? "Phone number" : "Email"} copied. </b>}
-              Open your bank's app, choose Zelle, and send {money(p.amountCents)} using the details above.
+            // Plain text, not a box: this is what to do, not something to copy.
+            <p className="mt-2 px-1 text-center text-sm text-ink" role="status">
+              {copied && <b className="block text-mint-dark">{zellePhone ? "Phone number" : "Email"} copied</b>}
+              Open your bank's app and send {money(p.amountCents)} with Zelle.
             </p>
           ) : (
             venmo && <p className="mt-2 text-center text-xs text-muted">Venmo opens with the amount and memo filled in · @{venmo}</p>
@@ -145,7 +155,7 @@ export function PayScreen({ d, p, run, busyKey }: { d: SessionDetail; p: MyPayme
         <div className="mx-auto max-w-3xl">
           <p className="mb-2 text-center text-xs text-muted">Paid? Tell {p.organizerName} so you can open the session.</p>
           <Button className="w-full" size="lg" busy={busyKey === "pay-sent"} onClick={send}>
-            I've sent it
+            Confirm Payment 💸
           </Button>
         </div>
       </div>
@@ -174,7 +184,7 @@ export function MyPaymentCard({ d, p, run, busyKey }: { d: SessionDetail; p: MyP
           <>
             <PayCard p={p} setMethod={setMethod} />
             <Button className="w-full" size="lg" busy={busyKey === "pay-sent"} onClick={send}>
-              I've sent it
+              Confirm Payment 💸
             </Button>
           </>
         )}

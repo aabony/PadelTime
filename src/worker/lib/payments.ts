@@ -76,7 +76,7 @@ export const storedStatus = (r: PaymentRecord): StoredPaymentStatus =>
 
 /** Status and amount for a payment, at the night's price for this player. */
 export function viewOf(session: SessionRow, r: PaymentRecord, player: PlayerRow | undefined) {
-  const price = priceFor(session, player ?? { gender: null, level: null }) ?? 0;
+  const price = priceFor(session, player?.gender ?? null) ?? 0;
   return paymentView({ status: storedStatus(r), customCents: r.customCents, paidCents: r.paidCents }, price);
 }
 
@@ -101,7 +101,7 @@ export async function myPayment(db: DB, session: SessionRow, me: PlayerRow | und
   const [organizer] = await db.select({ name: user.name, firstName: user.firstName }).from(user).where(eq(user.id, session.createdBy)).limit(1);
   return {
     ...viewOf(session, row, me),
-    note: paymentNote(session.startsAt, timeZone),
+    note: paymentNote(me.name, session.startsAt, timeZone),
     method: parsePayMethod(row.method),
     organizerName: organizer?.firstName || organizer?.name || "the organizer",
     payout: await payoutOf(db, session.createdBy),
