@@ -12,6 +12,7 @@ import { statusTone } from "./Home";
 import { GenderToggle } from "../components/GenderSelect";
 import { LevelToggle } from "../components/LevelSelect";
 import { money } from "../../shared/payments";
+import { NightPhotos } from "../components/NightPhotos";
 import { StandingsTable } from "../components/StandingsTable";
 import type { Gender } from "../../shared/genders";
 import type { JoinInfo } from "../../shared/types";
@@ -396,6 +397,18 @@ export function JoinPage() {
           )}
 
           {data.status === "complete" && <FinalResults code={code} />}
+          {data.status === "complete" &&
+            (session ? (
+              <NightPhotos sessionId={data.sessionId} className="mt-4" />
+            ) : (
+              <p className="mt-4 text-center text-sm text-muted">
+                Played this night?{" "}
+                <Link to={`/login?next=${encodeURIComponent(`/join/${code}`)}`} className="font-bold text-royal hover:text-royal-dark">
+                  Sign in
+                </Link>{" "}
+                to see and add photos.
+              </p>
+            ))}
 
           {playing && !joined && !over && (
             <Card className="mt-4 border-royal/30 bg-royal-soft/40">

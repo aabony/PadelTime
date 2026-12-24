@@ -61,6 +61,7 @@ import { formatMeta } from "../../shared/formatMeta";
 import { WhatsAppCard } from "../components/WhatsAppCard";
 import { GlassCourt } from "../components/GlassCourt";
 import { GenderMark, PlayerSheet } from "../components/PlayerSheet";
+import { NightPhotos } from "../components/NightPhotos";
 import { PaymentsCard } from "../components/PaymentsCard";
 import { MyPaymentCard, PayScreen } from "../components/PayScreen";
 import { PriceFields, priceProblem } from "../components/PriceFields";
@@ -621,7 +622,7 @@ function SettingsModal({
             size="sm"
             busy={busyKey === "delete"}
             onClick={async () => {
-              if (await ask({ title: "Delete this night?", body: "Its players, scores and results go with it. This can't be undone.", yes: "Delete the night", no: "Keep it", danger: true })) {
+              if (await ask({ title: "Delete this night?", body: "Its players, scores, results and photos go with it. This can't be undone.", yes: "Delete the night", no: "Keep it", danger: true })) {
                 run("delete", async () => {
                   await Api.deleteSession(d.id);
                   onDeleted();
@@ -2651,6 +2652,7 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
           </Button>
         </Card>
       )}
+      <NightPhotos sessionId={d.id} />
       <Card>
         <SectionHeader title={d.beginnerStandings ? "Ladder" : "Standings"} />
         <StandingsTable standings={table.filter((s) => s.played > 0)} highlightId={d.myPlayerId} />

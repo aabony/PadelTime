@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "../lib/auth";
 import { Api } from "../lib/api";
+import { CANT_READ, openImage, toJpeg } from "../lib/image";
 import { MAX_ZOOM, PHOTO_SIZE, clampCrop, cropSide, startCrop } from "../../shared/photo";
 import type { Crop } from "../../shared/photo";
 import { Avatar, Button, ErrorNote, Modal } from "./ui";
-
-const CANT_READ = "That photo couldn't be opened. Try a different one, or a screenshot of it.";
 
 /**
  * My profile photo: shows it, and lets me add, change or remove it. It saves
@@ -20,14 +19,9 @@ export function PhotoPicker({ name, photo, onChange }: { name: string; photo: st
   const pick = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.src = url;
     try {
-      await img.decode();
-      setPicked(img);
+      setPicked(await openImage(file));
     } catch {
-      URL.revokeObjectURL(url);
       setError(CANT_READ);
     }
   };
@@ -187,18 +181,8 @@ function Cropper({ img, onSaved }: { img: HTMLImageElement; onSaved: (photo: str
   );
 }
 
-/** The cropped square as a small JPEG. Redrawing it also drops the original's location and camera details. */
-async function cropToJpeg(img: HTMLImageElement, crop: Crop): Promise<Blob> {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = PHOTO_SIZE;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error(CANT_READ);
+/** The cropped square as a small JPEG. */
+function cropToJpeg(img: HTMLImageElement, crop: Crop): Promise<Blob> {
   const side = cropSide(img.naturalWidth, img.naturalHeight, crop.zoom);
-  ctx.fillStyle = "#fff"; // a see-through PNG would otherwise turn black
-  ctx.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(img, crop.x - side / 2, crop.y - side / 2, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
-  if (!blob) throw new Error(CANT_READ);
-  return blob;
+  return toJpeg(img, { x: crop.x - side / 2, y: crop.y - side / 2, width: side, height: side }, { width: PHOTO_SIZE, height: PHOTO_SIZE });
 }
