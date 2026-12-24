@@ -48,7 +48,7 @@ import { realEmail } from "../../shared/phone";
 import { playerSuggestions } from "../../shared/members";
 import type { MemberRow } from "../../shared/members";
 import { genderMeta } from "../../shared/genders";
-import { isNewbie, levelMeta } from "../../shared/levels";
+import { isNewbie, levelMeta, NEWBIE } from "../../shared/levels";
 import { waitingToStart } from "../../shared/swap";
 import { courtBoard } from "../../shared/courtBoard";
 import type { CourtView } from "../../shared/courtBoard";
@@ -884,12 +884,13 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
         {visible.map((p) => (
           <li key={p.id} className="flex items-center gap-3 py-2.5">
             <Avatar name={p.name} photo={p.photo} size="sm" ring={p.id === d.myPlayerId} />
-            <GenderMark gender={p.gender} askIfMissing={isOrganizer} />
+            <GenderMark gender={p.gender} name={p.name} onSet={isOrganizer ? () => setEditing(p.id) : undefined} />
             <span className="min-w-0 flex-1">
-              <span className="flex min-w-0 items-baseline font-bold text-navy">
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 font-bold text-navy">
                 <PlayerName p={p} onEdit={isOrganizer ? () => setEditing(p.id) : undefined} />
-                {p.isGuest && <span className="ml-1.5 text-xs font-medium text-help">guest</span>}
-                {p.id === d.myPlayerId && <span className="ml-1.5 text-xs font-bold text-royal">you</span>}
+                {isOrganizer && levelText(p) && <span className="shrink-0 text-xs font-medium text-muted">{levelText(p)}</span>}
+                {p.isGuest && <span className="text-xs font-medium text-help">guest</span>}
+                {p.id === d.myPlayerId && <span className=" text-xs font-bold text-royal">you</span>}
               </span>
               {isOrganizer && d.fixedTeams && (
                 <span className="mt-1 flex">
@@ -1619,17 +1620,11 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                   <td className="w-full max-w-0 py-2 pr-2">
                     <div className="flex items-center gap-2">
                       <Avatar name={p.name} photo={p.photo} size="sm" ring={me} />
-                      <GenderMark gender={p.gender} askIfMissing={isOrganizer} />
+                      <GenderMark gender={p.gender} name={p.name} onSet={isOrganizer ? () => setEditing(p.id) : undefined} />
                       <div className="min-w-0">
                         <p className="flex min-w-0 items-baseline font-bold text-navy">
                           <PlayerName p={p} onEdit={isOrganizer ? () => setEditing(p.id) : undefined} />
-                          {p.isGuest && <span className="ml-1.5 text-xs font-medium text-help">guest</span>}
                           {me && <span className="ml-1.5 text-xs font-bold text-royal">you</span>}
-                          {section.key === "ladder" && cut.has(p.id) && (
-                            <span className="ml-1.5 shrink-0 rounded-full bg-rose-soft px-1.5 py-0.5 text-[10px] font-bold text-rose-dark" data-testid="below-cut">
-                              below the cut
-                            </span>
-                          )}
                         </p>
                         {isOrganizer && d.fixedTeams && (
                           <PartnerSelect
@@ -1643,15 +1638,23 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                         {/* Only facts worth reading: nothing before a first game, no "playing" for everyone. */}
                         {(() => {
                           const facts = [
+                            p.isGuest && "guest",
+                            isOrganizer && levelText(p),
                             !isOrganizer && d.fixedTeams && partnerOf(d, p) && `with ${partnerOf(d, p)!.name}`,
                             row.played > 0 && `${row.wins}-${row.losses}${row.ties > 0 ? `-${row.ties}` : ""}`,
                             row.played > 0 && `${perGame(row)} per game`,
                             row.played > 0 && !row.ranked && "too few games to rank",
                             row.byes > 0 && `sat out ${row.byes}`,
                           ].filter(Boolean) as string[];
-                          if (facts.length === 0) return null;
+                          const out = section.key === "ladder" && cut.has(p.id);
+                          if (facts.length === 0 && !out) return null;
                           return (
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[11px] text-muted">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-muted">
+                              {out && (
+                                <span className="whitespace-nowrap rounded-full bg-rose-soft px-1.5 py-0.5 text-[10px] font-bold text-rose-dark" data-testid="below-cut">
+                                  below the cut
+                                </span>
+                              )}
                               {facts.map((f, i) => (
                                 <span key={f} className="whitespace-nowrap">
                                   {i > 0 && "· "}
@@ -2667,9 +2670,12 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
   );
 }
 
+/** A player's level in a word, for the organizer. Only shown to them; changing it is behind the name. */
+const levelText = (p: PlayerRow): string | undefined => levelMeta(p.newbie ? NEWBIE : p.level)?.label;
+
 /** On the organizer's list, a player's name opens their gender, level and phone. */
 function PlayerName({ p, onEdit }: { p: PlayerRow; onEdit?: () => void }) {
-  if (!onEdit) return <span className="truncate">{p.name}</span>;
+  if (!onEdit) return <span className="min-w-0 truncate">{p.name}</span>;
   return (
     <button type="button" className="min-w-0 truncate py-1 text-left hover:text-royal" title="Gender, level and phone" onClick={onEdit}>
       {p.name}
