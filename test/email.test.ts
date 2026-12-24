@@ -66,8 +66,8 @@ describe("sendOtpEmail", () => {
     const both = { ...env, NIGHTMAIL_API_KEY: "nm_test", MAIL_FROM: "BH Padel <login@new.example>", RESEND_MAIL_FROM: "BH Padel <login@old.example>" } as Env;
     const calls = (f: ReturnType<typeof vi.fn>) =>
       f.mock.calls.map(([url, init]) => ({ url: String(url), from: JSON.parse(init.body).from as string, headers: init.headers as Record<string, string> }));
-    const send = async (fetcher: ReturnType<typeof vi.fn>) => {
-      const done = sendOtpEmail(both, "a@b.co", "123456", fetcher as unknown as typeof fetch).then(
+    const send = async (fetcher: ReturnType<typeof vi.fn>, using: Env = both) => {
+      const done = sendOtpEmail(using, "a@b.co", "123456", fetcher as unknown as typeof fetch).then(
         () => "sent",
         (e: Error) => e.message,
       );
@@ -93,6 +93,15 @@ describe("sendOtpEmail", () => {
       const [first, second] = calls(fetcher);
       expect(first.headers["Idempotency-Key"]).toBeTruthy();
       expect(second.headers["Idempotency-Key"]).toBe(first.headers["Idempotency-Key"]);
+    });
+
+    it("tries Resend first when EMAIL_FIRST says so, with Nightmail as the backup", async () => {
+      const fetcher = vi.fn().mockResolvedValueOnce(reply(422)).mockResolvedValueOnce(new Response("{}", { status: 202 }));
+      expect(await send(fetcher, { ...both, EMAIL_FIRST: "resend" })).toBe("sent");
+      expect(calls(fetcher)).toMatchObject([
+        { url: "https://api.resend.com/emails", from: "BH Padel <login@old.example>" },
+        { url: "https://nightmail.dev/v1/emails/send", from: "BH Padel <login@new.example>" },
+      ]);
     });
 
     it("fails only when both services do", async () => {

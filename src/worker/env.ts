@@ -4,13 +4,15 @@ export interface Env {
   /** The bucket with the photos of each night (src/shared/nightPhotos.ts). */
   PHOTOS?: R2Bucket;
   BETTER_AUTH_SECRET?: string;
-  /** Nightmail API key: sends the emailed sign-in codes. Neither this nor Resend's set (local dev) → codes are logged. */
+  /** "resend" or "nightmail": who sends emailed sign-in codes first. The other is the backup. Unset → Nightmail. */
+  EMAIL_FIRST?: string;
+  /** Nightmail API key. Neither this nor Resend's set (local dev) → codes are logged. */
   NIGHTMAIL_API_KEY?: string;
-  /** Resend API key: the backup when Nightmail can't take an email. */
+  /** Resend API key. */
   RESEND_API_KEY?: string;
   /** From address for sign-in codes, e.g. "BH Padel <login@example.com>". */
   MAIL_FROM?: string;
-  /** The backup's From address: a domain verified in Resend. */
+  /** Resend's From address: a domain verified there. */
   RESEND_MAIL_FROM?: string;
   /** Twilio Verify, for sign-in codes by text. All three set → codes go by SMS; any missing → codes are logged (dev). */
   TWILIO_ACCOUNT_SID?: string;

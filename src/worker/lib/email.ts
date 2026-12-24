@@ -17,7 +17,11 @@ interface Provider {
   extra?: Record<string, unknown>;
 }
 
-/** Nightmail first, Resend as the backup. Whichever has a key. */
+/**
+ * Whichever services have a key, in the order to try them: EMAIL_FIRST, then
+ * the other as backup. The backup only helps when the first one refuses an
+ * email. One it accepts and then delivers late can outlive the code.
+ */
 function providersFor(env: Env): Provider[] {
   const list: Provider[] = [];
   if (env.NIGHTMAIL_API_KEY) {
@@ -37,7 +41,9 @@ function providersFor(env: Env): Provider[] {
       from: env.RESEND_MAIL_FROM || "BH Padel <onboarding@resend.dev>",
     });
   }
-  return list;
+  // Stable sort: only the chosen service moves to the front.
+  const first = env.EMAIL_FIRST?.toLowerCase();
+  return list.sort((a, b) => Number(b.name.toLowerCase() === first) - Number(a.name.toLowerCase() === first));
 }
 
 // Transactional email over HTTPS (no SMTP needed on Workers).

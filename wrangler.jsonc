@@ -14,9 +14,12 @@
   ],
   "workers_dev": true,
   "vars": {
-    // Emailed sign-in codes go out through Nightmail, where bhpadel.app is verified.
+    // Emailed sign-in codes: Resend first, Nightmail as backup. Change to "nightmail"
+    // once Gmail accepts mail from bhpadel.app (it failed Gmail's DMARC check Dec 24).
+    "EMAIL_FIRST": "resend",
+    // Nightmail's From address: bhpadel.app is verified there.
     "MAIL_FROM": "BH Padel <login@bhpadel.app>",
-    // Backup when Nightmail can't take one: Resend, where only the old domain is verified.
+    // Resend's From address: only the old domain is verified there.
     "RESEND_MAIL_FROM": "BH Padel <login@padeltime.andrewabony.com>",
     // Who can run tournaments. Everyone else who signs in is a player.
     // Comma-separated emails; "*@example.com" allows a whole domain.

@@ -63,7 +63,7 @@ npx wrangler secret put RESEND_API_KEY             # backup sender
 npm run deploy                                     # vite build && wrangler deploy
 ```
 
-Emailed sign-in codes go through Nightmail from `MAIL_FROM` (wrangler.jsonc). If Nightmail can't take one, Resend sends it from `RESEND_MAIL_FROM`. Each address's domain must be verified with its service.
+Emailed sign-in codes go through the service named in `EMAIL_FIRST` (wrangler.jsonc), and the other one takes over if it refuses: Nightmail sends from `MAIL_FROM`, Resend from `RESEND_MAIL_FROM`. Each address's domain must be verified with its service.
 
 Lives at https://bhpadel.app, set in `routes` in `wrangler.jsonc`. Pages on the old address, padeltime.andrewabony.com, forward there (`src/shared/oldHost.ts`); its `/api` keeps answering for Meta's WhatsApp webhook. The Worker and database keep the name `padeltime`: renaming the Worker would drop its secrets.
 
