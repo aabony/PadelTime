@@ -14,6 +14,7 @@ import { LEVELS, levelMeta } from "../../shared/levels";
 import { MEMBER_SORTS, filterMembers, membersCsv, pointsPerGame, record, sortMembers, winRate } from "../../shared/members";
 import type { MemberRow, MemberSort } from "../../shared/members";
 import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, finishProfileMessage, listWords, missingProfileFields, namesFromLegacy, validateProfilePatch } from "../../shared/profile";
+import { tennisLabel } from "../../shared/profileExtras";
 
 // Admin only: everyone who has registered — who they are, how to reach them,
 // their level, and what they've played. The server refuses anyone else.
@@ -270,6 +271,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
           </Badge>
         )}
         {m.playtomicLevel != null && <Badge tone="zinc">Playtomic {m.playtomicLevel.toFixed(1)}</Badge>}
+        {m.playsTennis && <Badge tone="zinc">{tennisLabel(m)}</Badge>}
         {m.isAdmin && <Badge tone="lime">Admin</Badge>}
         {!m.profileComplete && <Badge tone="amber">Profile incomplete</Badge>}
       </div>
@@ -286,7 +288,13 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
           </a>
         )}
         {dob && <span className="text-muted"><Icon name="cake" /> {dob}</span>}
+        {m.instagram && (
+          <a href={`https://www.instagram.com/${m.instagram}/`} target="_blank" rel="noreferrer" className="min-w-0 truncate font-semibold text-royal hover:text-royal-dark">
+            @{m.instagram}
+          </a>
+        )}
       </div>
+      {m.heardFrom && <p className="mt-1 break-words text-sm text-muted">Invited by / heard from: {m.heardFrom}</p>}
 
       {!m.profileComplete && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-soft px-3 py-2 text-xs text-amber-dark">

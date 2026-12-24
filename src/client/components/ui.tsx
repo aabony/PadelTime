@@ -154,13 +154,17 @@ export function Modal({
   title,
   children,
   sheet = false,
+  stay = false,
 }: {
   open: boolean;
-  onClose: () => void;
+  /** Left out: there is no way to close it but to finish what it asks. */
+  onClose?: () => void;
   title: string;
   children: ReactNode;
   /** On a phone: a sheet pinned to the bottom of the screen, full width, within thumb reach. */
   sheet?: boolean;
+  /** A tap outside doesn't close it, so answers half filled in aren't lost. */
+  stay?: boolean;
 }) {
   if (!open) return null;
   return (
@@ -169,9 +173,12 @@ export function Modal({
         "fixed inset-0 z-50 flex justify-center bg-navy/50 backdrop-blur-sm",
         sheet ? "items-end sm:items-center sm:p-3" : "items-center p-3",
       )}
-      onClick={onClose}
+      onClick={stay ? undefined : onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className={cls(
           "w-full max-w-md overflow-y-auto bg-white shadow-2xl",
           sheet ? "max-h-[94dvh] rounded-t-3xl px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:rounded-3xl sm:p-5" : "max-h-[92dvh] rounded-3xl p-5",
@@ -180,11 +187,13 @@ export function Modal({
       >
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-black text-navy">{title}</h3>
-          <button className="rounded-full p-1.5 text-muted hover:bg-line hover:text-navy" onClick={onClose} aria-label="Close">
-            <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
-            </svg>
-          </button>
+          {onClose && (
+            <button className="rounded-full p-1.5 text-muted hover:bg-line hover:text-navy" onClick={onClose} aria-label="Close">
+              <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
         </div>
         {children}
       </div>

@@ -5,6 +5,8 @@ import { Api, useLoad } from "../lib/api";
 import { dateParts, firstName, fmtTimeRange, fromLocalInputValue } from "../lib/format";
 import { SESSION_STATUS_LABEL } from "../../shared/types";
 import type { FormatKey, SessionStatus, SessionSummary } from "../../shared/types";
+import { ActivateOnHome } from "../components/ActivateDialog";
+import { isNewcomer } from "../../shared/activate";
 import { StylePicker } from "../components/StylePicker";
 import { NightSummary } from "../components/NightSummary";
 import { CourtNumbersField } from "../components/CourtNumbersField";
@@ -93,8 +95,8 @@ export function Home() {
 
   if (loading) return <PageSpinner />;
   if (error || !data) return <ErrorNote message={error ?? "Couldn't load"} />;
-  // Registration isn't finished until the profile is: send them to it first.
-  if (!data.user.profileComplete) return <Navigate to="/profile?next=%2Fapp" replace />;
+  // Registration isn't finished until the profile is: someone new gets the whole form, everyone else just the steps they lack.
+  if (isNewcomer(data.user)) return <Navigate to="/profile?next=%2Fapp" replace />;
 
   // Only admins run tournaments; players see the ones they've joined.
   const admin = data.user.isAdmin;
@@ -168,6 +170,8 @@ export function Home() {
           navigate(`/app/sessions/${id}`);
         }}
       />
+      {/* Not on top of the new-session form the planner opens, unless something required is missing. */}
+      {(!prefill || !data.user.profileComplete) && <ActivateOnHome user={data.user} onDone={reload} />}
     </div>
   );
 }

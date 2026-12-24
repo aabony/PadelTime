@@ -9,6 +9,7 @@ import { adminRoutes } from "./admin";
 import { isAdminEmail } from "./admins";
 import type { ApiCtx, AuthedUser } from "./context";
 import { ownPhoto } from "../../shared/photo";
+import { parseAsked } from "../../shared/activate";
 import { photoRoutes } from "./photos";
 import { claimRoutes } from "./claims";
 import { groupRoutes } from "./groups";
@@ -47,6 +48,11 @@ api.use("*", async (c, next) => {
         gender: parseGender(row.gender),
         level: normalizeLevel(row.level),
         playtomicLevel: row.playtomicLevel,
+        playsTennis: row.playsTennis,
+        ntrp: row.ntrp,
+        instagram: row.instagram,
+        heardFrom: row.heardFrom,
+        asked: parseAsked(row.profileAsked),
       };
     }
   }

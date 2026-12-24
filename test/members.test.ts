@@ -14,6 +14,7 @@ import {
   sortMembers,
   winRate,
 } from "../src/shared/members";
+import { EMPTY_EXTRAS } from "../src/shared/profileExtras";
 import type { MemberRow } from "../src/shared/members";
 
 const member = (over: Partial<MemberRow> & { id: string }): MemberRow => ({
@@ -30,12 +31,13 @@ const member = (over: Partial<MemberRow> & { id: string }): MemberRow => ({
   gender: "woman",
   level: 3,
   playtomicLevel: 3.5,
+  ...EMPTY_EXTRAS,
   stats: { ...NO_STATS },
   deleteBlockedBy: null,
   ...over,
 });
 
-const ana = member({ id: "a", stats: { tournaments: 3, games: 10, wins: 7, losses: 2, ties: 1, pointsFor: 152, pointsAgainst: 98, lastPlayedAt: Date.UTC(2026, 10, 8) } });
+const ana = member({ id: "a", playsTennis: true, ntrp: 3.5, instagram: "ana.ruiz", heardFrom: "Ben", stats: { tournaments: 3, games: 10, wins: 7, losses: 2, ties: 1, pointsFor: 152, pointsAgainst: 98, lastPlayedAt: Date.UTC(2026, 10, 8) } });
 const ben = member({ id: "b", name: "Ben Ortiz", firstName: "Ben", lastName: "Ortiz", email: "ben@club.es", phone: "+34611333444", gender: "man", level: 1, playtomicLevel: null, registeredAt: Date.UTC(2026, 10, 9), stats: { ...NO_STATS, tournaments: 1 } });
 const cy = member({ id: "c", name: "", firstName: null, lastName: null, email: "cy@example.com", phone: null, dob: null, gender: null, level: null, playtomicLevel: null, profileComplete: false, registeredAt: Date.UTC(2026, 10, 5) });
 const dee = member({ id: "d", name: "Dee Lang", firstName: "Dee", lastName: "Lang", email: "dee@example.com", level: 4, registeredAt: Date.UTC(2026, 8, 1), stats: { tournaments: 2, games: 4, wins: 1, losses: 3, ties: 0, pointsFor: 40, pointsAgainst: 56, lastPlayedAt: Date.UTC(2026, 9, 20) } });
@@ -92,8 +94,8 @@ describe("membersCsv", () => {
     const lines = membersCsv([ana, cy], today).trim().split("\r\n");
     expect(lines).toHaveLength(3);
     expect(lines[0]).toBe(CSV_HEADER.map((h) => `"${h}"`).join(","));
-    expect(lines[1]).toBe('"Ana","Ruiz","ana@example.com","+34600111222","1990-05-04","36","Woman","Intermediate","3.5","2026-10-01","3","10","7","2","1","152","98","15.2","2026-11-08"');
-    expect(lines[2]).toBe('"","","cy@example.com","","","","","","","2026-11-05","0","0","0","0","0","0","0","",""');
+    expect(lines[1]).toBe('"Ana","Ruiz","ana@example.com","+34600111222","1990-05-04","36","Woman","Intermediate","3.5","Tennis 3.5","ana.ruiz","Ben","2026-10-01","3","10","7","2","1","152","98","15.2","2026-11-08"');
+    expect(lines[2]).toBe('"","","cy@example.com","","","","","","","","","","2026-11-05","0","0","0","0","0","0","0","",""');
   });
   it("quotes are escaped and formulas defused, but phone numbers stay readable", () => {
     expect(csvCell('Say "hi"')).toBe('"Say ""hi"""');
