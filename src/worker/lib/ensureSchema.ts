@@ -125,6 +125,14 @@ export const NEW_TABLES: { migration: string; table: string; statements: string[
       "CREATE TABLE IF NOT EXISTS share_cards (session_id text PRIMARY KEY NOT NULL REFERENCES game_sessions(id) ON DELETE CASCADE, data blob NOT NULL, hash text NOT NULL, updated_at integer NOT NULL)",
     ],
   },
+  {
+    migration: "0022_session_photos.sql",
+    table: "session_photos",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS session_photos (id text PRIMARY KEY NOT NULL, session_id text NOT NULL REFERENCES game_sessions(id) ON DELETE CASCADE, user_id text REFERENCES user(id) ON DELETE SET NULL, created_at integer NOT NULL)",
+      "CREATE INDEX IF NOT EXISTS ix_session_photos ON session_photos (session_id, created_at)",
+    ],
+  },
 ];
 
 export async function ensureSchema(db: Env["DB"]): Promise<void> {

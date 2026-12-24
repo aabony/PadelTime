@@ -1,6 +1,8 @@
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  /** The bucket with the photos of each night (src/shared/nightPhotos.ts). */
+  PHOTOS?: R2Bucket;
   BETTER_AUTH_SECRET?: string;
   /** Nightmail API key: sends the emailed sign-in codes. Neither this nor Resend's set (local dev) → codes are logged. */
   NIGHTMAIL_API_KEY?: string;
