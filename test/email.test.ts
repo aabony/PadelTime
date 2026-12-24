@@ -61,4 +61,42 @@ describe("sendOtpEmail", () => {
     });
     expect(await run(fetcher as unknown as typeof fetch)).toBe("sent");
   });
+
+  describe("with Nightmail and Resend both set up", () => {
+    const both = { ...env, NIGHTMAIL_API_KEY: "nm_test", MAIL_FROM: "BH Padel <login@new.example>", RESEND_MAIL_FROM: "BH Padel <login@old.example>" } as Env;
+    const calls = (f: ReturnType<typeof vi.fn>) =>
+      f.mock.calls.map(([url, init]) => ({ url: String(url), from: JSON.parse(init.body).from as string, headers: init.headers as Record<string, string> }));
+    const send = async (fetcher: ReturnType<typeof vi.fn>) => {
+      const done = sendOtpEmail(both, "a@b.co", "123456", fetcher as unknown as typeof fetch).then(
+        () => "sent",
+        (e: Error) => e.message,
+      );
+      await vi.runAllTimersAsync();
+      return done;
+    };
+
+    it("uses Nightmail alone when it accepts the email", async () => {
+      const fetcher = vi.fn(async () => new Response("{}", { status: 202 }));
+      expect(await send(fetcher)).toBe("sent");
+      expect(calls(fetcher)).toMatchObject([{ url: "https://nightmail.dev/v1/emails/send", from: "BH Padel <login@new.example>" }]);
+    });
+
+    it("falls back to Resend, from its own domain, when Nightmail refuses (out of credit)", async () => {
+      const fetcher = vi.fn().mockResolvedValueOnce(reply(402)).mockResolvedValueOnce(reply(200));
+      expect(await send(fetcher)).toBe("sent");
+      expect(calls(fetcher)[1]).toMatchObject({ url: "https://api.resend.com/emails", from: "BH Padel <login@old.example>" });
+    });
+
+    it("retries Nightmail with the same idempotency key, so nobody gets the code twice", async () => {
+      const fetcher = vi.fn().mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(new Response("{}", { status: 202 }));
+      expect(await send(fetcher)).toBe("sent");
+      const [first, second] = calls(fetcher);
+      expect(first.headers["Idempotency-Key"]).toBeTruthy();
+      expect(second.headers["Idempotency-Key"]).toBe(first.headers["Idempotency-Key"]);
+    });
+
+    it("fails only when both services do", async () => {
+      expect(await send(vi.fn(async () => reply(422)))).toBe("Could not send the sign-in code email");
+    });
+  });
 });

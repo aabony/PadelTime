@@ -2,10 +2,14 @@ export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
   BETTER_AUTH_SECRET?: string;
-  /** Resend API key for sending sign-in codes. Absent locally → codes are logged. */
+  /** Nightmail API key: sends the emailed sign-in codes. Neither this nor Resend's set (local dev) → codes are logged. */
+  NIGHTMAIL_API_KEY?: string;
+  /** Resend API key: the backup when Nightmail can't take an email. */
   RESEND_API_KEY?: string;
   /** From address for sign-in codes, e.g. "BH Padel <login@example.com>". */
   MAIL_FROM?: string;
+  /** The backup's From address: a domain verified in Resend. */
+  RESEND_MAIL_FROM?: string;
   /** Twilio Verify, for sign-in codes by text. All three set → codes go by SMS; any missing → codes are logged (dev). */
   TWILIO_ACCOUNT_SID?: string;
   TWILIO_AUTH_TOKEN?: string;

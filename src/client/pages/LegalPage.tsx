@@ -136,7 +136,7 @@ export function PrivacyPage() {
       <H>Services we use</H>
       <p>
         We use a few providers that process data on our behalf, only to run {P}: Cloudflare (hosting and database), Twilio
-        (text-message sign-in codes), Meta's WhatsApp Business Platform (WhatsApp reminders) and Resend (email sign-in
+        (text-message sign-in codes), Meta's WhatsApp Business Platform (WhatsApp reminders) and Nightmail and Resend (email sign-in
         codes). Each handles your data under its own privacy terms. We may also share information if the law requires it.
       </p>
 
