@@ -8,6 +8,7 @@ import type {
   SessionDetail,
   UserInfo,
 } from "../../shared/types";
+import type { TeamFinals } from "../../shared/teamNight";
 import type { PlayerPage } from "../../shared/playerPage";
 import type { ClaimInfo } from "../../shared/claim";
 import type { MembersResponse } from "../../shared/members";
@@ -105,6 +106,7 @@ export const Api = {
       mixedPairs?: boolean;
       groupByLevel?: boolean;
       fixedTeams?: boolean;
+      teamFinals?: TeamFinals;
       beginnerCourt?: boolean;
       beginnerCourtNo?: number;
       beginnerCourtCoached?: boolean;
@@ -165,14 +167,31 @@ export const Api = {
   swapPlayer: (id: string, roundId: string, out: string, inn: string) =>
     req(`/sessions/${id}/rounds/${roundId}/swap`, post({ out, in: inn })),
 
+  /** Team nights: ask someone to be my partner, answer them, or let the app match me. */
+  partner: (
+    id: string,
+    action: "ask" | "take_back" | "yes" | "no" | "match_me" | "solo_ok" | "leave_partner" | "accept_link",
+    extra: { playerId?: string; on?: boolean; code?: string } = {},
+  ) => req<{ ok: true }>(`/sessions/${id}/partner`, post({ action, ...extra })),
+  /** Everyone who's still alone gets a partner now. */
+  matchTeams: (id: string) => req<{ teams: number }>(`/sessions/${id}/teams/match`, post({})),
+  /** Someone plays in a missing player's place: this game only, or for the rest of the night. */
+  subPlayer: (id: string, roundId: string, out: string, inn: string, rest: boolean) => req<{ ok: true }>(`/sessions/${id}/sub`, post({ roundId, out, in: inn, rest })),
+  /** The next game for fun on a court the finals don't use. */
+  nextFunGame: (id: string, court: number) => req<{ ok: true }>(`/sessions/${id}/finals/next`, post({ court })),
+
   score: (matchId: string, scoreA: number, scoreB: number) =>
     req<{ status: string }>(`/matches/${matchId}/score`, post({ scoreA, scoreB })),
   confirmScore: (matchId: string) => req(`/matches/${matchId}/confirm`, post({})),
   disputeScore: (matchId: string) => req(`/matches/${matchId}/dispute`, post({})),
 
   /** `gender`: the one picked on the page, which can decide the price. */
-  joinInfo: (code: string, gender?: string | null) => req<JoinInfo>(`/join/${code}${gender ? `?gender=${encodeURIComponent(gender)}` : ""}`),
-  join: (code: string, opts: { here?: boolean; gender?: "woman" | "man" | null; level?: number | null } = {}) =>
+  joinInfo: (code: string, gender?: string | null, partnerCode?: string | null) => {
+    const query = new URLSearchParams({ ...(gender ? { gender } : {}), ...(partnerCode ? { with: partnerCode } : {}) }).toString();
+    return req<JoinInfo>(`/join/${code}${query ? `?${query}` : ""}`);
+  },
+  /** `with`: a friend's partner code, which makes the two of them a team. */
+  join: (code: string, opts: { here?: boolean; gender?: "woman" | "man" | null; level?: number | null; with?: string } = {}) =>
     req<{ status: PlayerStatus }>(`/join/${code}`, post(opts)),
   claims: (code: string) => req<ClaimInfo>(`/join/${code}/claims`),
   saveClaimCard: (code: string, hash: string, png: Blob) =>

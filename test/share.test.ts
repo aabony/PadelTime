@@ -45,4 +45,10 @@ describe("share results", () => {
     const text = resultsText({ name: "Tiny", standings: [row("A", 10, 1)] }, "u");
     expect(text.split("\n").slice(0, 3)).toEqual(["🏆 Tiny — final results", "🥇 A 10", ""]);
   });
+
+  it("a team night with finals: how the first places were won, then points a game", () => {
+    const places = [{ key: "Dana & Eli", place: 1, how: "Won the final" }, { key: "Ben & Shira", place: 2, how: "Lost the final" }];
+    const text = resultsText({ name: "Teams", standings: [row("Dana & Eli", 30, 3), row("Ben & Shira", 33, 3), row("Leah & Sam", 25, 3)], finalPlaces: places, perGame: true }, "u");
+    expect(text.split("\n").slice(1, 6)).toEqual(["🥇 Dana & Eli · 🥈 Ben & Shira · 🥉 Leah & Sam", "", "1. Dana & Eli, won the final", "2. Ben & Shira, lost the final", "3. Leah & Sam 8.3 a game"]);
+  });
 });

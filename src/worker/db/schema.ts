@@ -159,6 +159,8 @@ export const gameSessions = sqliteTable(
     competitiveAfterRound: integer("competitive_after_round").notNull().default(3),
     /** Finals: called by the organizer mid-session — each round goes to the top of the table, the rest sit. */
     finals: integer("finals", { mode: "boolean" }).notNull().default(false),
+    /** Team nights: how many teams play the finals after the ladder rounds (0 = none, 2 or 4). `finals` says they've started. */
+    teamFinals: integer("team_finals").notNull().default(0),
     /** What the night costs, in cents (src/shared/payments.ts); null = free, or no separate price. */
     priceCents: integer("price_cents"),
     priceWomenCents: integer("price_women_cents"),
@@ -194,6 +196,21 @@ export const sessionPlayers = sqliteTable(
     gender: text("gender"),
     /** Fixed partner (a session_players id) when the session keeps teams together; both rows point at each other. */
     partnerId: text("partner_id"),
+    // Finding a partner on a team night (src/shared/teamNight.ts, lib/teams.ts).
+    /** Who they've asked to be their partner (a session_players id): one request at a time. */
+    askedId: text("asked_id"),
+    /** What happened to their last partner or request: "left|Dana" or "declined|Dana". */
+    partnerNews: text("partner_news"),
+    /** The secret in their own partner link; whoever signs up with it becomes their partner. */
+    partnerCode: text("partner_code"),
+    /** They asked to be matched with someone. */
+    matchMe: integer("match_me", { mode: "boolean" }).notNull().default(false),
+    /** On the waitlist with a partner, but would take a single spot too. */
+    soloOk: integer("solo_ok", { mode: "boolean" }).notNull().default(false),
+    /** The odd one out: first in when someone is missing, and pays only if they play. */
+    sub: integer("sub", { mode: "boolean" }).notNull().default(false),
+    /** The team whose points they carry on, when a player in it was replaced (pairKey of the original two). */
+    teamKey: text("team_key"),
     /** Organizer-tagged newbie: plays on the beginner court when the session has one. Organizer-only. */
     newbie: integer("newbie", { mode: "boolean" }).notNull().default(false),
     /** The round they're sitting out by choice (a break); they're back in for the one after. */
@@ -214,7 +231,7 @@ export const rounds = sqliteTable(
       .references(() => gameSessions.id, { onDelete: "cascade" }),
     number: integer("number").notNull(),
     byesJson: text("byes_json").notNull().default("[]"),
-    /** 'main' | 'beginner' (the beginner court's own games, numbered from BEGINNER_TRACK_BASE); null = dealt before the tracks existed. */
+    /** 'main' | 'beginner' (the beginner court's own games, numbered from BEGINNER_TRACK_BASE) | 'finals' | 'fun' (team nights: lib/finals.ts); null = dealt before the tracks existed. */
     track: text("track"),
     createdAt: integer("created_at").notNull(),
   },
@@ -239,6 +256,11 @@ export const matches = sqliteTable(
     a2: text("a2").notNull(),
     b1: text("b1").notNull(),
     b2: text("b2").notNull(),
+    /** Team nights: the team a side plays for, when it isn't simply its two players (someone was replaced). */
+    teamA: text("team_a"),
+    teamB: text("team_b"),
+    /** Players filling in for this game only, comma-separated: the result counts for the team, not for them. */
+    fillIn: text("fill_in"),
     scoreA: integer("score_a"),
     scoreB: integer("score_b"),
     status: text("status").notNull().default("pending"),

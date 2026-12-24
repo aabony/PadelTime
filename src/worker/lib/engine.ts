@@ -13,6 +13,8 @@ import { dropOn, normalizeDropAfter } from "../../shared/drop";
 import { matches, playerResults, rounds, sessionPlayers } from "../db/schema";
 import type { DB, SessionRow } from "./detail";
 import { loadRounds, loadTracks } from "./detail";
+import { dropUnplayedFinals, keepFinals, ladderDone } from "./finals";
+import { carriedKey, loadRoster, makeTeams } from "./teams";
 import { newId, now } from "./util";
 
 export interface GenerateResult {
@@ -119,6 +121,8 @@ export async function generateNextRound(
     track: "main",
     createdAt: ts,
   });
+  // Pairing up whoever was alone can carry a team's points on, so the roster is read again.
+  const teamRows = session.fixedTeams ? await loadRoster(db, session.id) : [];
   await db.insert(matches).values(
     plan.matches.map((m) => ({
       id: newId(),
@@ -129,6 +133,7 @@ export async function generateNextRound(
       a2: m.a[1],
       b1: m.b[0],
       b2: m.b[1],
+      ...(session.fixedTeams ? { teamA: carriedKey(teamRows, m.a), teamB: carriedKey(teamRows, m.b) } : {}),
       status: "pending" as const,
     })),
   );
@@ -157,6 +162,7 @@ export async function keepUpNext(db: DB, session: SessionRow): Promise<void> {
 }
 
 async function keepMainUpNext(db: DB, session: SessionRow): Promise<void> {
+  if (session.fixedTeams && session.finals) return keepFinals(db, session);
   const played = await loadRounds(db, session.id);
   const latest = played[played.length - 1];
   const before = played[played.length - 2];
@@ -170,6 +176,8 @@ async function keepMainUpNext(db: DB, session: SessionRow): Promise<void> {
     await recourtUpNext(db, before, latest, session.courts, (await beginnerCourtActive(db, session)) ? beginnerCourtOf(session) : 0);
     return;
   }
+  // A team night's ladder ends before the finals: the organizer starts those.
+  if (ladderDone(session, latest.number)) return;
   try {
     await generateNextRound(db, session, { force: true });
   } catch {
@@ -415,6 +423,7 @@ async function addGameOnCourt(db: DB, session: SessionRow, main: RoundRow[], cou
 export async function dropUnplayedUpNext(db: DB, sessionId: string): Promise<void> {
   // The beginner court's game in waiting goes too.
   await dropUnscoredBeginnerGame(db, sessionId);
+  await dropUnplayedFinals(db, sessionId);
   const played = await loadRounds(db, sessionId);
   while (played.length > 1 && played[played.length - 1].matches.every((m) => m.scoreA == null)) {
     await db.delete(rounds).where(eq(rounds.id, played.pop()!.id));
@@ -462,14 +471,13 @@ async function fixTeams(
     return !!p && p.status !== "dropped" && !!partner && partner.partnerId === p.id && partner.status !== "dropped";
   };
   const teams: [string, string][] = players.filter((p) => paired(p.id) && p.id < p.partnerId!).map((p) => [p.id, p.partnerId!]);
-  const fresh = autoPair(eligible.filter((id) => !paired(id)), ctx);
-  if (fresh.length > 0) {
-    const updates = fresh.flatMap(([a, b]) => [
-      db.update(sessionPlayers).set({ partnerId: b }).where(eq(sessionPlayers.id, a)),
-      db.update(sessionPlayers).set({ partnerId: a }).where(eq(sessionPlayers.id, b)),
-    ]);
-    await db.batch(updates as [(typeof updates)[number], ...(typeof updates)[number][]]);
-  }
+  // Stronger with newer, so every team has a chance; "group by level" is about who meets whom.
+  const alone = eligible.filter((id) => !paired(id));
+  const fresh = autoPair(alone, { ...ctx, groupByLevel: false });
+  if (fresh.length > 0) await makeTeams(db, players, fresh);
+  // The odd one out is the first sub, unless they already carry a team that lost a player.
+  const spare = alone.filter((id) => !fresh.flat().includes(id)).pop();
+  if (spare && !byId.get(spare)?.teamKey) await db.update(sessionPlayers).set({ sub: true }).where(eq(sessionPlayers.id, spare));
   return [...teams, ...fresh];
 }
 
@@ -488,6 +496,7 @@ export async function writeMatchResults(db: DB, match: MatchDbRow): Promise<void
   for (const team of teams) {
     const result = team.scoreFor > team.scoreAgainst ? "win" : team.scoreFor < team.scoreAgainst ? "loss" : "tie";
     for (let i = 0; i < 2; i++) {
+      if (match.fillIn?.split(",").includes(team.ids[i])) continue; // filling in counts for the team only
       rows.push({
         id: newId(),
         sessionId: match.sessionId,

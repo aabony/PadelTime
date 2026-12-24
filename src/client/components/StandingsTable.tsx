@@ -18,10 +18,13 @@ export function StandingsTable({
   standings,
   highlightId,
   compact = false,
+  perGameFirst = false,
 }: {
   standings: StandingRow[];
   highlightId?: string | null;
   compact?: boolean;
+  /** The table is ranked on points a game (a team night with finals), so that's the bold number. */
+  perGameFirst?: boolean;
 }) {
   if (standings.length === 0) {
     return <p className="py-6 text-center text-sm text-muted">No players yet.</p>;
@@ -36,10 +39,10 @@ export function StandingsTable({
           <tr className="whitespace-nowrap text-left text-xs uppercase tracking-wider text-muted">
             <th className="py-2 pr-2 font-semibold">#</th>
             <th className="py-2 pr-2 font-semibold">{teams ? "Team" : "Player"}</th>
-            <th className="py-2 pr-2 text-right font-semibold" title="Total points — the ranking">
+            <th className="py-2 pr-2 text-right font-semibold" title={perGameFirst ? "Total points" : "Total points — the ranking"}>
               Pts
             </th>
-            <th className="py-2 pr-2 text-right font-semibold" title="Points per game">
+            <th className="py-2 pr-2 text-right font-semibold" title={perGameFirst ? "Points per game — the ranking" : "Points per game"}>
               Avg
             </th>
             {!compact && <th className="py-2 pr-2 text-right font-semibold">W-L{""}</th>}
@@ -70,12 +73,13 @@ export function StandingsTable({
               <td className={cls("py-2 pr-2 font-semibold", row.ranked ? "text-navy" : "text-muted")}>
                 {row.name}
                 {isMe(row) && <span className="ml-1.5 text-xs font-bold text-royal">you</span>}
+                {row.subNote && <span className="block text-[11px] font-medium text-help">{row.subNote}</span>}
                 {!row.ranked && row.played > 0 && <span className="block text-[11px] font-medium text-help">too few games to rank</span>}
               </td>
-              <td className={cls("tabular py-2 pr-2 text-right text-base font-black", row.ranked ? "text-navy" : "text-muted")}>
+              <td className={cls("tabular py-2 pr-2 text-right", perGameFirst ? "text-muted" : cls("text-base font-black", row.ranked ? "text-navy" : "text-muted"))}>
                 {row.points}
               </td>
-              <td className="tabular py-2 pr-2 text-right text-muted">{perGame(row)}</td>
+              <td className={cls("tabular py-2 pr-2 text-right", perGameFirst ? cls("text-base font-black", row.ranked ? "text-navy" : "text-muted") : "text-muted")}>{perGame(row)}</td>
               {!compact && (
                 <td className="tabular py-2 pr-2 text-right text-muted">
                   {row.wins}-{row.losses}
