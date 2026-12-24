@@ -5,6 +5,7 @@ import { loadSession } from "../lib/detail";
 import {
   alreadySent,
   applyStatuses,
+  autoReminderTimes,
   autoRemindHours,
   candidatesFor,
   registerNumber,
@@ -13,7 +14,7 @@ import {
   validSignature,
   whatsappConfigured,
 } from "../lib/whatsapp";
-import { reminderTargets, type WaKind, type WaStatus, type WhatsAppSummary } from "../../shared/whatsapp";
+import { autoReminderText, REMINDER_KINDS, reminderTargets, type WaLogKind, type WaStatus, type WhatsAppSummary } from "../../shared/whatsapp";
 import type { ApiCtx } from "./context";
 import { canManage } from "./sessions";
 
@@ -67,7 +68,7 @@ whatsappRoutes.get("/sessions/:id/whatsapp", async (c) => {
   const sessionId = loaded.session.id;
 
   const players = await candidatesFor(db, sessionId);
-  const targets = reminderTargets(players, await alreadySent(db, sessionId, "game_reminder"));
+  const targets = reminderTargets(players, await alreadySent(db, sessionId, REMINDER_KINDS));
   const names = new Map(players.map((p) => [p.playerId, p.name]));
   const rows = await db
     .select()
@@ -77,13 +78,13 @@ whatsappRoutes.get("/sessions/:id/whatsapp", async (c) => {
     .limit(300);
   const summary: WhatsAppSummary = {
     configured: whatsappConfigured(c.env),
-    autoRemindHours: autoRemindHours(c.env),
+    autoText: loaded.session.profileNight ? null : autoReminderText(autoReminderTimes(c.env), autoRemindHours(c.env)),
     toRemind: targets.send.length,
     noPhone: targets.noPhone.map((p) => p.name),
     messages: rows.map((r) => ({
       playerId: r.playerId,
       name: (r.playerId && names.get(r.playerId)) || `+${r.phone}`,
-      kind: r.kind as WaKind,
+      kind: r.kind as WaLogKind,
       status: r.status as WaStatus,
       error: r.error,
       at: r.createdAt,
@@ -105,7 +106,7 @@ whatsappRoutes.post("/sessions/:id/whatsapp/remind", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { again?: boolean };
 
   const players = await candidatesFor(db, session.id);
-  const { send, noPhone, alreadySent: skipped } = reminderTargets(players, await alreadySent(db, session.id, "game_reminder"), body.again === true);
+  const { send, noPhone, alreadySent: skipped } = reminderTargets(players, await alreadySent(db, session.id, REMINDER_KINDS), body.again === true);
   const result = await sendToPlayers(c.env, db, session, "game_reminder", send, new URL(c.req.url).origin);
   return c.json({ ...result, noPhone: noPhone.map((p) => p.name), alreadySent: skipped.length });
 });
