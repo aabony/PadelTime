@@ -87,6 +87,10 @@ adminRoutes.get("/admin/members", async (c) => {
       profileComplete: isProfileComplete(profile),
       registeredAt: row.createdAt.getTime(),
       stats: stats.get(row.id) ?? { ...NO_STATS },
+      playsTennis: row.playsTennis,
+      ntrp: row.ntrp,
+      instagram: row.instagram,
+      heardFrom: row.heardFrom,
       ...profile,
     };
   });

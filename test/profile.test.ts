@@ -192,7 +192,7 @@ describe("listWords", () => {
 describe("finishProfileMessage", () => {
   it("names the player and links to the profile", () => {
     expect(finishProfileMessage("Ana", "https://bhpadel.app")).toBe(
-      "Hi Ana! Please check and finish your BH Padel profile before the next game. It takes a minute: https://bhpadel.app/profile",
+      "Hi Ana! Please check and finish your BH Padel profile before the next game. It takes a minute: https://bhpadel.app/activate",
     );
     expect(finishProfileMessage("", "https://bhpadel.app")).toMatch(/^Hi! /);
   });

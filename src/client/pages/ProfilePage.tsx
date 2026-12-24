@@ -10,6 +10,7 @@ import { GenderToggle } from "../components/GenderSelect";
 import { PhoneField } from "../components/PhoneField";
 import { EmailAdder } from "../components/EmailAdder";
 import { PhotoPicker } from "../components/PhotoPicker";
+import { HeardFromQuestion, InstagramQuestion, TennisQuestion } from "../components/ExtraQuestions";
 import { LevelToggle } from "../components/LevelSelect";
 import { Logo } from "../App";
 import { formatPhone, isPhoneAccountEmail } from "../../shared/phone";
@@ -84,6 +85,16 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
     level: user.level,
     playtomicLevel: user.playtomicLevel == null ? "" : String(user.playtomicLevel),
   });
+  const [extras, setExtras] = useState({
+    playsTennis: user.playsTennis,
+    ntrp: user.ntrp,
+    instagram: user.instagram ?? "",
+    heardFrom: user.heardFrom ?? "",
+  });
+  const setExtra = (change: Partial<typeof extras>) => {
+    setError(null);
+    setExtras((x) => ({ ...x, ...change }));
+  };
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -105,7 +116,7 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
     }
     setBusy(true);
     try {
-      const res = await Api.saveProfile(form);
+      const res = await Api.saveProfile(firstTime ? form : { ...form, ...extras });
       // Better Auth caches the user in the cookie for a few minutes; refresh
       // it so the header shows the new name straight away.
       await authClient.updateUser({ name: res.user.name });
@@ -184,6 +195,14 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
             placeholder="e.g. 3.5"
           />
         </BigField>
+        {/* Not while signing up: that form stays short, and the home screen asks these afterwards. */}
+        {!firstTime && (
+          <>
+            <TennisQuestion value={extras} onChange={setExtra} />
+            <InstagramQuestion value={extras.instagram} onChange={(instagram) => setExtra({ instagram })} />
+            <HeardFromQuestion value={extras.heardFrom} onChange={(heardFrom) => setExtra({ heardFrom })} />
+          </>
+        )}
         {!firstTime && (
           <p className="text-center text-sm">
             <Link to={safeNext(next, "/app")} className="font-semibold text-muted hover:text-royal">

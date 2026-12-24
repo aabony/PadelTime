@@ -6,6 +6,8 @@ import { levelMeta } from "./levels";
 import { normalizePhone } from "./phone";
 import { ageAt } from "./profile";
 import type { StoredProfile } from "./profile";
+import { tennisLabel } from "./profileExtras";
+import type { ProfileExtras } from "./profileExtras";
 
 export interface MemberStats {
   /** Tournaments joined (not counting ones they dropped out of). */
@@ -21,7 +23,7 @@ export interface MemberStats {
   lastPlayedAt: number | null;
 }
 
-export interface MemberRow extends StoredProfile {
+export interface MemberRow extends StoredProfile, ProfileExtras {
   id: string;
   name: string;
   email: string;
@@ -184,6 +186,9 @@ export const CSV_HEADER = [
   "Gender",
   "Level",
   "Playtomic level",
+  "Tennis",
+  "Instagram",
+  "Invited by / heard from",
   "Registered",
   "Tournaments",
   "Games",
@@ -208,6 +213,9 @@ export function membersCsv(members: MemberRow[], today = new Date()): string {
     genderMeta(m.gender)?.label ?? "",
     levelMeta(m.level)?.label ?? "",
     m.playtomicLevel ?? "",
+    tennisLabel(m) ?? "",
+    m.instagram ?? "",
+    m.heardFrom ?? "",
     isoDate(m.registeredAt),
     m.stats.tournaments,
     m.stats.games,

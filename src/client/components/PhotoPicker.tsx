@@ -4,13 +4,24 @@ import { Api } from "../lib/api";
 import { CANT_READ, openImage, toJpeg } from "../lib/image";
 import { MAX_ZOOM, PHOTO_SIZE, clampCrop, cropSide, startCrop } from "../../shared/photo";
 import type { Crop } from "../../shared/photo";
-import { Avatar, Button, ErrorNote, Modal } from "./ui";
+import { Avatar, Button, ErrorNote, Modal, cls } from "./ui";
 
 /**
  * My profile photo: shows it, and lets me add, change or remove it. It saves
  * by itself, separately from the form under it.
  */
-export function PhotoPicker({ name, photo, onChange }: { name: string; photo: string | null; onChange: (photo: string | null) => void }) {
+export function PhotoPicker({
+  name,
+  photo,
+  onChange,
+  big = false,
+}: {
+  name: string;
+  photo: string | null;
+  onChange: (photo: string | null) => void;
+  /** Centered and larger, for a step of its own. */
+  big?: boolean;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<HTMLImageElement | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,14 +59,14 @@ export function PhotoPicker({ name, photo, onChange }: { name: string; photo: st
   };
 
   return (
-    <div className="mb-6">
-      <div className="flex items-center gap-4">
+    <div className={big ? undefined : "mb-6"}>
+      <div className={big ? "flex flex-col items-center gap-4 text-center" : "flex items-center gap-4"}>
         <button type="button" className="rounded-full" aria-label={photo ? "Change photo" : "Add a photo"} onClick={() => input.current?.click()}>
-          <Avatar name={name} photo={photo} size="xl" />
+          <Avatar name={name} photo={photo} size="xl" className={big ? "size-32! text-4xl!" : undefined} />
         </button>
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1">
-            <Button type="button" variant="secondary" size="sm" onClick={() => input.current?.click()}>
+          <div className={cls("flex flex-wrap items-center gap-1", big && "justify-center")}>
+            <Button type="button" variant={big && !photo ? "primary" : "secondary"} size={big && !photo ? "lg" : "sm"} onClick={() => input.current?.click()}>
               {photo ? "Change photo" : "Add a photo"}
             </Button>
             {photo && (
