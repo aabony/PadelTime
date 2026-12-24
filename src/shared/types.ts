@@ -1,5 +1,6 @@
 // Shared API contract between the Worker and the web client.
 import type { StoredProfile } from "./profile";
+import type { MyPayment, NightPrices, PaymentStatus } from "./payments";
 
 export type SessionStatus = "draft" | "open" | "checkin" | "active" | "complete" | "cancelled";
 export type PlayerStatus = "confirmed" | "waitlist" | "checked_in" | "dropped";
@@ -141,7 +142,8 @@ export interface StandingRow {
   members?: string[];
 }
 
-export interface SessionDetail {
+/** Prices are only sent to the organizer (null for everyone else, and on a free night). */
+export interface SessionDetail extends NightPrices {
   id: string;
   groupId: string;
   groupName: string;
@@ -181,6 +183,8 @@ export interface SessionDetail {
   finals: boolean;
   /** The beginner court is running tonight (toggle on, newbies checked in, enough players). */
   poolsActive: boolean;
+  /** What the viewer owes for a night with a price; null on a free night, on the waitlist, or off the roster. */
+  myPayment: MyPayment | null;
   inviteCode: string;
   myRole: "organizer" | "player" | "none";
   myPlayerId: string | null;
@@ -236,6 +240,12 @@ export interface JoinInfo {
   newbieSpotsLeft: number | null;
   /** Competitive sit-outs are on (after the drop round, the bottom of the table sits). */
   competitiveSitouts: boolean;
+  /** The night has a price. */
+  charging: boolean;
+  /** Your price; null on a free night, or when it depends on who you are and you're not signed in. */
+  myPriceCents: number | null;
+  /** Null until you're in. */
+  myPaymentStatus: PaymentStatus | null;
 }
 
 // Read-only public board (TV / court display) payload.

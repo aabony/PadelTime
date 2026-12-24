@@ -1,3 +1,4 @@
+import { nightIcs } from "../../shared/calendar";
 import { fitCourtLabels, parseCourtLabels } from "../../shared/courts";
 import { and, desc, eq, isNotNull, like } from "drizzle-orm";
 import { Hono } from "hono";
@@ -14,7 +15,10 @@ import { isTestPlayerName } from "../../shared/testPlayers";
 import { beginnerCourtOf } from "../../shared/formats/pools";
 import { keepBeginnerGame } from "../lib/engine";
 import { newbieSpotsLeft } from "../../shared/newbieCap";
-import { newId, now } from "../lib/util";
+import { myPayment } from "../lib/payments";
+import { priceFor, pricesVary } from "../../shared/payments";
+import { asInt, newId, now } from "../lib/util";
+import { timeZoneOf } from "../lib/whatsapp";
 import type { ApiCtx } from "./context";
 
 export const publicRoutes = new Hono<ApiCtx>();
@@ -97,6 +101,16 @@ publicRoutes.get("/join/:code", async (c) => {
 
   const u = c.get("user");
   const mine = u ? players.find((p) => p.userId === u.id) : undefined;
+  // This night's answer, else the profile, else whatever they last said.
+  const myGender = parseGender(mine?.gender) ?? u?.gender ?? (u ? await rememberedGender(db, u.id) : null);
+  const myLevel = normalizeLevel(mine?.level) ?? u?.level ?? (u ? await rememberedLevel(db, u.id) : null);
+  const roster = mine ? await loadPlayers(db, session.id) : [];
+  const payment = mine ? await myPayment(db, session, roster.find((p) => p.id === mine.id), timeZoneOf(c.env)) : null;
+  // Not in yet: the price for the gender and level picked on the page, so it's right before they tap Join.
+  const quoted =
+    u || !pricesVary(session)
+      ? priceFor(session, { gender: parseGender(c.req.query("gender")) ?? myGender, level: parseLevel(asInt(c.req.query("level"))) ?? myLevel })
+      : null;
   const info: JoinInfo = {
     sessionId: session.id,
     name: session.name,
@@ -115,20 +129,40 @@ publicRoutes.get("/join/:code", async (c) => {
     roundsPlayed: await loadRounds(db, session.id).then((r) => r.find((x) => !x.complete)?.number ?? r.length),
     myStatus: (mine?.status as PlayerStatus) ?? null,
     myProfileComplete: u ? isProfileComplete(u) : null,
-    // This night's answer, else the profile, else whatever they last said.
-    myGender: parseGender(mine?.gender) ?? u?.gender ?? (u ? await rememberedGender(db, u.id) : null),
-    myLevel: normalizeLevel(mine?.level) ?? u?.level ?? (u ? await rememberedLevel(db, u.id) : null),
+    myGender,
+    myLevel,
     mixedPairs: session.mixedPairs,
     groupByLevel: session.groupByLevel,
     fixedTeams: session.fixedTeams,
     beginnerCourt: session.beginnerCourt,
     newbieSpotsLeft: newbieSpotsLeft(session, players),
     competitiveSitouts: session.competitiveSitouts,
-    myPartner: mine?.partnerId
-      ? ((await loadPlayers(db, session.id)).find((p) => p.id === mine.partnerId)?.name ?? null)
-      : null,
+    myPartner: mine?.partnerId ? (roster.find((p) => p.id === mine.partnerId)?.name ?? null) : null,
+    charging: session.priceCents != null,
+    myPriceCents: payment ? payment.amountCents : quoted,
+    myPaymentStatus: payment?.status ?? null,
   };
   return c.json(info);
+});
+
+// The night as a calendar file, for "Add to my calendar". Nothing in it that the invite doesn't show.
+publicRoutes.get("/join/:code/calendar.ics", async (c) => {
+  const loaded = await loadSessionByCode(c.get("db"), c.req.param("code"));
+  if (!loaded || loaded.session.startsAt == null) return c.json({ error: "No date set for this night yet" }, 404);
+  const { session } = loaded;
+  const ics = nightIcs({
+    id: session.id,
+    name: session.name,
+    venue: session.venue,
+    startsAt: session.startsAt!,
+    durationMin: session.durationMin,
+    url: `${new URL(c.req.url).origin}/join/${c.req.param("code")}`,
+  });
+  return c.body(ics, 200, {
+    "content-type": "text/calendar; charset=utf-8",
+    "content-disposition": 'inline; filename="bh-padel.ics"',
+    "cache-control": "no-store",
+  });
 });
 
 // Join via invite link → confirmed, or waitlist when full (plan §8). The link

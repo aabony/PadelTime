@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
 import { Api, ApiError, withTimeout } from "../lib/api";
-import { Button, Card, ErrorNote, Field, Input } from "../components/ui";
+import { BigInput } from "../components/bigForm";
+import { Button, Card, ErrorNote, cls } from "../components/ui";
+import { PhoneField } from "../components/PhoneField";
+import { NightStrip, inviteCode } from "../components/NightStrip";
 import { canTextSignInCode, formatPhone, normalizePhone, phoneProblem } from "../../shared/phone";
 import { Logo } from "../App";
 import { safeNext } from "./ProfilePage";
@@ -17,32 +20,20 @@ export type AuthMode = "login" | "register" | "admin";
 
 type Via = "phone" | "email";
 
-const COPY: Record<AuthMode, { title: string; blurb: (how: string) => string; foot: (what: string) => string }> = {
-  register: {
-    title: "Register to play",
-    blurb: (how) => `No passwords — we'll ${how} you a 6-digit code. Then a few details so the organizer can place you.`,
-    foot: (what) => `Already registered? Use the same ${what} — one code signs you in.`,
-  },
-  login: {
-    title: "Sign in",
-    blurb: (how) => `No passwords here — we'll ${how} you a 6-digit code. New players get an account automatically.`,
-    foot: () => "One code signs you in and creates your account if you're new.",
-  },
-  admin: {
-    title: "Admin sign in",
-    blurb: () => "For whoever runs the tournaments. Same code as everyone else; only admin accounts get the organizer tools.",
-    foot: () => "Just here to play? Use Sign in instead.",
-  },
+const COPY: Record<AuthMode, { title: string; foot: string }> = {
+  register: { title: "Sign up", foot: "Already signed up? Use the same number or email." },
+  login: { title: "Sign in", foot: "New here? This also creates your account." },
+  admin: { title: "Admin sign in", foot: "Just here to play?" },
 };
 
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const [step, setStep] = useState<"start" | "code" | "notAdmin">("start");
-  // One box: an email address or a mobile number. An "@" means email; anything else is a phone.
-  const [entry, setEntry] = useState("");
-  const via: Via = entry.includes("@") ? "email" : "phone";
-  const email = entry;
-  const phone = normalizePhone(entry);
+  // The mobile number comes first (the organizer needs it anyway); email is one tap away.
+  const [via, setVia] = useState<Via>("phone");
+  const [email, setEmail] = useState("");
+  const [phoneEntry, setPhoneEntry] = useState("");
+  const phone = normalizePhone(phoneEntry);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,8 +63,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const who = via === "phone" ? formatPhone(phone) : email.trim();
 
   const sendCode = async () => {
-    if (!entry.trim()) {
-      setError("Enter your email or mobile number");
+    if (via === "email" ? !email.trim() : !phone) {
+      setError(via === "email" ? "Enter your email" : "Enter your mobile number");
       return;
     }
     if (via === "phone" && !canTextSignInCode(phone)) {
@@ -126,7 +117,9 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     if (res.error) {
       setBusy(false);
       verifying.current = false;
-      setError(res.error.message ?? "That code didn't work — try again");
+      // "Invalid OTP" means nothing to a player; other messages (expired, too many tries) are kept.
+      const why = res.error.message;
+      setError(!why || /^invalid otp$/i.test(why) ? "That code isn't right. Check it and try again." : why);
       setCode("");
       return;
     }
@@ -154,132 +147,178 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, step]);
 
+  const forNight = inviteCode(next) != null;
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-canvas px-4">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex justify-center">
-          <Logo to="/" />
-        </div>
-        <Card>
-          {step === "start" && (
-            <>
-              <h1 className="mb-1 text-xl font-black text-navy">{copy.title}</h1>
-              <p className="mb-5 text-sm text-muted">{copy.blurb("text or email")}</p>
-              <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void sendCode();
-                }}
-              >
-                <Field label="Email or mobile number">
-                  <Input
-                    type="text"
-                    value={entry}
-                    onChange={(e) => setEntry(e.target.value)}
-                    placeholder="you@example.com or 512 555 0123"
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    required
-                    autoFocus
-                  />
-                </Field>
-                <ErrorNote message={error} />
-                <Button className="w-full" size="lg" busy={busy} type="submit">
-                  {!entry.trim() ? "Send me a code" : via === "phone" ? "Text me a code" : "Email me a code"}
-                </Button>
-              </form>
-            </>
-          )}
-
-          {step === "code" && (
-            <>
-              <h1 className="mb-1 text-xl font-black text-navy">
-                {via === "phone" ? "Check your texts" : "Check your inbox"}
-              </h1>
-              <p className="mb-5 text-sm text-muted">
-                We sent a 6-digit code to <span className="font-bold text-navy">{who}</span>.
-              </p>
-              <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (/^\d{6}$/.test(code)) void verify(code);
-                }}
-              >
-                <Input
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]*"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="••••••"
-                  className="text-center text-2xl font-black tracking-[0.5em] text-navy"
+    <div className="min-h-dvh bg-canvas">
+      <NightStrip next={next} />
+      <div className="mx-auto w-full max-w-sm px-5 pb-10 pt-8">
+        {!forNight && (
+          <div className="mb-10 flex">
+            <Logo to="/" />
+          </div>
+        )}
+        {step === "start" && (
+          <>
+            {!forNight && <p className="mb-1 font-bold text-royal">{copy.title}</p>}
+            <h1 className="text-[27px] font-black leading-tight tracking-tight text-navy">
+              {via === "phone" ? "What's your mobile number?" : "What's your email?"}
+            </h1>
+            <p className="mt-2 text-muted">We'll {via === "phone" ? "text" : "email"} you a 6-digit code. No password.</p>
+            <form
+              className="mt-6 space-y-5"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendCode();
+              }}
+            >
+              {via === "phone" ? (
+                <PhoneField big autoFocus value={phoneEntry} onChange={setPhoneEntry} autoComplete="tel" />
+              ) : (
+                <BigInput
+                  aria-label="Email"
+                  type="email"
+                  inputMode="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   autoFocus
                 />
-                <ErrorNote message={error} />
-                <Button className="w-full" size="lg" busy={busy} type="submit" disabled={code.length !== 6}>
-                  {mode === "register" ? "Continue" : "Sign in"}
-                </Button>
-              </form>
-              <div className="mt-4 flex items-center justify-between text-sm">
-                <button className="font-semibold text-muted hover:text-royal" onClick={() => { setStep("start"); setError(null); }}>
-                  ← Use a different one
-                </button>
-                <button
-                  className="font-semibold text-royal hover:text-royal-dark disabled:opacity-40"
-                  disabled={cooldown > 0 || busy}
-                  onClick={() => void sendCode()}
-                >
-                  {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
-                </button>
-              </div>
-            </>
-          )}
-
-          {step === "notAdmin" && (
-            <>
-              <h1 className="mb-1 text-xl font-black text-navy">This account can't run tournaments</h1>
-              <p className="mb-5 text-sm text-muted">
-                You're signed in as <span className="font-bold text-navy">{who}</span>, but that account isn't on the
-                admin list. You can still join tournaments as a player.
-              </p>
-              <Button className="w-full" size="lg" onClick={() => enter("/app")}>
-                Go to my tournaments
+              )}
+              <ErrorNote message={error} />
+              <Button className="w-full" size="lg" busy={busy} type="submit">
+                {via === "phone" ? "Text me a code" : "Email me a code"}
               </Button>
-            </>
-          )}
-        </Card>
-        {step === "start" && (
-          <p className="mt-3 text-center text-xs text-faint">
-            By continuing you agree to the{" "}
-            <Link to="/terms" className="font-semibold text-muted hover:text-royal">
-              Terms
-            </Link>{" "}
-            and{" "}
-            <Link to="/privacy" className="font-semibold text-muted hover:text-royal">
-              Privacy Policy
-            </Link>
-            , including texts and WhatsApp messages about your games.
-          </p>
+            </form>
+            <button
+              type="button"
+              className="mt-3 block w-full py-2.5 text-center font-bold text-royal hover:text-royal-dark"
+              onClick={() => {
+                setVia(via === "phone" ? "email" : "phone");
+                setError(null);
+              }}
+            >
+              {via === "phone" ? "Use my email instead" : "Use my mobile number instead"}
+            </button>
+            <p className="mt-5 text-center text-sm text-help">
+              {copy.foot}
+              {mode === "admin" && (
+                <>
+                  {" "}
+                  <Link to={`/login?next=${encodeURIComponent(next)}`} className="font-semibold text-royal">
+                    Sign in
+                  </Link>
+                </>
+              )}
+            </p>
+            <p className="mt-3 text-center text-sm text-help">
+              By continuing you agree to the{" "}
+              <Link to="/terms" className="font-semibold text-navy hover:text-royal">
+                Terms
+              </Link>{" "}
+              and{" "}
+              <Link to="/privacy" className="font-semibold text-navy hover:text-royal">
+                Privacy Policy
+              </Link>
+              , including texts and WhatsApp messages about your games.
+            </p>
+          </>
         )}
-        {step === "start" && (
-          <p className="mt-4 text-center text-xs text-faint">
-            {copy.foot("email or number")}
-            {mode === "admin" && (
-              <>
-                {" "}
-                <Link to={`/login?next=${encodeURIComponent(next)}`} className="font-semibold text-royal">
-                  Sign in
-                </Link>
-              </>
-            )}
-          </p>
+
+        {step === "code" && (
+          <>
+            <h1 className="text-[27px] font-black leading-tight tracking-tight text-navy">Enter the code</h1>
+            <p className="mt-2 break-words text-muted">
+              Sent to <span className="font-bold text-navy">{who}</span>.
+            </p>
+            <form
+              className="mt-6 space-y-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (/^\d{6}$/.test(code)) void verify(code);
+              }}
+            >
+              <CodeBoxes value={code} onChange={setCode} disabled={busy} />
+              <ErrorNote message={error} />
+              <Button className="w-full" size="lg" busy={busy} type="submit" disabled={code.length !== 6}>
+                Continue
+              </Button>
+            </form>
+            <div className="mt-4 flex items-center justify-between">
+              <button
+                type="button"
+                className="py-2 font-bold text-royal hover:text-royal-dark"
+                onClick={() => {
+                  setStep("start");
+                  setError(null);
+                }}
+              >
+                {via === "phone" ? "Change number" : "Change email"}
+              </button>
+              <button
+                type="button"
+                className="py-2 font-bold text-royal hover:text-royal-dark disabled:font-medium disabled:text-muted"
+                disabled={cooldown > 0 || busy}
+                onClick={() => void sendCode()}
+              >
+                {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+              </button>
+            </div>
+          </>
+        )}
+
+        {step === "notAdmin" && (
+          <Card>
+            <h1 className="mb-1 text-xl font-black text-navy">This account can't run tournaments</h1>
+            <p className="mb-5 text-sm text-help">
+              You're signed in as <span className="font-bold text-navy">{who}</span>, but that account isn't on the admin
+              list. You can still join tournaments as a player.
+            </p>
+            <Button className="w-full" size="lg" onClick={() => enter("/app")}>
+              Go to my tournaments
+            </Button>
+          </Card>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Six boxes over one real text box, so a phone can still fill in the whole
+ * texted code at once, and pasting and deleting work as usual.
+ */
+function CodeBoxes({ value, onChange, disabled }: { value: string; onChange: (code: string) => void; disabled?: boolean }) {
+  return (
+    <div className="group relative">
+      <div aria-hidden="true" className="grid grid-cols-6 gap-2">
+        {Array.from({ length: 6 }, (_, i) => (
+          <span
+            key={i}
+            className={cls(
+              "flex h-[62px] items-center justify-center rounded-2xl border bg-white text-[26px] font-extrabold text-navy",
+              i === Math.min(value.length, 5) ? "border-line-strong group-focus-within:border-2 group-focus-within:border-royal" : "border-line-strong",
+            )}
+          >
+            {value[i] ?? ""}
+          </span>
+        ))}
+      </div>
+      <input
+        aria-label="6-digit code"
+        className="absolute inset-0 h-full w-full cursor-text bg-transparent text-base text-transparent caret-transparent opacity-0 outline-none"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]*"
+        value={value}
+        readOnly={disabled}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
+        autoFocus
+      />
     </div>
   );
 }

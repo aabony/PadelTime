@@ -10,6 +10,7 @@ import type {
 } from "../../shared/types";
 import type { MembersResponse } from "../../shared/members";
 import type { WhatsAppSummary } from "../../shared/whatsapp";
+import type { NightPrices, PayMethod, PaymentsSummary, PayoutDetails } from "../../shared/payments";
 
 export class ApiError extends Error {
   status: number;
@@ -100,7 +101,7 @@ export const Api = {
       maxNewbies?: number | null;
       competitiveSitouts?: boolean;
       competitiveAfterRound?: number;
-    },
+    } & Partial<NightPrices>,
   ) => req<{ id: string }>(groupId ? `/groups/${groupId}/sessions` : "/sessions", post(body)),
   session: (id: string) => req<SessionDetail>(`/sessions/${id}`),
   updateSession: (id: string, body: Record<string, unknown>) => req(`/sessions/${id}`, patch(body)),
@@ -113,6 +114,14 @@ export const Api = {
       `/sessions/${id}/whatsapp/remind`,
       post({ again }),
     ),
+
+  payout: () => req<PayoutDetails>("/me/payout"),
+  savePayout: (body: Record<string, unknown>) => req<PayoutDetails>("/me/payout", { method: "PUT", body: JSON.stringify(body) }),
+  payments: (id: string) => req<PaymentsSummary>(`/sessions/${id}/payments`),
+  paymentAction: (id: string, paymentId: string, action: "confirm" | "undo" | "refund" | "price", cents?: number | null) =>
+    req(`/sessions/${id}/payments/${paymentId}`, patch({ action, cents })),
+  remindPayments: (id: string, again = false) => req<{ sent: number; failed: { name: string; error: string }[] }>(`/sessions/${id}/payments/remind`, post({ again })),
+  markPayment: (id: string, sent: boolean, method: PayMethod | null = null) => req(`/sessions/${id}/payment`, post({ sent, method })),
 
   /** Put a registered member on the roster (their own account, with their profile's level and gender). */
   addMember: (id: string, userId: string, newbie = false) => req(`/sessions/${id}/players`, post({ userId, newbie })),
@@ -140,7 +149,13 @@ export const Api = {
   confirmScore: (matchId: string) => req(`/matches/${matchId}/confirm`, post({})),
   disputeScore: (matchId: string) => req(`/matches/${matchId}/dispute`, post({})),
 
-  joinInfo: (code: string) => req<JoinInfo>(`/join/${code}`),
+  /** `picked`: the gender and level chosen on the page, which can decide the price. */
+  joinInfo: (code: string, picked: { gender?: string | null; level?: number | null } = {}) => {
+    const q = new URLSearchParams();
+    if (picked.gender) q.set("gender", picked.gender);
+    if (picked.level != null) q.set("level", String(picked.level));
+    return req<JoinInfo>(`/join/${code}${q.size ? `?${q}` : ""}`);
+  },
   join: (code: string, opts: { here?: boolean; gender?: "woman" | "man" | null; level?: number | null } = {}) =>
     req<{ status: PlayerStatus }>(`/join/${code}`, post(opts)),
   results: (code: string) => req<ResultsData>(`/results/${code}`),

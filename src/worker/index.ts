@@ -41,7 +41,7 @@ const preview = () => async (c: { env: Env; req: { url: string; raw: Request } }
   if (code) {
     try {
       await ensureSchema(c.env.DB);
-      meta = await previewFor(drizzle(c.env.DB, { schema }), code);
+      meta = await previewFor(drizzle(c.env.DB, { schema }), code, c.env.TIME_ZONE || undefined);
     } catch (err) {
       console.error("preview failed:", err);
     }

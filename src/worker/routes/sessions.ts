@@ -16,7 +16,9 @@ import { pickReplacement, swapInRound, swapTeamsInRound, waitingToStart } from "
 import type { RoundRow } from "../../shared/types";
 import { asInt, newId, now, trimmed } from "../lib/util";
 import type { ApiCtx, AuthedUser } from "./context";
-import { notifyOffWaitlist } from "../lib/whatsapp";
+import { notifyOffWaitlist, timeZoneOf } from "../lib/whatsapp";
+import { deletePayments, movePayment, myPayment } from "../lib/payments";
+import { normalizePrices } from "../../shared/payments";
 
 export const sessionRoutes = new Hono<ApiCtx>();
 
@@ -69,7 +71,8 @@ sessionRoutes.get("/sessions/:id", async (c) => {
     !!asPlayer || (await isGroupMember(db, session.groupId, u.id)) || (await canManage(db, session, u));
   if (!allowed) return c.json({ error: "You don't have access to this session" }, 403);
 
-  return c.json(await buildDetail(db, session, groupName, u.id, groupIsPersonal, u.isAdmin));
+  const detail = await buildDetail(db, session, groupName, u.id, groupIsPersonal, u.isAdmin);
+  return c.json({ ...detail, myPayment: await myPayment(db, session, detail.players.find((p) => p.id === detail.myPlayerId), timeZoneOf(c.env)) });
 });
 
 sessionRoutes.patch("/sessions/:id", async (c) => {
@@ -123,6 +126,8 @@ sessionRoutes.patch("/sessions/:id", async (c) => {
   if (typeof body.competitiveSitouts === "boolean") patch.competitiveSitouts = body.competitiveSitouts;
   // The newbie cap (null = no limit): for sign-ups from now on; nobody already in is moved.
   if ("maxNewbies" in body) patch.maxNewbies = normalizeNewbieCap(body.maxNewbies);
+  // The three prices change together. What somebody already paid stays as it was (paymentView).
+  if ("priceCents" in body) Object.assign(patch, normalizePrices(body));
   // The drop round: sit-outs rotate fairly up to it; from the next round dealt after it, the table decides.
   if (asInt(body.competitiveAfterRound) != null) patch.competitiveAfterRound = normalizeDropAfter(asInt(body.competitiveAfterRound));
 
@@ -169,6 +174,7 @@ sessionRoutes.delete("/sessions/:id", async (c) => {
   const loaded = await loadSession(db, c.req.param("id"));
   if (!loaded) return c.json({ error: "Session not found" }, 404);
   if (!(await canManage(db, loaded.session, u))) return c.json({ error: "Organizers only" }, 403);
+  await deletePayments(db, loaded.session.id);
   await db.delete(gameSessions).where(eq(gameSessions.id, loaded.session.id));
   return c.json({ ok: true });
 });
@@ -670,6 +676,7 @@ sessionRoutes.patch("/sessions/:id/players/:pid", async (c) => {
           partnerId: guest.partnerId ?? takePartner,
         })
         .where(eq(sessionPlayers.id, guest.id));
+      await movePayment(db, session.id, player.id, guest.id);
       if (player.partnerId) {
         await db
           .update(sessionPlayers)

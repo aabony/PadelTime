@@ -8,6 +8,7 @@ import { displayName, isProfileComplete, validateProfile } from "../../shared/pr
 import { beginnerCourtOf } from "../../shared/formats/pools";
 import { normalizeDropAfter } from "../../shared/drop";
 import { normalizeNewbieCap } from "../../shared/newbieCap";
+import { normalizePrices } from "../../shared/payments";
 import { gameSessions, groupMembers, groups, matches, playerResults, rounds, sessionPlayers, user } from "../db/schema";
 import type { DB } from "../lib/detail";
 import { isGroupOrganizer, loadPlayersFor, loadRoundsFor } from "../lib/detail";
@@ -190,6 +191,7 @@ async function createSession(
         maxNewbies: normalizeNewbieCap(body.maxNewbies),
         competitiveSitouts: body.competitiveSitouts === true,
         competitiveAfterRound: normalizeDropAfter(body.competitiveAfterRound),
+        ...normalizePrices(body),
         status: "draft",
         inviteCode: inviteCode(),
         createdBy: u.id,
