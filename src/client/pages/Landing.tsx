@@ -1,138 +1,114 @@
-import { LegalFooter } from "../components/LegalFooter";
-import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { authClient } from "../lib/auth";
-import { Button, NumberInput } from "../components/ui";
+import { Button } from "../components/ui";
+import { LegalFooter } from "../components/LegalFooter";
+import { NewPartners } from "../components/NewPartners";
 import { Logo } from "../App";
 
-// Player-first front door: register once, join from the organizer's link.
-// Running tournaments is an admin job — "Admin sign in" lives in the footer.
+// The front door for someone who has never heard of us: who it's for, what a
+// night is like, one button. Organizer tools are links in the footer.
 
-const steps = [
-  { icon: "📝", title: "Register once", text: "Name, phone, your level and gender. Two minutes, never again." },
-  { icon: "🔗", title: "Tap the link", text: "Your organizer sends a tournament link on WhatsApp. Open it, tap Join." },
-  { icon: "🎾", title: "Play", text: "Fair pairings, sit-outs, scores and a live leaderboard — on your phone." },
+const night = [
+  {
+    title: "Save your spot",
+    text: "Every night has its own link with the date, the place and the spots left. Open it, tap once, and you're in.",
+  },
+  {
+    title: "Play with everyone",
+    text: "Games are short, and you get a new partner for each one. Your phone shows your court and who you're playing with.",
+  },
+  {
+    title: "Talk between games",
+    text: "There are usually more players than spots on court, so you'll sit out a game here and there. That's when you get to know people.",
+  },
 ];
-
-function PaperSheetForm() {
-  const [form, setForm] = useState({ players: 12, courts: 3, rounds: 6, points: 24 });
-  const navigate = useNavigate();
-  const field = (label: string, key: keyof typeof form, min: number, max: number) => (
-    <label className="block text-center">
-      <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted">{label}</span>
-      <NumberInput
-        className="w-16 rounded-xl border border-line-strong bg-white px-2 py-1.5 text-center text-sm text-ink outline-none focus:border-royal"
-        min={min}
-        max={max}
-        value={form[key]}
-        onChange={(v) => setForm({ ...form, [key]: v })}
-      />
-    </label>
-  );
-  return (
-    <div className="flex flex-wrap items-end gap-3">
-      {field("Players", "players", 4, 16)}
-      {field("Courts", "courts", 1, 4)}
-      {field("Rounds", "rounds", 3, 8)}
-      {field("Points", "points", 4, 99)}
-      <Button
-        variant="secondary"
-        onClick={() => navigate(`/print?players=${form.players}&courts=${form.courts}&rounds=${form.rounds}&points=${form.points}`)}
-      >
-        Generate sheet →
-      </Button>
-    </div>
-  );
-}
 
 export function Landing() {
   const { data: session, isPending } = authClient.useSession();
   if (!isPending && session) return <Navigate to="/app" replace />;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas">
-      <header className="mx-auto flex w-full max-w-4xl items-center justify-between px-5 py-5">
-        <Logo to="/" />
-        <Link to="/login" className="text-sm font-bold text-royal hover:text-royal-dark">
-          Sign in
-        </Link>
-      </header>
+    <div className="min-h-dvh bg-canvas">
+      <div className="bg-royal text-white">
+        <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 pt-5">
+          <span className="rounded-full bg-white py-1.5 pl-2 pr-4">
+            <Logo to="/" />
+          </span>
+          <Link to="/login" className="px-2 py-2 font-bold text-white hover:underline">
+            Sign in
+          </Link>
+        </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-5 pb-16">
-        <div className="max-w-xl">
-          <p className="mb-4 inline-block rounded-full bg-lime px-3 py-1 text-xs font-bold text-navy">
-            Americano &amp; Mexicano nights
-          </p>
-          <h1 className="text-4xl font-black leading-tight tracking-tight text-navy sm:text-6xl">
-            Your padel nights,
-            <span className="text-royal"> sorted.</span>
-          </h1>
-          <p className="mt-5 max-w-md text-lg text-muted">
-            Register once with your level, then join any tournament from the link your organizer sends. Pairings,
-            scores and standings land on your phone — you just show up.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link to="/register">
-              <Button size="lg">Register to play</Button>
+        <div className="mx-auto grid w-full max-w-5xl items-center gap-12 px-5 pb-12 pt-10 md:grid-cols-[1.15fr_1fr] md:gap-16 md:pb-20 md:pt-16">
+          <div>
+            <h1 className="text-balance text-[42px] font-black leading-[1.05] tracking-tight sm:text-6xl">
+              Padel nights for Jewish singles in Miami
+            </h1>
+            <p className="mt-5 max-w-md text-lg leading-relaxed">
+              Get a good sweat in, play with someone new every game, and get to know people while you're at it.
+            </p>
+            <Link
+              to="/register"
+              className="mt-8 flex w-full items-center justify-center rounded-full bg-lime px-8 py-4 text-lg font-black text-navy transition-colors hover:bg-lime-dark sm:inline-flex sm:w-auto"
+            >
+              Join BH Padel
             </Link>
-            <Link to="/login">
-              <Button size="lg" variant="outline">
-                Sign in
-              </Button>
-            </Link>
+            <p className="mt-3 text-center sm:text-left">No password. We text you a code.</p>
           </div>
-          <p className="mt-3 text-xs text-faint">Got a tournament link already? Just open it — you can register from there.</p>
+          <NewPartners />
         </div>
+      </div>
 
-        <div className="mt-16 grid gap-4 sm:grid-cols-3">
-          {steps.map((s) => (
-            <div key={s.title} className="rounded-3xl border border-line bg-white p-5">
-              <span className="mb-3 inline-flex size-9 items-center justify-center rounded-full bg-royal-soft text-lg">{s.icon}</span>
-              <h3 className="font-black text-navy">{s.title}</h3>
-              <p className="mt-1 text-sm text-muted">{s.text}</p>
+      <main className="mx-auto w-full max-w-5xl px-5 py-14 md:py-20">
+        <h2 className="text-3xl font-black tracking-tight text-navy">How a night goes</h2>
+        <div className="mt-6 grid gap-7 md:grid-cols-3 md:gap-10">
+          {night.map((s) => (
+            <div key={s.title} className="border-t-2 border-royal pt-4">
+              <h3 className="text-xl font-black text-navy">{s.title}</h3>
+              <p className="mt-1.5 text-[17px] leading-relaxed text-ink">{s.text}</p>
             </div>
           ))}
         </div>
 
-        <div className="mt-8 rounded-3xl border border-line bg-white p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-6">
-            <div className="max-w-sm">
-              <h3 className="text-xl font-black text-navy">How many players, how many points? 🧮</h3>
-              <p className="mt-1 text-sm text-muted">
-                Dial in players, courts, 12-, 16- or 24-point games and court time, and see the on-court / off-court
-                split for every player — measured on real nights, no account needed.
-              </p>
-            </div>
-            <Link to="/plan">
-              <Button size="lg" variant="secondary">
-                Open the night planner
-              </Button>
-            </Link>
+        <div className="mt-14 grid gap-4 md:mt-20 md:grid-cols-2">
+          <div className="rounded-3xl bg-lime p-6 text-navy sm:p-8">
+            <h2 className="text-2xl font-black tracking-tight">Never played padel?</h2>
+            <p className="mt-2 text-[17px] leading-relaxed">
+              Come anyway. Pick "Newbie" when you sign up, so the organizer knows it's new to you. You don't need to bring a partner either.
+            </p>
+          </div>
+          <div className="rounded-3xl border border-line bg-white p-6 sm:p-8">
+            <h2 className="text-2xl font-black tracking-tight text-navy">Why "BH"?</h2>
+            <p className="mt-2 text-[17px] leading-relaxed text-ink">
+              Baruch Hashem: thank God. For the game, for the good company, and for whoever you end up meeting.
+            </p>
           </div>
         </div>
 
-        <div className="mt-4 rounded-3xl border border-line bg-white p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-6">
-            <div className="max-w-sm">
-              <h3 className="text-xl font-black text-navy">Prefer pen &amp; paper? 📝</h3>
-              <p className="mt-1 text-sm text-muted">
-                Print a one-page Americano score sheet — pairings, byes and tally grid pre-generated by player number.
-                Write the names in, play. No account needed.
-              </p>
-            </div>
-            <PaperSheetForm />
-          </div>
+        <div className="mt-14 text-center md:mt-20">
+          <h2 className="text-balance text-3xl font-black tracking-tight text-navy">Come play with us</h2>
+          <Link to="/register" className="mx-auto mt-5 block sm:max-w-xs">
+            <Button size="lg" className="w-full">
+              Join BH Padel
+            </Button>
+          </Link>
         </div>
       </main>
 
-      <footer className="border-t border-line px-5 py-6 text-center text-xs text-faint">
-        <p>BH Padel — the organizer gets the complexity, the players get simplicity.</p>
-        <p className="mt-2">
-          <Link to="/admin" className="font-semibold text-muted hover:text-royal">
+      <footer className="border-t border-line px-5 py-7 text-center text-sm text-muted">
+        <p className="flex flex-wrap justify-center gap-x-5 gap-y-1 font-semibold">
+          <span>For organizers:</span>
+          <Link to="/plan" className="hover:text-royal">
+            Night planner
+          </Link>
+          <Link to="/print" className="hover:text-royal">
+            Paper score sheet
+          </Link>
+          <Link to="/admin" className="hover:text-royal">
             Admin sign in
           </Link>
         </p>
-        <LegalFooter className="mt-3" />
+        <LegalFooter className="mt-4" />
       </footer>
     </div>
   );

@@ -129,8 +129,8 @@ export function Home() {
             </EmptyState>
           ) : (
             <EmptyState
-              title="No tournaments yet"
-              hint="Your organizer sends a link for each tournament — open it and tap Join. It shows up here, and your level comes with you."
+              title="You're signed up. Next, pick a night."
+              hint="Each night has its own link. Open it, tap once to save your spot, and the night shows up here."
             />
           )
         ) : (
