@@ -17,10 +17,13 @@ export function CourtNumbersField({
   courts,
   value,
   onChange,
+  numbersOnly = false,
 }: {
   courts: number;
   value: string;
   onChange: (value: string, courts: number) => void;
+  /** The form already asks how many courts elsewhere: just their numbers. */
+  numbersOnly?: boolean;
 }) {
   const saved = parseCourtLabels(value);
   const numbers = saved.length ? fitCourtLabels(saved, courts) : NUMBERS.slice(0, courts);
@@ -40,7 +43,7 @@ export function CourtNumbersField({
   };
   return (
     <div className="space-y-2">
-      <label className="flex items-center justify-between gap-3">
+      {!numbersOnly && <label className="flex items-center justify-between gap-3">
         <span className="text-xs font-bold uppercase tracking-wider text-muted">Courts</span>
         <select aria-label="Courts" className={cls(selectCls, "w-20 text-center")} value={courts} onChange={(e) => setCount(Number(e.target.value))}>
           {counts.map((n) => (
@@ -49,7 +52,7 @@ export function CourtNumbersField({
             </option>
           ))}
         </select>
-      </label>
+      </label>}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="text-xs font-bold uppercase tracking-wider text-muted">Court numbers</span>
         {numbers.map((label, i) => (

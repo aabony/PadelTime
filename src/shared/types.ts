@@ -45,6 +45,10 @@ export interface SessionSummary {
   courts: number;
   maxPlayers: number;
   pointsPerMatch: number;
+  /** The rest of the setup, so the next night can start from it. */
+  courtLabels: string | null;
+  beginnerCourt: boolean;
+  competitiveSitouts: boolean;
   inviteCode: string;
   confirmedCount: number;
   winnerName?: string | null;
