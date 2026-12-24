@@ -20,7 +20,9 @@ import { myPayment } from "../lib/payments";
 import { priceFor, pricesVary } from "../../shared/payments";
 import { newId, now } from "../lib/util";
 import { timeZoneOf } from "../lib/whatsapp";
+import { inBackground } from "./context";
 import type { ApiCtx } from "./context";
+import { emailAboutNight } from "../lib/nightEmails";
 
 export const publicRoutes = new Hono<ApiCtx>();
 
@@ -198,6 +200,10 @@ publicRoutes.post("/join/:code", async (c) => {
   const requestedGender = parseGender(body.gender);
   const requestedLevel = parseLevel(body.level);
   const existing = players.find((p) => p.userId === u.id);
+  // "You're in", or their place in line. Someone joining a game that's on is at the courts already.
+  const emailThem = (playerId: string, status: string) => {
+    if (!playing) inBackground(c, emailAboutNight(c.env, db, session.id, status === "waitlist" ? "waitlisted" : "signed_up", [playerId]));
+  };
   // The profile is the default for every night; the join page can still override for this one.
   const gender = requestedGender ?? u.gender ?? (await rememberedGender(db, u.id));
   const level = requestedLevel ?? normalizeLevel(existing?.level) ?? u.level ?? (await rememberedLevel(db, u.id));
@@ -218,6 +224,7 @@ publicRoutes.post("/join/:code", async (c) => {
     if (Object.keys(changes).length > 0) {
       await db.update(sessionPlayers).set(changes).where(eq(sessionPlayers.id, existing.id));
     }
+    if (changes.status) emailThem(existing.id, changes.status);
     return c.json({ status: changes.status ?? existing.status });
   }
 
@@ -239,11 +246,13 @@ publicRoutes.post("/join/:code", async (c) => {
         newbie: guest.newbie || isNewbie(normalizeLevel(guest.level) ?? level),
       })
       .where(eq(sessionPlayers.id, guest.id));
+    emailThem(guest.id, status);
     return c.json({ status });
   }
 
+  const playerId = newId();
   await db.insert(sessionPlayers).values({
-    id: newId(),
+    id: playerId,
     sessionId: session.id,
     userId: u.id,
     guestName: null,
@@ -273,6 +282,7 @@ publicRoutes.post("/join/:code", async (c) => {
       createdAt: now(),
     });
   }
+  emailThem(playerId, target);
   return c.json({ status: target });
 });
 

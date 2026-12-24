@@ -1,0 +1,162 @@
+import { eq } from "drizzle-orm";
+import { gameSessions, user } from "../db/schema";
+import type { Env } from "../env";
+import { standbyOf } from "../../shared/crowd";
+import { money, PAY_METHOD_LABEL } from "../../shared/payments";
+import type { MyPayment, PayMethod } from "../../shared/payments";
+import { realEmail } from "../../shared/phone";
+import { greetingName, whenText } from "../../shared/whatsapp";
+import { loadPlayers } from "./detail";
+import type { DB, SessionRow } from "./detail";
+import { deliver } from "./email";
+import type { EmailContent } from "./email";
+import { button, emailPage, factList, heading, paragraph, smallPrint } from "./emailLayout";
+import { myPayment } from "./payments";
+import { now } from "./util";
+import { timeZoneOf } from "./whatsapp";
+
+// The emails a player gets about a night: signed up, on the waitlist, off the
+// waitlist, payment confirmed. Each is about something that just happened to
+// that one player. They only go to an address its owner confirmed with a code,
+// and a failed email is logged, never shown: the change it's about is saved.
+
+export type NightEmailKind = "signed_up" | "waitlisted" | "off_waitlist" | "payment_confirmed";
+
+export interface NightEmailFacts {
+  /** What to call them. */
+  first: string;
+  night: string;
+  /** "Thu Dec 17 at 7:00 PM", or "game night" with no date set. */
+  when: string;
+  venue: string | null;
+  /** The night's own page in the app, where paying starts too. */
+  link: string;
+  appUrl: string;
+  /** Their place in line, on the waitlist. */
+  place?: number;
+  /** What they still have to pay. */
+  due?: { amountCents: number; memo: string } | null;
+  paid?: { amountCents: number; method: PayMethod | null };
+  /** The night has already started. */
+  past?: boolean;
+}
+
+/** Subject, plain text and HTML of one email about a night. */
+export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailContent {
+  const day = f.when.split(" at ")[0];
+  const due = f.due ?? null;
+  const giveUp = "Can't make it? Give up your spot in the app so someone else can play.";
+  const pay = due ? `Pay ${money(due.amountCents)}` : "See the night";
+  const copy = {
+    signed_up: {
+      subject: `You're in for ${day}`,
+      title: `You're in, ${f.first}`,
+      intro: due ? "Your spot is saved. Pay to open the session." : "Your spot is saved. See you on court.",
+      action: pay,
+      note: giveUp,
+    },
+    waitlisted: {
+      subject: `You're ${f.place ? `#${f.place} in line` : "on the waitlist"} for ${day}`,
+      title: f.place ? `You're #${f.place} in line` : "You're on the waitlist",
+      intro: "There's no open spot right now, so you're on the waitlist. When one opens for you, you move in automatically and we'll let you know.",
+      action: "See the waitlist",
+      note: "You don't pay anything unless you get a spot.",
+    },
+    off_waitlist: {
+      subject: `A spot opened: you're in for ${day}`,
+      title: "You're off the waitlist",
+      intro: `Good news, ${f.first}: a spot opened up and you're in.${due ? " Pay to open the session." : ""}`,
+      action: pay,
+      note: giveUp,
+    },
+    payment_confirmed: {
+      subject: `We got your ${money(f.paid?.amountCents ?? 0)} for ${day}`,
+      title: "We got your payment",
+      intro: f.past ? `Thanks, ${f.first}.` : `Thanks, ${f.first}. You're all set for the night.`,
+      action: "See the night",
+      note: f.past ? "Thanks for playing with us." : "See you on court.",
+    },
+  }[kind];
+
+  const facts: [string, string][] = [["Night", f.night]];
+  if (f.when !== f.night) facts.push(["When", f.when]);
+  if (f.venue) facts.push(["Where", f.venue]);
+  if (due) facts.push(["Price", money(due.amountCents)], ["Memo", due.memo]);
+  if (f.paid) facts.push(["Paid", money(f.paid.amountCents) + (f.paid.method ? ` with ${PAY_METHOD_LABEL[f.paid.method]}` : "")]);
+
+  const reason = "You got this because you signed up for a BH Padel night.";
+  return {
+    subject: copy.subject,
+    text: [copy.title, copy.intro, facts.map(([k, v]) => `${k}: ${v}`).join("\n"), `${copy.action}: ${f.link}`, copy.note, `${reason}\nBH Padel, Miami`].join("\n\n"),
+    html: emailPage({
+      appUrl: f.appUrl,
+      title: copy.title,
+      preview: copy.intro,
+      body: heading(copy.title) + paragraph(copy.intro) + factList(facts) + button(copy.action, f.link) + smallPrint(copy.note),
+      reason,
+    }),
+  };
+}
+
+const PARALLEL = 5;
+
+const dueOf = (p: MyPayment | null) => (p?.status === "unpaid" && p.amountCents > 0 ? { amountCents: p.amountCents, memo: p.note } : null);
+
+/**
+ * Email these players about a night, as it stands now. Fire-and-forget (pass it
+ * to waitUntil): nothing here throws. A player who has moved on since (left, or
+ * got a spot already) is skipped, and so is a sign-up night, which isn't a game.
+ */
+export async function emailAboutNight(env: Env, db: DB, sessionId: string, kind: NightEmailKind, playerIds: string[], fetcher: typeof fetch = fetch): Promise<void> {
+  if (playerIds.length === 0) return;
+  try {
+    const [night] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId)).limit(1);
+    if (!night || night.profileNight) return;
+    const roster = await loadPlayers(db, sessionId);
+    const targets = roster.filter((p) => playerIds.includes(p.id) && fits(kind, p.status));
+    for (let i = 0; i < targets.length; i += PARALLEL) {
+      await Promise.all(targets.slice(i, i + PARALLEL).map((p) => emailPlayer(env, db, night, roster, p, kind, fetcher)));
+    }
+  } catch (e) {
+    console.error(`Night email (${kind}) failed:`, e);
+  }
+}
+
+const fits = (kind: NightEmailKind, status: string): boolean =>
+  kind === "payment_confirmed" || (kind === "waitlisted" ? status === "waitlist" : status === "confirmed" || status === "checked_in");
+
+async function emailPlayer(
+  env: Env,
+  db: DB,
+  night: SessionRow,
+  roster: Awaited<ReturnType<typeof loadPlayers>>,
+  player: Awaited<ReturnType<typeof loadPlayers>>[number],
+  kind: NightEmailKind,
+  fetcher: typeof fetch,
+): Promise<void> {
+  if (!player.userId) return; // a guest has no account to write to
+  try {
+    const [u] = await db.select({ email: user.email, verified: user.emailVerified, firstName: user.firstName }).from(user).where(eq(user.id, player.userId)).limit(1);
+    const to = u?.verified ? realEmail(u.email) : "";
+    if (!to) return;
+    const timeZone = timeZoneOf(env);
+    const appUrl = (env.APP_URL || "https://bhpadel.app").replace(/\/+$/, "");
+    const payment = kind === "waitlisted" ? null : await myPayment(db, night, player, timeZone);
+    if (kind === "payment_confirmed" && (payment?.status !== "confirmed" || payment.amountCents === 0)) return;
+    const content = nightEmail(kind, {
+      first: greetingName(u.firstName, player.name),
+      night: night.name,
+      when: whenText(night.startsAt, timeZone),
+      venue: night.venue,
+      link: `${appUrl}/join/${night.inviteCode}`,
+      appUrl,
+      place: kind === "waitlisted" ? standbyOf(roster, player.id).findIndex((r) => r.me) + 1 : undefined,
+      due: dueOf(payment),
+      paid: kind === "payment_confirmed" && payment ? { amountCents: payment.amountCents, method: payment.method } : undefined,
+      past: night.startsAt != null && night.startsAt < now(),
+    });
+    await deliver(env, to, content, fetcher);
+  } catch (e) {
+    console.error(`Night email (${kind}) failed:`, e);
+  }
+}

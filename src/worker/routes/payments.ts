@@ -9,7 +9,9 @@ import { hasPayout, parsePayMethod, paymentNote, validatePayout } from "../../sh
 import type { PaymentRow, PaymentsSummary } from "../../shared/payments";
 import { reminderTargets } from "../../shared/whatsapp";
 import { now } from "../lib/util";
+import { inBackground } from "./context";
 import type { ApiCtx, AuthedUser } from "./context";
+import { emailAboutNight } from "../lib/nightEmails";
 import { canManage } from "./sessions";
 
 export const paymentRoutes = new Hono<ApiCtx>();
@@ -147,7 +149,9 @@ paymentRoutes.patch("/sessions/:id/payments/:pid", async (c) => {
     case "confirm": {
       const player = (await loadPlayers(db, session.id)).find((p) => p.id === row.playerId);
       const { amountCents } = viewOf(session, row, player);
-      await set({ status: "confirmed", paidCents: amountCents, confirmedAt: now(), confirmedBy: u!.id }, ["unpaid", "sent"]);
+      const done = await set({ status: "confirmed", paidCents: amountCents, confirmedAt: now(), confirmedBy: u!.id }, ["unpaid", "sent"]);
+      // Tapping Confirm twice changes nothing the second time, and sends nothing.
+      if (done.meta.changes > 0) inBackground(c, emailAboutNight(c.env, db, session.id, "payment_confirmed", [row.playerId]));
       break;
     }
     // One step back: refunded to confirmed, confirmed to sent (if the player had said so), sent to unpaid.
