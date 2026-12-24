@@ -96,6 +96,13 @@ export const NEW_TABLES: { migration: string; table: string; statements: string[
       "CREATE TABLE IF NOT EXISTS payout_details (user_id text PRIMARY KEY NOT NULL, venmo text, cashapp text, zelle text, zelle_name text, updated_at integer NOT NULL)",
     ],
   },
+  {
+    migration: "0020_user_photos.sql",
+    table: "user_photos",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS user_photos (id text PRIMARY KEY NOT NULL, user_id text NOT NULL UNIQUE REFERENCES user(id) ON DELETE CASCADE, data blob NOT NULL, created_at integer NOT NULL)",
+    ],
+  },
 ];
 
 export async function ensureSchema(db: Env["DB"]): Promise<void> {

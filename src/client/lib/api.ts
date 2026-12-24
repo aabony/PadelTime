@@ -65,6 +65,11 @@ export const Api = {
   updateMember: (id: string, body: Record<string, unknown>) =>
     req<{ ok: true; name: string; profileComplete: boolean }>(`/admin/members/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   deleteMember: (id: string) => req<{ ok: true; name: string }>(`/admin/members/${id}`, { method: "DELETE" }),
+  /** Just my profile, without my tournaments. */
+  profile: () => req<{ user: UserInfo }>("/me/profile"),
+  uploadPhoto: (jpeg: Blob) => req<{ photo: string }>("/me/photo", { method: "PUT", body: jpeg, headers: { "Content-Type": "image/jpeg" } }),
+  removePhoto: () => req<{ ok: true }>("/me/photo", { method: "DELETE" }),
+  removeMemberPhoto: (id: string) => req<{ ok: true }>(`/admin/members/${id}/photo`, { method: "DELETE" }),
   saveProfile: (body: Record<string, unknown>) =>
     req<{ user: UserInfo }>("/me/profile", { method: "PUT", body: JSON.stringify(body) }),
   createGroup: (name: string) => req<{ id: string }>("/groups", post({ name })),

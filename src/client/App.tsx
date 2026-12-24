@@ -1,6 +1,6 @@
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { authClient } from "./lib/auth";
-import { PageSpinner } from "./components/ui";
+import { Avatar, PageSpinner } from "./components/ui";
 import { Landing } from "./pages/Landing";
 import { AuthPage } from "./pages/AuthPage";
 import { Home } from "./pages/Home";
@@ -13,6 +13,8 @@ import { PayoutPage } from "./pages/PayoutPage";
 import { MembersPage } from "./pages/MembersPage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
 import { LegalFooter } from "./components/LegalFooter";
+import { ProfileNudge } from "./components/ProfileNudge";
+import { ownPhoto } from "../shared/photo";
 import { firstName } from "./lib/format";
 
 export function Logo({ to = "/app" }: { to?: string }) {
@@ -50,10 +52,11 @@ function AppLayout() {
           <div className="flex min-w-0 items-center gap-1 sm:gap-3">
             <Link
               to={`/profile?next=${encodeURIComponent(location.pathname + location.search)}`}
-              className="truncate text-sm font-semibold text-muted hover:text-navy"
+              className="flex min-w-0 items-center gap-2 text-sm font-semibold text-muted hover:text-navy"
               aria-label="Your profile"
             >
-              {firstName(session.user.name) || "Profile"}
+              <Avatar name={session.user.name} photo={ownPhoto(session.user.image)} size="xs" />
+              <span className="truncate">{firstName(session.user.name) || "Profile"}</span>
             </Link>
             <button
               className="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-muted hover:bg-line hover:text-navy"
@@ -68,6 +71,7 @@ function AppLayout() {
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6 pb-28">
+        <ProfileNudge />
         <Outlet />
         <LegalFooter className="mt-10" />
       </main>

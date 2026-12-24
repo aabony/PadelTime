@@ -1,4 +1,5 @@
 import { courtLabel, fitCourtLabels, parseCourtLabels } from "../../shared/courts";
+import { ownPhoto } from "../../shared/photo";
 import { normalizeLevel } from "../../shared/levels";
 import { dropOn, normalizeDropAfter } from "../../shared/drop";
 import { normalizeNewbieCap } from "../../shared/newbieCap";
@@ -85,11 +86,11 @@ export async function loadPlayersFor(db: DB, sessionIds: string[]): Promise<Map<
   const out = new Map<string, PlayerRow[]>(sessionIds.map((id) => [id, []]));
   for (const ids of chunksOf(sessionIds)) {
     const rows = await db
-      .select({ sp: sessionPlayers, userName: user.name, playtomicLevel: user.playtomicLevel, phone: user.phone })
+      .select({ sp: sessionPlayers, userName: user.name, playtomicLevel: user.playtomicLevel, phone: user.phone, image: user.image })
       .from(sessionPlayers)
       .leftJoin(user, eq(sessionPlayers.userId, user.id))
       .where(inArray(sessionPlayers.sessionId, ids));
-    for (const { sp, userName, playtomicLevel, phone } of rows) {
+    for (const { sp, userName, playtomicLevel, phone, image } of rows) {
       out.get(sp.sessionId)?.push({
         id: sp.id,
         name: userName ?? sp.guestName ?? "Player",
@@ -105,6 +106,7 @@ export async function loadPlayersFor(db: DB, sessionIds: string[]): Promise<Map<
         newbie: !!sp.newbie,
         playtomicLevel: playtomicLevel ?? null,
         phone: phone ?? null,
+        photo: ownPhoto(image),
       });
     }
   }
@@ -359,6 +361,12 @@ export async function buildDetail(
     if (viewerIsAdmin || session.createdBy === viewerUserId || (await isGroupOrganizer(db, session.groupId, viewerUserId))) {
       myRole = "organizer";
     }
+  }
+
+  // Photos are for the night's own players and admins, as GET /photos/:id enforces; a crew member looking in sees initials.
+  if (!viewerIsAdmin) {
+    const onTheNight = players.some((p) => p.id === myPlayerId && p.status !== "dropped");
+    for (const p of players) if (p.id !== myPlayerId && (!onTheNight || p.status === "dropped")) p.photo = null;
   }
 
   const split = splitTables(session, players);

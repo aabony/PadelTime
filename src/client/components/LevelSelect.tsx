@@ -48,6 +48,7 @@ export function LevelSelect({
  *   are deciding which one they are.
  * - "grid": compact buttons with just the name — for tight spots where the
  *   level is already known and only being adjusted.
+ * - "big": the profile form's rows, name over one short line.
  */
 export function LevelToggle({
   value,
@@ -58,7 +59,7 @@ export function LevelToggle({
   value: number | null;
   onChange: (level: number | null) => void;
   busy?: boolean;
-  layout?: "list" | "grid";
+  layout?: "list" | "grid" | "big";
 }) {
   const current = levelMeta(value)?.value ?? null;
   if (layout === "grid") {
@@ -101,15 +102,25 @@ export function LevelToggle({
             disabled={busy}
             onClick={() => onChange(on ? null : l.value)}
             className={cls(
-              "flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors disabled:opacity-50",
+              "flex w-full rounded-2xl border text-left transition-colors disabled:opacity-50",
+              layout === "big" ? "flex-col px-4 py-3" : "items-center gap-3 px-3 py-2.5",
               on ? "border-royal bg-royal text-white" : "border-line bg-white text-navy hover:border-line-strong",
             )}
           >
-            <span className="flex w-[7.5rem] shrink-0 items-center gap-2 text-sm font-black">
-              <Icon name={l.icon} className="size-5" />
-              {l.label}
-            </span>
-            <span className={cls("min-w-0 text-xs leading-snug", on ? "text-white/90" : "text-muted")}>{l.blurb}</span>
+            {layout === "big" ? (
+              <>
+                <span className="text-[17px] font-bold leading-snug">{l.label}</span>
+                <span className={cls("text-sm", on ? "text-white" : "text-help")}>{l.line}</span>
+              </>
+            ) : (
+              <>
+                <span className="flex w-[7.5rem] shrink-0 items-center gap-2 text-sm font-black">
+                  <Icon name={l.icon} className="size-5" />
+                  {l.label}
+                </span>
+                <span className={cls("min-w-0 text-xs leading-snug", on ? "text-white/90" : "text-muted")}>{l.blurb}</span>
+              </>
+            )}
           </button>
         );
       })}

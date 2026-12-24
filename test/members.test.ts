@@ -19,6 +19,7 @@ import type { MemberRow } from "../src/shared/members";
 const member = (over: Partial<MemberRow> & { id: string }): MemberRow => ({
   name: "Ana Ruiz",
   email: "ana@example.com",
+  photo: null,
   isAdmin: false,
   profileComplete: true,
   registeredAt: Date.UTC(2026, 9, 1),
