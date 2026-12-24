@@ -75,6 +75,11 @@ export function JoinPage() {
   // The price can depend on both, so it's asked for again when either changes.
   const { data, error, loading, reload } = useLoad(() => Api.joinInfo(code, { gender: genderPick, level: levelPick }), [code, genderPick, levelPick]);
   const navigate = useNavigate();
+  /** With something to pay, straight on to the session's page, where they pay. Otherwise the invite shows they're in. */
+  const afterJoin = (status: string) => {
+    if (data?.charging && data.myPriceCents !== 0 && status !== "waitlist") navigate(`/app/sessions/${data.sessionId}`);
+    else reload();
+  };
   // Back from signing up: they already asked to join by tapping the button here, so finish the
   // job. Without this a new player fills in the whole form and still isn't on the list.
   const autoJoined = useRef(false);
@@ -89,7 +94,7 @@ export function JoinPage() {
     autoJoined.current = true;
     setBusy("join");
     Api.join(code, { here: false, gender: data?.myGender ?? null, level: data?.myLevel ?? null })
-      .then(() => reload())
+      .then(({ status }) => afterJoin(status))
       .catch((e) => setJoinErr((e as Error).message))
       .finally(() => setBusy(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,11 +154,7 @@ export function JoinPage() {
   const newbiesFull = data.newbieSpotsLeft === 0 && isNewbie(level);
   const canGetIn = spotsLeft > 0 && !newbiesFull;
   const join = (here: boolean) =>
-    act(here ? "here" : "join", async () => {
-      const { status } = await Api.join(code, { here, gender, level });
-      // Paying is on the session's own page.
-      if (data.charging && data.myPriceCents !== 0 && status !== "waitlist") navigate(`/app/sessions/${data.sessionId}`);
-    });
+    act(here ? "here" : "join", async () => afterJoin((await Api.join(code, { here, gender, level })).status));
   const owes = data.myPaymentStatus === "unpaid";
   const pickLevel = (l: number | null) => {
     setLevelPick(l);
