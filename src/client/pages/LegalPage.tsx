@@ -128,7 +128,8 @@ export function PrivacyPage() {
 
       <H>Who can see it</H>
       <ul>
-        <li><b>Other players</b> see your name, your photo if you add one, and your games, scores and standings on nights you play.</li>
+        <li><b>Other players</b> see your name and your games, scores and standings on nights you play.</li>
+        <li><b>Your photo</b>, if you add one, is only shown to signed-in players on the same nights as you and to organizers. It is never public.</li>
         <li><b>Organizers</b> of a night you join also see your level, gender and phone number, to run the night and contact you.</li>
         <li>Your date of birth, email and phone number are never shown to other players.</li>
       </ul>

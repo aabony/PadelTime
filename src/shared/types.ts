@@ -90,7 +90,7 @@ export interface PlayerRow {
   /** From the player's profile, organizer only (null for guests and for everyone else's view). */
   playtomicLevel: number | null;
   phone: string | null;
-  /** Address of their profile photo, for everyone signed in (none for guests). */
+  /** Address of their profile photo, for the night's players and admins (none for guests). */
   photo?: string | null;
 }
 

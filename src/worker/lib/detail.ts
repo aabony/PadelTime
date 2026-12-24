@@ -363,6 +363,12 @@ export async function buildDetail(
     }
   }
 
+  // Photos are for the night's own players and admins, as GET /photos/:id enforces; a crew member looking in sees initials.
+  if (!viewerIsAdmin) {
+    const onTheNight = players.some((p) => p.id === myPlayerId && p.status !== "dropped");
+    for (const p of players) if (p.id !== myPlayerId && (!onTheNight || p.status === "dropped")) p.photo = null;
+  }
+
   const split = splitTables(session, players);
   const coached = isCoached(session);
   const beginnerCourt = beginnerCourtOf(session);

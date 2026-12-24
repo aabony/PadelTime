@@ -70,7 +70,9 @@ export function PhotoPicker({ name, photo, onChange }: { name: string; photo: st
               </Button>
             )}
           </div>
-          <p className="mt-1.5 text-sm text-help">{photo ? "Other players see it on game night." : "Optional. Helps other players find you on game night."}</p>
+          <p className="mt-1.5 text-sm text-help">
+            {photo ? "Other players see it on game night." : "Optional. Helps other players find you on game night."} Private to your game night, never public.
+          </p>
         </div>
       </div>
       <input
