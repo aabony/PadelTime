@@ -46,6 +46,9 @@
       "migrations_dir": "migrations"
     }
   ],
+  // The photos players add to a night once it's over (src/shared/nightPhotos.ts).
+  // Private: only the Worker reads it, so keep public access off.
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "bhpadel-photos" }],
   "observability": {
     "enabled": true
   }
