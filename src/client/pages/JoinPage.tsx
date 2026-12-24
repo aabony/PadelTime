@@ -96,6 +96,9 @@ function YoureIn({
 }) {
   const [leaving, setLeaving] = useState(false);
   const waiting = night.myStatus === "waitlist";
+  const price = night.charging ? night.myPriceCents : null;
+  const owes = !waiting && night.myPaymentStatus === "unpaid" && !!price;
+  const paid = night.myPaymentStatus === "sent" || night.myPaymentStatus === "confirmed";
   const linkButton = "flex w-full items-center justify-center rounded-full px-6 py-3.5 text-base font-bold transition-colors";
   return (
     <div className="min-h-dvh bg-canvas pb-10">
@@ -126,19 +129,51 @@ function YoureIn({
             </p>
           )}
         </Card>
+        {price != null && (
+          <Card className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-black text-navy">Your price</h2>
+              <p className="text-muted">
+                {price === 0
+                  ? "Nothing to pay for this one"
+                  : night.myPaymentStatus === "confirmed"
+                    ? "Paid"
+                    : night.myPaymentStatus === "sent"
+                      ? "Payment sent"
+                      : waiting
+                        ? "You pay only if you get a spot"
+                        : "Not paid yet"}
+              </p>
+            </div>
+            <span className="tabular text-3xl font-black text-navy">{price === 0 ? "Free" : money(price)}</span>
+          </Card>
+        )}
         <ErrorNote message={error} />
+        {/* The night's own page is where they pay. */}
+        {owes && (
+          <Button className="w-full" size="lg" onClick={onOpen}>
+            Pay {money(price)}
+          </Button>
+        )}
         {night.startsAt != null && !waiting && (
-          <a href={`/api/join/${code}/calendar.ics`} className={`${linkButton} bg-royal text-white hover:bg-royal-dark`}>
+          <a
+            href={`/api/join/${code}/calendar.ics`}
+            className={`${linkButton} ${owes ? "border-2 border-royal bg-white text-royal hover:bg-royal-soft" : "bg-royal text-white hover:bg-royal-dark"}`}
+          >
             Add to my calendar
           </a>
         )}
-        <Button className="w-full" size="lg" variant="outline" onClick={onOpen}>
-          See who's playing
-        </Button>
+        {/* The player list opens once they've paid. */}
+        {!owes && (
+          <Button className="w-full" size="lg" variant="outline" onClick={onOpen}>
+            See who's playing
+          </Button>
+        )}
         {leaving ? (
           <Card>
             <p className="font-bold text-navy">{waiting ? "Leave the waitlist?" : "Give up your spot?"}</p>
-            <p className="mt-1 text-muted">{waiting ? "You lose your place in line." : "Someone else can take it. You can sign up again if there's still room."}</p>
+            <p className="mt-1 text-muted">{waiting ? "You lose your place in line." : "Someone else can take it. You can sign up again if there's still room."}
+              {paid && !!price && " Ask the organizer about a refund first."}</p>
             <div className="mt-4 flex gap-2">
               <Button className="flex-1" variant="danger" busy={busy} onClick={onLeave}>
                 {waiting ? "Leave the waitlist" : "Give up my spot"}
