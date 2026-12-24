@@ -101,18 +101,19 @@ export function Home() {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="whitespace-nowrap text-2xl font-black tracking-tight text-navy">Hey {firstName(data.user.name)} 👋</h1>
+      {/* On a phone the buttons drop to their own row when the name leaves no room for them. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-black tracking-tight text-navy">Hey {firstName(data.user.name)} 👋</h1>
         </div>
         {admin && (
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex grow items-center gap-2 sm:grow-0">
             <Link to="/app/members">
               <Button variant="outline" className="whitespace-nowrap" aria-label="Members">
                 👥<span className="hidden sm:inline">&nbsp;Members</span>
               </Button>
             </Link>
-            <Button className="whitespace-nowrap" aria-label="New session" onClick={() => setShowCreate(true)}>
+            <Button className="grow whitespace-nowrap sm:grow-0" aria-label="New session" onClick={() => setShowCreate(true)}>
               + New session
             </Button>
           </div>

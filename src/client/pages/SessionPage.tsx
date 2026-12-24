@@ -1909,7 +1909,7 @@ function BoardCourt({
           </svg>
           <div>
             <p className="text-[28px] font-black uppercase leading-none tracking-tight">{state === "go" ? "Go now" : "Hold"}</p>
-            <p className="mt-0.5 text-sm font-bold">{state === "go" ? `${name} is free. Send these four on.` : holdLine()}</p>
+            <p className="mt-0.5 text-sm font-bold">{state === "go" ? isOrganizer ? `${name} is free. Send these four on.` : `${name} is free. These four are on.` : holdLine()}</p>
           </div>
         </div>
       )}
@@ -2382,6 +2382,7 @@ function MyMatchCard({
   const me = d.myPlayerId!;
   const myMatch = round.matches.find((m) => [...m.a, ...m.b].includes(me));
   const [editing, setEditing] = useState(false);
+  const startsAfter = myMatch && waitingFor?.(myMatch);
 
   // Sitting out (or dealt in from the next round): nothing to show — the round card says who's on.
   if (!myMatch) return null;
@@ -2416,8 +2417,8 @@ function MyMatchCard({
       <p className="text-center text-4xl font-black tracking-tight text-royal">
         <span aria-hidden>🏟️</span> COURT {courtLabel(d.courtLabels, myMatch.court)}
       </p>
-      {waitingFor?.(myMatch) ? (
-        <p className="mt-1 text-center text-sm font-bold text-amber-dark">⏳ Starts when {waitingFor(myMatch)} finishes</p>
+      {startsAfter ? (
+        <p className="mt-1 text-center text-sm font-bold text-amber-dark">⏳ Starts when {startsAfter} finishes</p>
       ) : (
         standBy &&
         myMatch.scoreA == null && <p className="mt-1 text-center text-sm font-bold text-mint-dark">Court's free — all four are ready</p>
@@ -2441,7 +2442,8 @@ function MyMatchCard({
       </div>
 
       <div className="mt-5">
-        {myMatch.status === "pending" && (
+        {/* Still waiting for a court or a player: the game hasn't started, so there's no score to enter yet. */}
+        {myMatch.status === "pending" && !startsAfter && (
           <>
             {!editing ? (
               <Button className="w-full" size="lg" onClick={() => setEditing(true)}>
