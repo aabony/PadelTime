@@ -128,6 +128,32 @@ export function validateProfilePatch(input: Record<string, unknown>, today = new
   return { ok: true, profile: { firstName, lastName, phone, dob, gender, level, playtomicLevel } };
 }
 
+/**
+ * Some of a player's own answers, saved as they go through the "Activate your
+ * profile" steps. Only the fields sent are checked and returned; a required one
+ * can't be sent empty.
+ */
+export function validateProfileAnswers(
+  input: Record<string, unknown>,
+  today = new Date(),
+): { ok: true; profile: Partial<PlayerProfile> } | { ok: false; error: string } {
+  const sent = (Object.keys(EMPTY_PROFILE) as (keyof PlayerProfile)[]).filter((k) => k in input);
+  const checked = validateProfilePatch(Object.fromEntries(sent.map((k) => [k, input[k]])), today);
+  if (!checked.ok) return checked;
+  const blankRequired: Record<Exclude<keyof PlayerProfile, "playtomicLevel">, string> = {
+    firstName: "First name is required",
+    lastName: "Last name is required",
+    phone: "Phone number is required",
+    dob: "Date of birth is required",
+    gender: "Pick woman or man",
+    level: "Pick your playing level",
+  };
+  for (const k of sent) {
+    if (k !== "playtomicLevel" && checked.profile[k] == null) return { ok: false, error: blankRequired[k] };
+  }
+  return { ok: true, profile: Object.fromEntries(sent.map((k) => [k, checked.profile[k]])) as Partial<PlayerProfile> };
+}
+
 /** True once every required field is on the account. */
 export function isProfileComplete(p: StoredProfile): boolean {
   return !!(p.firstName && p.lastName && p.phone && p.dob && p.gender && p.level != null);
@@ -167,7 +193,7 @@ export function listWords(words: string[]): string {
 
 /** The message an organizer sends a player whose profile isn't finished, and the link in it. */
 export function finishProfileMessage(firstName: string, origin: string): string {
-  return `Hi${firstName ? ` ${firstName}` : ""}! Please check and finish your BH Padel profile before the next game. It takes a minute: ${origin}/profile`;
+  return `Hi${firstName ? ` ${firstName}` : ""}! Please check and finish your BH Padel profile before the next game. It takes a minute: ${origin}/activate`;
 }
 
 /**

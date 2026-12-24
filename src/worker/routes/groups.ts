@@ -4,7 +4,9 @@ import { parseCourtLabels } from "../../shared/courts";
 import { getFormat } from "../../shared/formats/registry";
 import { computeTeamStandings, minGamesToRank, pointsPerGame } from "../../shared/standings";
 import type { GroupRole, MeResponse, SessionStatus, SessionSummary, UserInfo } from "../../shared/types";
-import { displayName, isProfileComplete, validateProfile } from "../../shared/profile";
+import { displayName, isProfileComplete, validateProfile, validateProfileAnswers } from "../../shared/profile";
+import { readExtras } from "../../shared/profileExtras";
+import { addAsked, parseAsked } from "../../shared/activate";
 import { beginnerCourtOf } from "../../shared/formats/pools";
 import { normalizeDropAfter } from "../../shared/drop";
 import { normalizeNewbieCap } from "../../shared/newbieCap";
@@ -224,6 +226,11 @@ function toUserInfo(u: AuthedUser): UserInfo {
     gender: u.gender,
     level: u.level,
     playtomicLevel: u.playtomicLevel,
+    playsTennis: u.playsTennis,
+    ntrp: u.ntrp,
+    instagram: u.instagram,
+    heardFrom: u.heardFrom,
+    asked: u.asked,
   };
 }
 
@@ -237,6 +244,8 @@ groupRoutes.put("/me/profile", async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const result = validateProfile(body);
   if (!result.ok) return c.json({ error: result.error }, 400);
+  const more = readExtras(body);
+  if (!more.ok) return c.json({ error: more.error }, 400);
   const p = result.profile;
   const phoneChanged = p.phone !== u.phone;
   if (phoneChanged && (await phoneTakenByAnother(db, p.phone, u.id))) return c.json({ error: PHONE_TAKEN }, 400);
@@ -253,10 +262,37 @@ groupRoutes.put("/me/profile", async (c) => {
       gender: p.gender,
       level: p.level,
       playtomicLevel: p.playtomicLevel,
+      ...more.extras,
       updatedAt: new Date(),
     })
     .where(eq(user.id, u.id));
-  return c.json({ user: toUserInfo({ ...u, ...p, name: displayName(p) }) });
+  return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, name: displayName(p) }) });
+});
+
+// Some answers at a time, as the "Activate your profile" steps are gone
+// through: only what's in the body changes. `asked` lists the questions just
+// shown, so a skipped optional one isn't asked again.
+groupRoutes.patch("/me/profile", async (c) => {
+  const u = c.get("user");
+  if (!u) return c.json({ error: "Sign in required" }, 401);
+  const db = c.get("db");
+  const body = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+  const result = validateProfileAnswers(body);
+  if (!result.ok) return c.json({ error: result.error }, 400);
+  const more = readExtras(body);
+  if (!more.ok) return c.json({ error: more.error }, 400);
+  const p = result.profile;
+  const phoneChanged = p.phone !== undefined && p.phone !== u.phone;
+  if (p.phone && phoneChanged && (await phoneTakenByAnother(db, p.phone, u.id))) return c.json({ error: PHONE_TAKEN }, 400);
+  const firstName = p.firstName ?? u.firstName;
+  const lastName = p.lastName ?? u.lastName;
+  const name = p.firstName || p.lastName ? displayName({ firstName: firstName ?? "", lastName: lastName ?? "" }) : u.name;
+  const asked = addAsked(u.asked, body.asked);
+  await db
+    .update(user)
+    .set({ ...p, ...more.extras, ...(phoneChanged ? { phoneVerified: false } : {}), name, profileAsked: asked, updatedAt: new Date() })
+    .where(eq(user.id, u.id));
+  return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, name, asked: parseAsked(asked) }) });
 });
 
 /** Just the profile, without the tournaments: cheap enough to ask on every visit. */

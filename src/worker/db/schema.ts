@@ -28,6 +28,15 @@ export const user = sqliteTable("user", {
   level: integer("level"),
   /** Optional Playtomic level, 0.5–7.0. */
   playtomicLevel: real("playtomic_level"),
+  // Optional questions (src/shared/profileExtras.ts): only the player and admins see the answers.
+  playsTennis: integer("plays_tennis", { mode: "boolean" }),
+  /** NTRP tennis rating, 2.0–5.0 in half steps. */
+  ntrp: real("ntrp"),
+  /** Handle without the @. */
+  instagram: text("instagram"),
+  heardFrom: text("heard_from"),
+  /** Comma-separated profile questions already shown (src/shared/activate.ts). */
+  profileAsked: text("profile_asked"),
   /** Admins run tournaments; set from ADMIN_EMAILS on sign-in. */
   isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
 });

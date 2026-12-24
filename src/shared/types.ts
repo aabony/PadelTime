@@ -1,6 +1,8 @@
 // Shared API contract between the Worker and the web client.
 import type { CrowdFace, StandbyRow } from "./crowd";
+import type { ActivateQuestion } from "./activate";
 import type { StoredProfile } from "./profile";
+import type { ProfileExtras } from "./profileExtras";
 import type { MyPayment, NightPrices, PaymentStatus } from "./payments";
 
 export type SessionStatus = "draft" | "open" | "checkin" | "active" | "complete" | "cancelled";
@@ -11,7 +13,7 @@ export type MatchStatus = "pending" | "submitted" | "disputed" | "confirmed" | "
 export type FormatKey = "americano" | "mexicano";
 export type GroupRole = "organizer" | "member";
 
-export interface UserInfo extends StoredProfile {
+export interface UserInfo extends StoredProfile, ProfileExtras {
   id: string;
   name: string;
   email: string;
@@ -21,6 +23,8 @@ export interface UserInfo extends StoredProfile {
   isAdmin: boolean;
   /** Every required profile field is filled in (src/shared/profile.ts). */
   profileComplete: boolean;
+  /** Profile questions they have been shown already, answered or skipped (src/shared/activate.ts). */
+  asked: ActivateQuestion[];
 }
 
 export interface GroupSummary {

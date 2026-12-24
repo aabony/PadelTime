@@ -72,6 +72,8 @@ export const Api = {
   removeMemberPhoto: (id: string) => req<{ ok: true }>(`/admin/members/${id}/photo`, { method: "DELETE" }),
   saveProfile: (body: Record<string, unknown>) =>
     req<{ user: UserInfo }>("/me/profile", { method: "PUT", body: JSON.stringify(body) }),
+  /** Only these answers, leaving the rest of my profile alone. */
+  saveAnswers: (body: Record<string, unknown>) => req<{ user: UserInfo }>("/me/profile", patch(body)),
   createGroup: (name: string) => req<{ id: string }>("/groups", post({ name })),
   group: (id: string) => req<GroupDetail>(`/groups/${id}`),
   setMemberRole: (groupId: string, userId: string, role: string) =>

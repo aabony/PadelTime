@@ -116,7 +116,7 @@ export function PrivacyPage() {
 
       <H>What we collect</H>
       <ul>
-        <li><b>Profile:</b> your first and last name, email, phone number, date of birth, gender, playing level and (optionally) your Playtomic level and a profile photo. The photo is cropped and shrunk on your phone, so its location and other hidden details never reach us.</li>
+        <li><b>Profile:</b> your first and last name, email, phone number, date of birth, gender, playing level and (optionally) your Playtomic level, your tennis level, your Instagram name, who invited you and a profile photo. Your Instagram name, tennis level and who invited you are only seen by you and the people who run the app. The photo is cropped and shrunk on your phone, so its location and other hidden details never reach us.</li>
         <li><b>Game nights:</b> which nights you sign up for, check-ins, partners, scores, results and standings.</li>
         <li><b>Payments:</b> where a night tracks payments, whether you've marked yours sent and whether it was confirmed, with the amount and payment code. We never see or store bank or card details.</li>
         <li><b>Messages:</b> a log of the reminders we send you and whether they were delivered or read.</li>

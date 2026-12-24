@@ -7,6 +7,7 @@ import { Button, Card, ErrorNote, cls } from "../components/ui";
 import { PhoneField } from "../components/PhoneField";
 import { NightStrip, inviteCode } from "../components/NightStrip";
 import { canTextSignInCode, formatPhone, normalizePhone, phoneProblem } from "../../shared/phone";
+import { isNewcomer } from "../../shared/activate";
 import { Logo } from "../App";
 import { safeNext } from "./ProfilePage";
 
@@ -131,9 +132,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         setStep("notAdmin");
         return;
       }
-      if (!me.user.profileComplete) {
-        enter(`/profile?next=${encodeURIComponent(next)}`);
-        return;
+      // Headed for the profile already, or home, where the missing steps open by themselves.
+      if (!me.user.profileComplete && !/^\/(activate|profile)(\?|$)/.test(next)) {
+        if (isNewcomer(me.user)) return enter(`/profile?next=${encodeURIComponent(next)}`);
+        // On the way to a night: only what's required to join it.
+        if (next !== "/app") return enter(`/activate?required=1&next=${encodeURIComponent(next)}`);
       }
     } catch {
       // If the profile check itself fails, the home screen asks again.
