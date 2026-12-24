@@ -13,7 +13,8 @@ import { genderMeta } from "../../shared/genders";
 import { LEVELS, levelMeta } from "../../shared/levels";
 import { MEMBER_SORTS, filterMembers, membersCsv, pointsPerGame, record, sortMembers, winRate } from "../../shared/members";
 import type { MemberRow, MemberSort } from "../../shared/members";
-import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, finishProfileMessage, listWords, missingProfileFields, namesFromLegacy, validateProfilePatch } from "../../shared/profile";
+import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, finishProfileMessage, listWords, namesFromLegacy, stillMissing, validateProfilePatch } from "../../shared/profile";
+import { ProfileReminder } from "../components/ProfileReminder";
 import { tennisLabel } from "../../shared/profileExtras";
 
 // Admin only: everyone who has registered — who they are, how to reach them,
@@ -154,6 +155,7 @@ export function MembersPage() {
             {unfinished} incomplete profile{unfinished === 1 ? "" : "s"}
           </button>
         )}
+        {unfinished > 0 && <ProfileReminder />}
       </div>
 
       {shown.length === 0 ? (
@@ -241,12 +243,6 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
       <p className="tabular truncate text-sm font-black text-navy">{value}</p>
     </div>
   );
-}
-
-/** What an incomplete profile lacks — not counting a name we already have from before the profile form. */
-function stillMissing(m: MemberRow): string[] {
-  const known = namesFromLegacy(m.name, m.email);
-  return missingProfileFields({ ...m, firstName: m.firstName ?? (known.firstName || null), lastName: m.lastName ?? (known.lastName || null) });
 }
 
 function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void; onDelete: () => void }) {
