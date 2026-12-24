@@ -15,7 +15,7 @@ import { DEFAULT_DROP_AFTER } from "../../shared/drop";
 import { FineTune, NightTypePicker } from "../components/NightTypePicker";
 import { flagsOf } from "../../shared/nightTypes";
 import { PriceFields, priceProblem } from "../components/PriceFields";
-import { NO_PRICES } from "../../shared/payments";
+import { STANDARD_PRICES, money } from "../../shared/payments";
 import type { NightPrices } from "../../shared/payments";
 import { TeamsToggle } from "../components/TeamsToggle";
 import { Badge, Button, Card, EmptyState, ErrorNote, Field, Input, Modal, PageSpinner, ProgressBar, StepperField, cls } from "../components/ui";
@@ -218,7 +218,7 @@ export function NewSessionModal({
     maxNewbies: DEFAULT_NEWBIE_CAP as number | null,
     competitiveSitouts: last?.competitiveSitouts ?? false,
     competitiveAfterRound: DEFAULT_DROP_AFTER,
-    prices: NO_PRICES as NightPrices,
+    prices: STANDARD_PRICES as NightPrices,
   });
   // Coached court: that court isn't part of the tournament, and its players aren't in the draw.
   const coachedForm = form.beginnerCourt && form.beginnerCourtCoached && !form.fixedTeams && form.courts >= 2;
@@ -299,7 +299,6 @@ export function NewSessionModal({
           folded
           onPick={(pointsPerMatch) => setForm({ ...form, pointsPerMatch })}
         />
-        <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
         {previous.length > 0 && (
           <Field label="Bring back the players from" hint="Everyone from that session is added to this one — no re-inviting.">
             <select
@@ -316,7 +315,8 @@ export function NewSessionModal({
             </select>
           </Field>
         )}
-        <FineTune custom={false} title="More options" what="Points, court numbers, mixed pairs, levels, beginner court, teams">
+        <FineTune custom={false} title="More options" what={`${form.prices.priceCents ? `Price (men ${money(form.prices.priceCents)}, women ${money(form.prices.priceWomenCents ?? form.prices.priceCents)})` : "Free game"}, points, court numbers, mixed pairs, levels, beginner court, teams`}>
+          <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
           <div className="space-y-2 rounded-2xl border border-line px-3.5 py-2">
             <StepperField label="Points per game" value={form.pointsPerMatch} min={4} max={99} onChange={(pointsPerMatch) => setForm({ ...form, pointsPerMatch })} />
             <CourtNumbersField numbersOnly courts={form.courts} value={form.courtLabels} onChange={(courtLabels, courts) => setForm({ ...form, courtLabels, courts })} />

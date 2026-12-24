@@ -118,8 +118,8 @@ export const Api = {
   payout: () => req<PayoutDetails>("/me/payout"),
   savePayout: (body: Record<string, unknown>) => req<PayoutDetails>("/me/payout", { method: "PUT", body: JSON.stringify(body) }),
   payments: (id: string) => req<PaymentsSummary>(`/sessions/${id}/payments`),
-  paymentAction: (id: string, paymentId: string, action: "confirm" | "undo" | "refund" | "price", cents?: number | null) =>
-    req(`/sessions/${id}/payments/${paymentId}`, patch({ action, cents })),
+  paymentAction: (id: string, paymentId: string, action: "confirm" | "undo" | "refund") =>
+    req(`/sessions/${id}/payments/${paymentId}`, patch({ action })),
   remindPayments: (id: string, again = false) => req<{ sent: number; failed: { name: string; error: string }[] }>(`/sessions/${id}/payments/remind`, post({ again })),
   markPayment: (id: string, sent: boolean, method: PayMethod | null = null) => req(`/sessions/${id}/payment`, post({ sent, method })),
 
@@ -149,13 +149,8 @@ export const Api = {
   confirmScore: (matchId: string) => req(`/matches/${matchId}/confirm`, post({})),
   disputeScore: (matchId: string) => req(`/matches/${matchId}/dispute`, post({})),
 
-  /** `picked`: the gender and level chosen on the page, which can decide the price. */
-  joinInfo: (code: string, picked: { gender?: string | null; level?: number | null } = {}) => {
-    const q = new URLSearchParams();
-    if (picked.gender) q.set("gender", picked.gender);
-    if (picked.level != null) q.set("level", String(picked.level));
-    return req<JoinInfo>(`/join/${code}${q.size ? `?${q}` : ""}`);
-  },
+  /** `gender`: the one picked on the page, which can decide the price. */
+  joinInfo: (code: string, gender?: string | null) => req<JoinInfo>(`/join/${code}${gender ? `?gender=${encodeURIComponent(gender)}` : ""}`),
   join: (code: string, opts: { here?: boolean; gender?: "woman" | "man" | null; level?: number | null } = {}) =>
     req<{ status: PlayerStatus }>(`/join/${code}`, post(opts)),
   results: (code: string) => req<ResultsData>(`/results/${code}`),

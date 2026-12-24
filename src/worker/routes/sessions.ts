@@ -126,7 +126,7 @@ sessionRoutes.patch("/sessions/:id", async (c) => {
   if (typeof body.competitiveSitouts === "boolean") patch.competitiveSitouts = body.competitiveSitouts;
   // The newbie cap (null = no limit): for sign-ups from now on; nobody already in is moved.
   if ("maxNewbies" in body) patch.maxNewbies = normalizeNewbieCap(body.maxNewbies);
-  // The three prices change together. What somebody already paid stays as it was (paymentView).
+  // The prices change together. What somebody already paid stays as it was (paymentView).
   if ("priceCents" in body) Object.assign(patch, normalizePrices(body));
   // The drop round: sit-outs rotate fairly up to it; from the next round dealt after it, the table decides.
   if (asInt(body.competitiveAfterRound) != null) patch.competitiveAfterRound = normalizeDropAfter(asInt(body.competitiveAfterRound));

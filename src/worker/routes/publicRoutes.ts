@@ -17,7 +17,7 @@ import { keepBeginnerGame } from "../lib/engine";
 import { newbieSpotsLeft } from "../../shared/newbieCap";
 import { myPayment } from "../lib/payments";
 import { priceFor, pricesVary } from "../../shared/payments";
-import { asInt, newId, now } from "../lib/util";
+import { newId, now } from "../lib/util";
 import { timeZoneOf } from "../lib/whatsapp";
 import type { ApiCtx } from "./context";
 
@@ -106,10 +106,10 @@ publicRoutes.get("/join/:code", async (c) => {
   const myLevel = normalizeLevel(mine?.level) ?? u?.level ?? (u ? await rememberedLevel(db, u.id) : null);
   const roster = mine ? await loadPlayers(db, session.id) : [];
   const payment = mine ? await myPayment(db, session, roster.find((p) => p.id === mine.id), timeZoneOf(c.env)) : null;
-  // Not in yet: the price for the gender and level picked on the page, so it's right before they tap Join.
+  // Not in yet: the price for the gender picked on the page, so it's right before they tap Join.
   const quoted =
     u || !pricesVary(session)
-      ? priceFor(session, { gender: parseGender(c.req.query("gender")) ?? myGender, level: parseLevel(asInt(c.req.query("level"))) ?? myLevel })
+      ? priceFor(session, parseGender(c.req.query("gender")) ?? myGender)
       : null;
   const info: JoinInfo = {
     sessionId: session.id,

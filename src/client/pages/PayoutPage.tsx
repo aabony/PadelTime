@@ -23,7 +23,8 @@ function PayoutForm({ initial }: { initial: PayoutDetails }) {
   const [form, setForm] = useState({
     venmo: initial.venmo ? `@${initial.venmo}` : "",
     cashapp: initial.cashapp ? `$${initial.cashapp}` : "",
-    zelle: initial.zelle?.startsWith("+") ? formatPhone(initial.zelle) : (initial.zelle ?? ""),
+    zelleEmail: initial.zelleEmail ?? "",
+    zellePhone: initial.zellePhone ? formatPhone(initial.zellePhone) : "",
     zelleName: initial.zelleName ?? "",
   });
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +72,10 @@ function PayoutForm({ initial }: { initial: PayoutDetails }) {
         <form className="space-y-4" onSubmit={submit} noValidate>
           <Field label="Venmo username">{field("venmo", "@username")}</Field>
           <Field label="Cash App $cashtag">{field("cashapp", "$cashtag")}</Field>
-          <Field label="Zelle email or phone">{field("zelle", "name@email.com")}</Field>
+          <Field label="Zelle email">{field("zelleEmail", "name@email.com")}</Field>
+          <Field label="Zelle phone number" hint="Fill in the ones your bank has for your Zelle: email, phone, or both.">
+            {field("zellePhone", "(305) 555-0100")}
+          </Field>
           <Field label="Name on your Zelle" hint="Players see this in their bank app, so they know it's you.">
             {field("zelleName", "First and last name")}
           </Field>

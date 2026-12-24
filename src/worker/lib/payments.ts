@@ -76,13 +76,22 @@ export const storedStatus = (r: PaymentRecord): StoredPaymentStatus =>
 
 /** Status and amount for a payment, at the night's price for this player. */
 export function viewOf(session: SessionRow, r: PaymentRecord, player: PlayerRow | undefined) {
-  const price = priceFor(session, player ?? { gender: null, level: null }) ?? 0;
+  const price = priceFor(session, player?.gender ?? null) ?? 0;
   return paymentView({ status: storedStatus(r), customCents: r.customCents, paidCents: r.paidCents }, price);
 }
 
 export async function payoutOf(db: DB, userId: string): Promise<PayoutDetails> {
   const [row] = await db.select().from(payoutDetails).where(eq(payoutDetails.userId, userId)).limit(1);
-  return row ? { venmo: row.venmo, cashapp: row.cashapp, zelle: row.zelle, zelleName: row.zelleName } : { ...NO_PAYOUT };
+  if (!row) return { ...NO_PAYOUT };
+  // Before there was a field for each, a phone number could be saved where the email goes.
+  const phoneAsEmail = row.zelleEmail?.startsWith("+") ? row.zelleEmail : null;
+  return {
+    venmo: row.venmo,
+    cashapp: row.cashapp,
+    zelleEmail: phoneAsEmail ? null : row.zelleEmail,
+    zellePhone: row.zellePhone ?? phoneAsEmail,
+    zelleName: row.zelleName,
+  };
 }
 
 /** The player's own payment, or null when there's nothing for them to pay. */
@@ -92,7 +101,7 @@ export async function myPayment(db: DB, session: SessionRow, me: PlayerRow | und
   const [organizer] = await db.select({ name: user.name, firstName: user.firstName }).from(user).where(eq(user.id, session.createdBy)).limit(1);
   return {
     ...viewOf(session, row, me),
-    note: paymentNote(session.startsAt, timeZone),
+    note: paymentNote(me.name, session.startsAt, timeZone),
     method: parsePayMethod(row.method),
     organizerName: organizer?.firstName || organizer?.name || "the organizer",
     payout: await payoutOf(db, session.createdBy),

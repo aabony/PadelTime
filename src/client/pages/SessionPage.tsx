@@ -31,8 +31,8 @@ import { ScoreEntry } from "../components/ScoreEntry";
 import { StandingsTable, perGame, rankStyle } from "../components/StandingsTable";
 import { statusTone } from "./Home";
 import { StylePicker } from "../components/StylePicker";
-import { GenderBadge, GenderSelect, GenderToggle } from "../components/GenderSelect";
-import { LevelSelect, LevelToggle } from "../components/LevelSelect";
+import { GenderToggle } from "../components/GenderSelect";
+import { LevelToggle } from "../components/LevelSelect";
 import { GroupByLevelToggle } from "../components/GroupByLevelToggle";
 import { TeamsToggle } from "../components/TeamsToggle";
 import { BeginnerCourtToggle, CompetitiveToggle, NewbieToggle } from "../components/BeginnerCourtToggle";
@@ -44,11 +44,11 @@ import { PartnerSelect } from "../components/PartnerSelect";
 import { CourtNumbersField } from "../components/CourtNumbersField";
 import { courtLabel, fitCourtLabels, parseCourtLabels } from "../../shared/courts";
 import { ladderCourts } from "../../shared/formats/pools";
-import { formatPhone, normalizePhone, realEmail } from "../../shared/phone";
+import { realEmail } from "../../shared/phone";
 import { playerSuggestions } from "../../shared/members";
 import type { MemberRow } from "../../shared/members";
 import { genderMeta } from "../../shared/genders";
-import { NEWBIE, isNewbie, levelMeta } from "../../shared/levels";
+import { isNewbie, levelMeta } from "../../shared/levels";
 import { waitingToStart } from "../../shared/swap";
 import { courtBoard } from "../../shared/courtBoard";
 import type { CourtView } from "../../shared/courtBoard";
@@ -58,6 +58,8 @@ import { newbiesIn } from "../../shared/newbieCap";
 import { NightSummary } from "../components/NightSummary";
 import { formatMeta } from "../../shared/formatMeta";
 import { WhatsAppCard } from "../components/WhatsAppCard";
+import { GlassCourt } from "../components/GlassCourt";
+import { GenderMark, PlayerSheet } from "../components/PlayerSheet";
 import { PaymentsCard } from "../components/PaymentsCard";
 import { MyPaymentCard, PayScreen } from "../components/PayScreen";
 import { PriceFields, priceProblem } from "../components/PriceFields";
@@ -475,7 +477,7 @@ function SettingsModal({
     maxNewbies: d.maxNewbies,
     competitiveSitouts: d.competitiveSitouts,
     competitiveAfterRound: d.competitiveAfterRound,
-    prices: { priceCents: d.priceCents, priceWomenCents: d.priceWomenCents, priceNewbieCents: d.priceNewbieCents },
+    prices: { priceCents: d.priceCents, priceWomenCents: d.priceWomenCents ?? d.priceCents },
   });
   const pricesWrong = priceProblem(form.prices);
   // Every score on the board adds up to the points per game, so they can't change once one is in.
@@ -516,7 +518,8 @@ function SettingsModal({
           />
           <StepperField label="Court time (min)" presets={[60, 90, 120]} step={15} value={form.durationMin} min={0} max={600} onChange={(durationMin) => setForm({ ...form, durationMin })} />
         </div>
-        <FineTune custom={nightTypeOf(form) == null}>
+        <FineTune custom={nightTypeOf(form) == null} what="price, style, mixed pairs, levels, beginner court, teams">
+          <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
           {d.status !== "complete" && <StylePicker value={form.format} onChange={(format) => setForm({ ...form, format })} teams={form.fixedTeams} />}
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line px-3.5 py-3">
             <input
@@ -561,7 +564,6 @@ function SettingsModal({
             onChange={(fixedTeams) => setForm({ ...form, fixedTeams })}
           />
         </FineTune>
-        <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
         <ErrorNote message={pricesWrong} />
         <Button
           className="w-full"
@@ -698,7 +700,7 @@ function LevelHint({ players }: { players: PlayerRow[] }) {
   return (
     <p className="rounded-xl bg-canvas px-3 py-2 text-xs text-muted">
       <Icon name="levels" /> Levels set: <b className={set < players.length ? "text-amber-dark" : "text-navy"}>{set}</b> of {players.length}
-      {set < players.length && " (unset = intermediate)"} · players only see their own
+      {set < players.length && " (unset = intermediate; tap a name to set it)"} · players only see their own
     </p>
   );
 }
@@ -768,7 +770,7 @@ async function takeOffNow(d: SessionDetail, p: PlayerRow): Promise<boolean | nul
 async function changeLevel(d: SessionDetail, p: PlayerRow, level: number | null, run: Run) {
   const now = isNewbie(level) && !p.newbie ? await takeOffNow(d, p) : false;
   if (now === null) return;
-  await run(`lvl-${p.id}`, () => Api.playerAction(d.id, p.id, "set_level", { level, now }));
+  await run(`edit-${p.id}`, () => Api.playerAction(d.id, p.id, "set_level", { level, now }));
 }
 
 /** The beginner court is out of the main rounds tonight: a coached court, or one running its own games. */
@@ -848,6 +850,7 @@ function playerStatusBadge(p: PlayerRow) {
 
 function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
   const pools = d.beginnerCourt && !d.fixedTeams && d.courts >= 2;
+  const [editing, setEditing] = useState<string | null>(null);
   const visible = d.players.filter((p) => p.status !== "dropped");
   const dropped = d.players.filter((p) => p.status === "dropped");
   const inCount = d.counts.confirmed + d.counts.checkedIn;
@@ -881,36 +884,21 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
         {visible.map((p) => (
           <li key={p.id} className="flex items-center gap-3 py-2.5">
             <Avatar name={p.name} photo={p.photo} size="sm" ring={p.id === d.myPlayerId} />
+            <GenderMark gender={p.gender} askIfMissing={isOrganizer} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-bold text-navy">
-                {p.name}
-                {!isOrganizer && <GenderBadge gender={p.gender} className="ml-1.5" />}
+              <span className="flex min-w-0 items-baseline font-bold text-navy">
+                <PlayerName p={p} onEdit={isOrganizer ? () => setEditing(p.id) : undefined} />
                 {p.isGuest && <span className="ml-1.5 text-xs font-medium text-help">guest</span>}
                 {p.id === d.myPlayerId && <span className="ml-1.5 text-xs font-bold text-royal">you</span>}
               </span>
-              {/* Gender and level on one line, always settable (they carry over to the next night). */}
-              {isOrganizer && (
-                <span className="mt-1 flex flex-wrap items-center gap-1">
-                  <GenderSelect
-                    value={p.gender}
-                    busy={busyKey === `g-${p.id}`}
-                    onChange={(gender) => run(`g-${p.id}`, () => Api.playerAction(d.id, p.id, "set_gender", { gender }))}
+              {isOrganizer && d.fixedTeams && (
+                <span className="mt-1 flex">
+                  <PartnerSelect
+                    player={p}
+                    players={d.players}
+                    busy={busyKey === `pt-${p.id}`}
+                    onChange={(partnerId) => run(`pt-${p.id}`, () => Api.playerAction(d.id, p.id, "set_partner", { partnerId }))}
                   />
-                  <LevelSelect
-                    compact
-                    value={p.newbie ? NEWBIE : p.level}
-                    busy={busyKey === `lvl-${p.id}`}
-                    onChange={(level) => changeLevel(d, p, level, run)}
-                  />
-                  <ProfileBadges p={p} />
-                  {d.fixedTeams && (
-                    <PartnerSelect
-                      player={p}
-                      players={d.players}
-                      busy={busyKey === `pt-${p.id}`}
-                      onChange={(partnerId) => run(`pt-${p.id}`, () => Api.playerAction(d.id, p.id, "set_partner", { partnerId }))}
-                    />
-                  )}
                 </span>
               )}
               {!isOrganizer && d.fixedTeams && partnerOf(d, p) && (
@@ -959,6 +947,7 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
           ))}
         </div>
       )}
+      {editing && <EditPlayer d={d} id={editing} run={run} busyKey={busyKey} onClose={() => setEditing(null)} />}
       {isOrganizer && <AddPlayerForm d={d} run={run} busyKey={busyKey} pools={pools} placeholder="Add player by name" />}
       {isOrganizer && pools && visible.length > 0 && <NewbieHint d={d} players={visible} />}
     </Card>
@@ -972,7 +961,7 @@ function NewbieHint({ d, players }: { d: SessionDetail; players: PlayerRow[] }) 
     return (
       <p className="mt-3 rounded-xl bg-canvas px-3 py-2 text-xs text-muted">
         <Icon name="coach" /> With the coach: <b className={n === 0 ? "text-amber-dark" : "text-navy"}>{n}</b> of {players.length} · they train on Court{" "}
-        {courtLabel(d.courtLabels, d.beginnerCourtNo)} and aren't in the draw{n === 0 && " — set their level to New above"}. Change someone's level to bring them into the
+        {courtLabel(d.courtLabels, d.beginnerCourtNo)} and aren't in the draw{n === 0 && " — tap a player's name to set their level to New"}. Change someone's level to bring them into the
         tournament.
       </p>
     );
@@ -980,7 +969,7 @@ function NewbieHint({ d, players }: { d: SessionDetail; players: PlayerRow[] }) 
   return (
     <p className="mt-3 rounded-xl bg-canvas px-3 py-2 text-xs text-muted">
       <Icon name="beginner" /> Newbies (level New): <b className={n === 0 ? "text-amber-dark" : "text-navy"}>{n}</b> of {players.length} · they play Court{" "}
-      {courtLabel(d.courtLabels, d.beginnerCourtNo)} among themselves{n === 0 && " — set a player's level to New above, or the court runs as a normal court"}
+      {courtLabel(d.courtLabels, d.beginnerCourtNo)} among themselves{n === 0 && " — tap a player's name to set their level to New, or the court runs as a normal court"}
       {n > 0 && n < 4 && " — it takes 4 for a game there; until a fourth arrives they play the main draw"}.
     </p>
   );
@@ -1515,6 +1504,7 @@ function NudgesCard({ d, nameOf, run, busyKey }: { d: SessionDetail; nameOf: (id
 
 // One list for the live session: the leaderboard IS the roster.
 function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
+  const [editing, setEditing] = useState<string | null>(null);
   const byId = new Map(d.players.map((p) => [p.id, p]));
   // Optimistic removal: the row fades the moment ✕ is tapped and stays that way
   // until the server confirms it (or comes back if the request fails).
@@ -1629,40 +1619,25 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                   <td className="w-full max-w-0 py-2 pr-2">
                     <div className="flex items-center gap-2">
                       <Avatar name={p.name} photo={p.photo} size="sm" ring={me} />
+                      <GenderMark gender={p.gender} askIfMissing={isOrganizer} />
                       <div className="min-w-0">
-                        <p className="truncate font-bold text-navy">
-                          {p.name}
+                        <p className="flex min-w-0 items-baseline font-bold text-navy">
+                          <PlayerName p={p} onEdit={isOrganizer ? () => setEditing(p.id) : undefined} />
                           {p.isGuest && <span className="ml-1.5 text-xs font-medium text-help">guest</span>}
                           {me && <span className="ml-1.5 text-xs font-bold text-royal">you</span>}
                           {section.key === "ladder" && cut.has(p.id) && (
-                            <span className="ml-1.5 rounded-full bg-rose-soft px-1.5 py-0.5 text-[10px] font-bold text-rose-dark" data-testid="below-cut">
+                            <span className="ml-1.5 shrink-0 rounded-full bg-rose-soft px-1.5 py-0.5 text-[10px] font-bold text-rose-dark" data-testid="below-cut">
                               below the cut
                             </span>
                           )}
                         </p>
-                        {isOrganizer && (
-                          <div className="flex flex-wrap items-center gap-1">
-                            <GenderSelect
-                              value={p.gender}
-                              busy={busyKey === `g-${p.id}`}
-                              onChange={(gender) => run(`g-${p.id}`, () => Api.playerAction(d.id, p.id, "set_gender", { gender }))}
-                            />
-                            <LevelSelect
-                              compact
-                              value={p.newbie ? NEWBIE : p.level}
-                              busy={busyKey === `lvl-${p.id}`}
-                              onChange={(level) => changeLevel(d, p, level, run)}
-                            />
-                            <ProfileBadges p={p} />
-                            {d.fixedTeams && (
-                              <PartnerSelect
-                                player={p}
-                                players={d.players}
-                                busy={busyKey === `pt-${p.id}`}
-                                onChange={(partnerId) => run(`pt-${p.id}`, () => Api.playerAction(d.id, p.id, "set_partner", { partnerId }))}
-                              />
-                            )}
-                          </div>
+                        {isOrganizer && d.fixedTeams && (
+                          <PartnerSelect
+                            player={p}
+                            players={d.players}
+                            busy={busyKey === `pt-${p.id}`}
+                            onChange={(partnerId) => run(`pt-${p.id}`, () => Api.playerAction(d.id, p.id, "set_partner", { partnerId }))}
+                          />
                         )}
                         {/* Each fact stays whole; the line wraps between them. */}
                         {/* Only facts worth reading: nothing before a first game, no "playing" for everyone. */}
@@ -1674,11 +1649,9 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                             row.played > 0 && !row.ranked && "too few games to rank",
                             row.byes > 0 && `sat out ${row.byes}`,
                           ].filter(Boolean) as string[];
-                          const badge = !isOrganizer && p.gender ? <GenderBadge gender={p.gender} /> : null;
-                          if (facts.length === 0 && !badge) return null;
+                          if (facts.length === 0) return null;
                           return (
                             <div className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[11px] text-muted">
-                              {badge}
                               {facts.map((f, i) => (
                                 <span key={f} className="whitespace-nowrap">
                                   {i > 0 && "· "}
@@ -1752,6 +1725,7 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
         </div>
       )}
 
+      {editing && <EditPlayer d={d} id={editing} run={run} busyKey={busyKey} onClose={() => setEditing(null)} />}
       {isOrganizer && <AddPlayerForm d={d} run={run} busyKey={busyKey} pools={pools} placeholder="Add a late arrival by name" />}
       {isOrganizer && (
         <p className="mt-2 text-xs text-muted">Player changes apply to rounds not dealt yet — Reshuffle the round up next to include them now.</p>
@@ -2148,7 +2122,7 @@ function CourtCard({
       >
         <div className="mb-3 flex items-center justify-between gap-2">
           <span className="flex flex-wrap items-center gap-2 text-2xl font-black uppercase tracking-tight text-royal">
-            <span aria-hidden><Icon name="court" /></span>
+            <GlassCourt />
             <span>{court}</span>
             {beginner && isOrganizer && (
               <span className="rounded-full bg-mint-soft px-2 py-0.5 text-[11px] font-black tracking-wide text-mint-dark" data-testid="beginner-court">
@@ -2493,7 +2467,7 @@ function MyMatchCard({
       </div>
       {standBy && myMatch.scoreA == null && <p className="text-center text-sm font-bold text-navy">Stand by at</p>}
       <p className="text-center text-4xl font-black tracking-tight text-royal">
-        <span aria-hidden><Icon name="court" /></span> COURT {courtLabel(d.courtLabels, myMatch.court)}
+        <GlassCourt /> COURT {courtLabel(d.courtLabels, myMatch.court)}
       </p>
       {startsAfter ? (
         <p className="mt-1 text-center text-sm font-bold text-amber-dark"><Icon name="clock" /> Starts when {startsAfter} finishes</p>
@@ -2693,27 +2667,27 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
   );
 }
 
-/** Organizer-only: what the player's profile says — Playtomic level and a tap-to-call phone. */
-function ProfileBadges({ p }: { p: PlayerRow }) {
-  if (p.playtomicLevel == null && !p.phone) return null;
+/** On the organizer's list, a player's name opens their gender, level and phone. */
+function PlayerName({ p, onEdit }: { p: PlayerRow; onEdit?: () => void }) {
+  if (!onEdit) return <span className="truncate">{p.name}</span>;
   return (
-    <>
-      {p.playtomicLevel != null && (
-        <span className="h-7 rounded-full border border-line bg-canvas px-2 text-xs font-bold leading-7 text-navy" title="Playtomic level">
-          PT {p.playtomicLevel.toFixed(1)}
-        </span>
-      )}
-      {p.phone && (
-        <a
-          href={`tel:${normalizePhone(p.phone)}`}
-          className="h-7 rounded-full border border-line bg-canvas px-2 text-xs font-bold leading-7 text-royal"
-          title={formatPhone(p.phone)}
-          aria-label={`Call ${p.name}`}
-        >
-          <Icon name="phone" />
-        </a>
-      )}
-    </>
+    <button type="button" className="min-w-0 truncate py-1 text-left hover:text-royal" title="Gender, level and phone" onClick={onEdit}>
+      {p.name}
+    </button>
+  );
+}
+
+function EditPlayer({ d, id, run, busyKey, onClose }: { d: SessionDetail; id: string; run: Run; busyKey: string | null; onClose: () => void }) {
+  const p = d.players.find((x) => x.id === id);
+  if (!p) return null;
+  return (
+    <PlayerSheet
+      p={p}
+      busy={busyKey === `edit-${p.id}`}
+      onClose={onClose}
+      onGender={(gender) => run(`edit-${p.id}`, () => Api.playerAction(d.id, p.id, "set_gender", { gender }))}
+      onLevel={(level) => changeLevel(d, p, level, run)}
+    />
   );
 }
 

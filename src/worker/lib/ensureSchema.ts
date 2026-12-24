@@ -19,7 +19,7 @@ const TABLES = ["session_players", "game_sessions", "user", "rounds"] as const;
 
 interface Column {
   migration: string;
-  table: (typeof TABLES)[number];
+  table: (typeof TABLES)[number] | "payout_details";
   column: string;
   type: string;
   /** Data fixes that go with the column, run once right after it is added (same as in the migration file). */
@@ -67,6 +67,7 @@ export const COLUMNS: Column[] = [
   { migration: "0019_payments.sql", table: "game_sessions", column: "price_cents", type: "integer" },
   { migration: "0019_payments.sql", table: "game_sessions", column: "price_women_cents", type: "integer" },
   { migration: "0019_payments.sql", table: "game_sessions", column: "price_newbie_cents", type: "integer" },
+  { migration: "0021_zelle_phone.sql", table: "payout_details", column: "zelle_phone", type: "text" },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */
@@ -93,7 +94,7 @@ export const NEW_TABLES: { migration: string; table: string; statements: string[
     migration: "0019_payments.sql",
     table: "payout_details",
     statements: [
-      "CREATE TABLE IF NOT EXISTS payout_details (user_id text PRIMARY KEY NOT NULL, venmo text, cashapp text, zelle text, zelle_name text, updated_at integer NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS payout_details (user_id text PRIMARY KEY NOT NULL, venmo text, cashapp text, zelle text, zelle_phone text, zelle_name text, updated_at integer NOT NULL)",
     ],
   },
   {
