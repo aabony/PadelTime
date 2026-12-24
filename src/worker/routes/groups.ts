@@ -211,6 +211,7 @@ function toUserInfo(u: AuthedUser): UserInfo {
     id: u.id,
     name: u.name,
     email: u.email,
+    photo: u.photo,
     isAdmin: u.isAdmin,
     profileComplete: isProfileComplete(u),
     firstName: u.firstName,
@@ -253,6 +254,12 @@ groupRoutes.put("/me/profile", async (c) => {
     })
     .where(eq(user.id, u.id));
   return c.json({ user: toUserInfo({ ...u, ...p, name: displayName(p) }) });
+});
+
+/** Just the profile, without the tournaments: cheap enough to ask on every visit. */
+groupRoutes.get("/me/profile", (c) => {
+  const u = c.get("user");
+  return u ? c.json({ user: toUserInfo(u) }) : c.json({ error: "Sign in required" }, 401);
 });
 
 groupRoutes.get("/me", async (c) => {

@@ -10,6 +10,10 @@ import {
   normalizePhone,
   parsePlaytomicLevel,
   validateProfile,
+  EMPTY_PROFILE,
+  profileStage,
+  listWords,
+  finishProfileMessage,
 } from "../src/shared/profile";
 
 const today = new Date(Date.UTC(2026, 10, 1)); // 1 Nov 2026
@@ -158,5 +162,38 @@ describe("validateProfilePatch (an admin editing a member)", () => {
       expect(r.ok, JSON.stringify(input)).toBe(false);
       if (!r.ok) expect(r.error).toMatch(msg);
     }
+  });
+});
+
+describe("profileStage", () => {
+  const full = { firstName: "Ana", lastName: "Ruiz", phone: "+15125550123", dob: "1990-05-04", gender: "woman" as const, level: 3, playtomicLevel: null };
+  it("done once every required detail is in", () => {
+    expect(profileStage(full)).toBe("done");
+  });
+  it("check when someone else filled in the name", () => {
+    expect(profileStage({ ...full, dob: null, gender: null, level: null })).toBe("check");
+    // Whichever detail is missing, not only the date of birth.
+    expect(profileStage({ ...full, level: null })).toBe("check");
+  });
+  it("new on a first sign-in, which only knows the phone", () => {
+    expect(profileStage({ ...EMPTY_PROFILE, phone: "+15125550123" })).toBe("new");
+  });
+});
+
+describe("listWords", () => {
+  it("reads like a sentence", () => {
+    expect(listWords([])).toBe("");
+    expect(listWords(["level"])).toBe("level");
+    expect(listWords(["gender", "level"])).toBe("gender and level");
+    expect(listWords(["phone", "gender", "level"])).toBe("phone, gender and level");
+  });
+});
+
+describe("finishProfileMessage", () => {
+  it("names the player and links to the profile", () => {
+    expect(finishProfileMessage("Ana", "https://bhpadel.app")).toBe(
+      "Hi Ana! Please check and finish your BH Padel profile before the next game. It takes a minute: https://bhpadel.app/profile",
+    );
+    expect(finishProfileMessage("", "https://bhpadel.app")).toMatch(/^Hi! /);
   });
 });

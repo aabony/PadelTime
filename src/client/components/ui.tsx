@@ -372,23 +372,37 @@ export function CopyButton({ text, label = "Copy link", variant = "outline" }: {
 // ---------------------------------------------------------------------------
 // Playtomic-style building blocks
 
-/** Initials in a navy circle — no photos needed. */
-export function Avatar({ name, size = "md", className, ring = false }: { name: string; size?: "sm" | "md" | "lg"; className?: string; ring?: boolean }) {
+/** The player's photo in a circle, or their initials on navy when there's no photo (or it won't load). */
+export function Avatar({
+  name,
+  photo,
+  size = "md",
+  className,
+  ring = false,
+}: {
+  name: string;
+  photo?: string | null;
+  size?: "xs" | "sm" | "md" | "lg" | "xl";
+  className?: string;
+  ring?: boolean;
+}) {
+  // Remembers which address failed, so a new photo gets its own try.
+  const [failed, setFailed] = useState<string | null>(null);
   // Hyphens separate words too, so "Test-Jessica" is TJ rather than every stand-in reading TE.
   const parts = name.trim().split(/[\s-]+/).filter((w) => /^[\p{L}\p{N}]/u.test(w));
   const initials = parts.length >= 2 ? `${parts[0][0]}${parts[parts.length - 1][0]}` : (parts[0]?.slice(0, 2) ?? "?");
-  const sizes = { sm: "size-8 text-[11px]", md: "size-11 text-sm", lg: "size-14 text-base" };
+  const sizes = { xs: "size-7 text-[10px]", sm: "size-8 text-[11px]", md: "size-11 text-sm", lg: "size-14 text-base", xl: "size-20 text-2xl" };
   return (
     <span
       className={cls(
-        "inline-flex shrink-0 select-none items-center justify-center rounded-full bg-navy font-bold uppercase tracking-wider text-white",
+        "inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-navy font-bold uppercase tracking-wider text-white",
         ring && "ring-2 ring-lime ring-offset-2 ring-offset-white",
         sizes[size],
         className,
       )}
       aria-hidden
     >
-      {initials}
+      {photo && photo !== failed ? <img src={photo} alt="" className="size-full object-cover" onError={() => setFailed(photo)} /> : initials}
     </span>
   );
 }

@@ -25,6 +25,8 @@ export interface MemberRow extends StoredProfile {
   id: string;
   name: string;
   email: string;
+  /** Address of their profile photo, or null. */
+  photo: string | null;
   isAdmin: boolean;
   /** Finished the registration form (name, phone, date of birth, gender, level). */
   profileComplete: boolean;

@@ -857,7 +857,7 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
       <ul className="divide-y divide-line">
         {visible.map((p) => (
           <li key={p.id} className="flex items-center gap-3 py-2.5">
-            <Avatar name={p.name} size="sm" ring={p.id === d.myPlayerId} />
+            <Avatar name={p.name} photo={p.photo} size="sm" ring={p.id === d.myPlayerId} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold text-navy">
                 {p.name}
@@ -1593,7 +1593,7 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                   {/* w-full + max-w-0: the player column takes what's left, so points never scroll off. */}
                   <td className="w-full max-w-0 py-2 pr-2">
                     <div className="flex items-center gap-2">
-                      <Avatar name={p.name} size="sm" ring={me} />
+                      <Avatar name={p.name} photo={p.photo} size="sm" ring={me} />
                       <div className="min-w-0">
                         <p className="truncate font-bold text-navy">
                           {p.name}
@@ -1698,7 +1698,7 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
           {benched.map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
               <span className="flex min-w-0 items-center gap-2">
-                <Avatar name={p.name} size="sm" className="opacity-60" />
+                <Avatar name={p.name} photo={p.photo} size="sm" className="opacity-60" />
                 <span className={cls("truncate font-semibold", p.status === "dropped" ? "text-muted line-through" : "text-navy")}>{p.name}</span>
                 {playerStatusBadge(p)}
               </span>
@@ -2421,6 +2421,7 @@ function MyMatchCard({
   /** Up next while you're off court: stand by at this court. */
   standBy?: boolean;
 }) {
+  const photoOf = (id: string) => d.players.find((p) => p.id === id)?.photo;
   const me = d.myPlayerId!;
   const myMatch = round.matches.find((m) => [...m.a, ...m.b].includes(me));
   const [editing, setEditing] = useState(false);
@@ -2468,16 +2469,16 @@ function MyMatchCard({
       <div className="mt-4 flex items-center justify-center gap-4">
         <div className="flex flex-col items-center gap-1">
           <div className="flex -space-x-2">
-            <Avatar name={nameOf(me)} ring />
-            <Avatar name={nameOf(partner)} />
+            <Avatar name={nameOf(me)} photo={photoOf(me)} ring />
+            <Avatar name={nameOf(partner)} photo={photoOf(partner)} />
           </div>
           <p className="text-sm font-bold text-navy">You + {nameOf(partner)}</p>
         </div>
         <span className="text-xs font-black uppercase tracking-widest text-faint">vs</span>
         <div className="flex flex-col items-center gap-1">
           <div className="flex -space-x-2">
-            <Avatar name={nameOf(opponents[0])} />
-            <Avatar name={nameOf(opponents[1])} />
+            <Avatar name={nameOf(opponents[0])} photo={photoOf(opponents[0])} />
+            <Avatar name={nameOf(opponents[1])} photo={photoOf(opponents[1])} />
           </div>
           <p className="text-sm font-bold text-navy">{teamNames(opponents, nameOf)}</p>
         </div>
@@ -2584,6 +2585,7 @@ function RoundHistory({ rounds, nameOf }: { rounds: RoundRow[]; nameOf: (id: str
 
 function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
   const nameOf = useNameOf(d);
+  const photoOf = (id: string) => d.players.find((p) => p.id === id)?.photo;
   const { share, copied } = useShare(d);
   const table = d.teamStandings ?? d.standings;
   const podium = table.filter((r) => r.ranked).slice(0, 3);
@@ -2597,11 +2599,11 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
             {podium[0].members ? (
               <span className="flex -space-x-3">
                 {podium[0].members.map((id) => (
-                  <Avatar key={id} name={nameOf(id)} size="lg" ring />
+                  <Avatar key={id} name={nameOf(id)} photo={photoOf(id)} size="lg" ring />
                 ))}
               </span>
             ) : (
-              <Avatar name={podium[0].name} size="lg" ring />
+              <Avatar name={podium[0].name} photo={photoOf(podium[0].playerId)} size="lg" ring />
             )}
           </div>
           <p className="mt-2 text-2xl font-black text-navy">{podium[0].name}</p>

@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
 import { Api, useLoad } from "../lib/api";
-import { Button, Card, ErrorNote, Field, FieldGroup, Input, PageSpinner } from "../components/ui";
+import { Button, ErrorNote, PageSpinner } from "../components/ui";
+import { BigField, BigFieldGroup, BigInput } from "../components/bigForm";
 import { GenderToggle } from "../components/GenderSelect";
 import { PhoneField } from "../components/PhoneField";
+import { EmailAdder } from "../components/EmailAdder";
+import { PhotoPicker } from "../components/PhotoPicker";
 import { LevelToggle } from "../components/LevelSelect";
 import { Logo } from "../App";
 import { formatPhone, isPhoneAccountEmail } from "../../shared/phone";
-import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, namesFromLegacy, validateProfile } from "../../shared/profile";
+import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, listWords, missingProfileFields, namesFromLegacy, profileStage, validateProfile } from "../../shared/profile";
+import type { ProfileStage } from "../../shared/profile";
 import type { Gender } from "../../shared/genders";
 import type { UserInfo } from "../../shared/types";
 
@@ -24,7 +28,9 @@ export function safeNext(raw: string | null, fallback: string): string {
 export function ProfilePage() {
   const { data: session, isPending } = authClient.useSession();
   const [params] = useSearchParams();
-  const next = params.get("next");
+  // The bare /profile link (organizers send it out) comes back from sign-in as its own `next`: that means home.
+  const asked = params.get("next");
+  const next = asked && /^\/profile(\?|$)/.test(asked) ? null : asked;
   if (isPending) return <PageSpinner />;
   if (!session) {
     const here = `/profile${next ? `?next=${encodeURIComponent(next)}` : ""}`;
@@ -34,11 +40,11 @@ export function ProfilePage() {
 }
 
 function ProfileScreen({ next }: { next: string | null }) {
-  const { data, error, loading } = useLoad(() => Api.me(), []);
+  const { data, error, loading } = useLoad(() => Api.profile(), []);
   if (loading) return <PageSpinner />;
   if (error || !data) return <ErrorNote message={error ?? "Couldn't load your profile"} />;
   return (
-    <div className="flex min-h-dvh items-start justify-center bg-canvas px-4 py-8">
+    <div className="flex min-h-dvh items-start justify-center bg-canvas px-4 pb-44 pt-6">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex justify-center">
           <Logo to={data.user.profileComplete ? "/app" : "/"} />
@@ -49,8 +55,18 @@ function ProfileScreen({ next }: { next: string | null }) {
   );
 }
 
+const HEADING: Record<ProfileStage, string> = { new: "Finish signing up", check: "Check your details", done: "Your profile" };
+const INTRO: Record<ProfileStage, string> = {
+  new: "A few details so the organizer can put you on the right court. You only do this once.",
+  check: "The organizer set up your account. Make sure your name is spelled right, then add what's missing. You only do this once.",
+  done: "What the organizer sees when you join a tournament. Your level feeds the draw.",
+};
+
 export function ProfileForm({ user, next }: { user: UserInfo; next: string | null }) {
-  const firstTime = !user.profileComplete;
+  const stage = profileStage(user);
+  const firstTime = stage !== "done";
+  const [photo, setPhoto] = useState(user.photo);
+  const [email, setEmail] = useState(user.email);
   // An account from before this form has a display name only: start from it rather than a blank.
   const known = namesFromLegacy(user.name, user.email);
   const [form, setForm] = useState({
@@ -100,56 +116,58 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
     }
   };
 
+  /** Required details still empty in the form as it is now. */
+  const missing = missingProfileFields({ ...form, firstName: form.firstName.trim(), lastName: form.lastName.trim(), playtomicLevel: null });
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
     setError(null); // the message was about the previous attempt
     setForm((f) => ({ ...f, [key]: value }));
   };
 
   return (
-    <Card>
-      <h1 className="mb-1 text-xl font-black text-navy">{firstTime ? "Finish signing up" : "Your profile"}</h1>
-      <p className="mb-5 text-sm text-muted">
-        {firstTime
-          ? "A few details so the organizer can put you on the right court. You only do this once."
-          : "What the organizer sees when you join a tournament. Your level feeds the draw."}
-      </p>
-      <form className="space-y-4" onSubmit={submit} noValidate>
+    <div>
+      <h1 className="mb-1 text-2xl font-black tracking-tight text-navy">{HEADING[stage]}</h1>
+      <p className="mb-6 text-[15px] text-help">{INTRO[stage]}</p>
+      <PhotoPicker name={`${form.firstName} ${form.lastName}`} photo={photo} onChange={setPhoto} />
+      <form className="space-y-5" onSubmit={submit} noValidate>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="First name">
-            <Input value={form.firstName} onChange={(e) => set("firstName", e.target.value)} placeholder="Andrew" autoComplete="given-name" required autoFocus={firstTime} />
-          </Field>
-          <Field label="Last name">
-            <Input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} placeholder="Abony" autoComplete="family-name" required />
-          </Field>
+          <BigField label="First name">
+            <BigInput value={form.firstName} onChange={(e) => set("firstName", e.target.value)} placeholder="Paula" autoComplete="given-name" required autoFocus={stage === "new"} />
+          </BigField>
+          <BigField label="Last name">
+            <BigInput value={form.lastName} onChange={(e) => set("lastName", e.target.value)} placeholder="Rivera" autoComplete="family-name" required />
+          </BigField>
         </div>
-        {isPhoneAccountEmail(user.email) ? (
-          <Field label="Phone" hint="How you sign in. Your codes are texted here.">
-            <Input value={formatPhone(form.phone)} readOnly className="bg-canvas text-muted" />
-          </Field>
+        {isPhoneAccountEmail(email) ? (
+          <>
+            <BigField label="Phone" hint="How you sign in. Your codes are texted here.">
+              <BigInput value={formatPhone(form.phone)} readOnly />
+            </BigField>
+            <EmailAdder onAdded={setEmail} />
+          </>
         ) : (
           <>
-            <Field label="Email">
-              <Input value={user.email} readOnly className="bg-canvas text-muted" />
-            </Field>
-            <FieldGroup label="Phone" hint="So the organizer can reach you on the night. You can also sign in with it.">
-              <PhoneField value={form.phone} onChange={(phone) => set("phone", phone)} autoComplete="tel-national" required />
-            </FieldGroup>
+            <BigField label="Email">
+              <BigInput value={email} readOnly />
+            </BigField>
+            <BigFieldGroup label="Phone" hint="So the organizer can reach you on the night. You can also sign in with it.">
+              <PhoneField big value={form.phone} onChange={(phone) => set("phone", phone)} autoComplete="tel-national" required />
+            </BigFieldGroup>
           </>
         )}
-        <Field label="Date of birth">
-          <Input type="date" value={form.dob} onChange={(e) => set("dob", e.target.value)} autoComplete="bday" required max={new Date().toISOString().slice(0, 10)} />
-        </Field>
-        <FieldGroup label="You are" hint="Needed for mixed-pairs nights (one woman + one man per team).">
-          <GenderToggle value={form.gender} onChange={(gender) => set("gender", gender)} />
-        </FieldGroup>
-        <FieldGroup
-          label="Your level"
-          hint="Pick the one that sounds most like you. Only you and the organizer see it, and you can change it later."
+        <BigFieldGroup label="I am a">
+          <GenderToggle big value={form.gender} onChange={(gender) => set("gender", gender)} />
+        </BigFieldGroup>
+        <BigField label="Date of birth">
+          <BigInput type="date" value={form.dob} onChange={(e) => set("dob", e.target.value)} autoComplete="bday" required max={new Date().toISOString().slice(0, 10)} />
+        </BigField>
+        <BigFieldGroup
+          label="My level"
+          hint="Only you and the organizer see it. You can change it later."
         >
-          <LevelToggle value={form.level} onChange={(level) => set("level", level)} />
-        </FieldGroup>
-        <Field label="Playtomic level (optional)" hint={`The number on your Playtomic profile, ${PLAYTOMIC_MIN} to ${PLAYTOMIC_MAX}.`}>
-          <Input
+          <LevelToggle layout="big" value={form.level} onChange={(level) => set("level", level)} />
+        </BigFieldGroup>
+        <BigField label="Playtomic level (optional)" hint={`The number on your Playtomic profile, ${PLAYTOMIC_MIN} to ${PLAYTOMIC_MAX}.`}>
+          <BigInput
             type="number"
             inputMode="decimal"
             step="0.1"
@@ -159,11 +177,7 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
             onChange={(e) => set("playtomicLevel", e.target.value)}
             placeholder="e.g. 3.5"
           />
-        </Field>
-        <ErrorNote message={error} />
-        <Button className="w-full" size="lg" busy={busy} type="submit">
-          {firstTime ? "Let's play" : saved ? "Saved ✓" : "Save changes"}
-        </Button>
+        </BigField>
         {!firstTime && (
           <p className="text-center text-sm">
             <Link to={safeNext(next, "/app")} className="font-semibold text-muted hover:text-royal">
@@ -171,7 +185,21 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
             </Link>
           </p>
         )}
+        {/* Always in reach, with what's left to fill in. */}
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+          <div className="mx-auto max-w-sm space-y-2">
+            {firstTime && missing.length > 0 && (
+              <p className="text-center text-sm text-help" data-testid="still-missing">
+                Still needed: <b className="text-navy">{listWords(missing)}</b>
+              </p>
+            )}
+            <ErrorNote message={error} />
+            <Button className="w-full" size="lg" busy={busy} type="submit">
+              {stage === "check" ? "That's me, save" : firstTime ? "Let's play" : saved ? "Saved ✓" : "Save changes"}
+            </Button>
+          </div>
+        </div>
       </form>
-    </Card>
+    </div>
   );
 }

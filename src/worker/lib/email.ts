@@ -57,10 +57,10 @@ export async function sendOtpEmail(env: Env, email: string, otp: string, fetcher
   const message = {
     to: [email],
     subject: `${otp} is your BH Padel code`,
-    text: `Your BH Padel sign-in code is ${otp}. It expires in 10 minutes.\n\nIf you didn't request this, you can ignore this email.`,
+    text: `Your BH Padel code is ${otp}. It expires in 10 minutes.\n\nIf you didn't request this, you can ignore this email.`,
     html: `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:0 auto;padding:24px">
   <p style="font-size:18px;font-weight:800;margin:0 0 16px">BH <span style="color:#2f5bff">Padel</span></p>
-  <p style="font-size:14px;color:#3f3f46;margin:0 0 8px">Your sign-in code:</p>
+  <p style="font-size:14px;color:#3f3f46;margin:0 0 8px">Your code:</p>
   <p style="font-size:36px;font-weight:800;letter-spacing:8px;margin:0 0 16px">${otp}</p>
   <p style="font-size:12px;color:#71717a;margin:0">Expires in 10 minutes. If you didn't request this, ignore this email.</p>
 </div>`,

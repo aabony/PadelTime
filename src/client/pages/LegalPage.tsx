@@ -111,7 +111,7 @@ export function PrivacyPage() {
 
       <H>What we collect</H>
       <ul>
-        <li><b>Profile:</b> your first and last name, email, phone number, date of birth, gender, playing level and (optionally) your Playtomic level.</li>
+        <li><b>Profile:</b> your first and last name, email, phone number, date of birth, gender, playing level and (optionally) your Playtomic level and a profile photo. The photo is cropped and shrunk on your phone, so its location and other hidden details never reach us.</li>
         <li><b>Game nights:</b> which nights you sign up for, check-ins, partners, scores, results and standings.</li>
         <li><b>Payments:</b> where a night tracks payments, whether you've marked yours sent and whether it was confirmed, with the amount and payment code. We never see or store bank or card details.</li>
         <li><b>Messages:</b> a log of the reminders we send you and whether they were delivered or read.</li>
@@ -129,6 +129,7 @@ export function PrivacyPage() {
       <H>Who can see it</H>
       <ul>
         <li><b>Other players</b> see your name and your games, scores and standings on nights you play.</li>
+        <li><b>Your photo</b>, if you add one, is only shown to signed-in players on the same nights as you and to organizers. It is never public.</li>
         <li><b>Organizers</b> of a night you join also see your level, gender and phone number, to run the night and contact you.</li>
         <li>Your date of birth, email and phone number are never shown to other players.</li>
       </ul>
@@ -149,7 +150,7 @@ export function PrivacyPage() {
 
       <H>Your choices</H>
       <ul>
-        <li>Edit your profile any time from your name at the top of the app.</li>
+        <li>Edit your profile, or change or remove your photo, any time from your name at the top of the app.</li>
         <li>Stop texts by replying STOP. Stop WhatsApp messages by emailing us.</li>
         <li>Ask for a copy of your data, a correction or deletion by emailing <Mail />. We'll respond within 30 days.</li>
       </ul>

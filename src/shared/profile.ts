@@ -146,6 +146,31 @@ export function missingProfileFields(p: StoredProfile): string[] {
 }
 
 /**
+ * Where an account is with its profile:
+ *  - "done": every required detail is there.
+ *  - "check": someone else filled in part of it (an organizer added the player,
+ *    or linked their early games), so they review those details and add the rest.
+ *    The player's own form saves everything at once, so a stored first name on
+ *    an unfinished profile can only have come from someone else.
+ *  - "new": they signed in for the first time and haven't told us anything yet.
+ */
+export type ProfileStage = "done" | "check" | "new";
+
+export function profileStage(p: StoredProfile): ProfileStage {
+  return isProfileComplete(p) ? "done" : p.firstName ? "check" : "new";
+}
+
+/** "level", "gender and level", "phone, gender and level". */
+export function listWords(words: string[]): string {
+  return words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+/** The message an organizer sends a player whose profile isn't finished, and the link in it. */
+export function finishProfileMessage(firstName: string, origin: string): string {
+  return `Hi${firstName ? ` ${firstName}` : ""}! Please check and finish your BH Padel profile before the next game. It takes a minute: ${origin}/profile`;
+}
+
+/**
  * Accounts from before the profile form have just a display name ("David" or
  * "David Gordon"). Split it so the form starts with what we already know —
  * unless it's only the stand-in the sign-in gives a brand-new account (empty,

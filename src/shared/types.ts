@@ -14,6 +14,8 @@ export interface UserInfo extends StoredProfile {
   id: string;
   name: string;
   email: string;
+  /** Address of their profile photo, or null. */
+  photo: string | null;
   /** May create and run tournaments. */
   isAdmin: boolean;
   /** Every required profile field is filled in (src/shared/profile.ts). */
@@ -89,6 +91,8 @@ export interface PlayerRow {
   /** From the player's profile, organizer only (null for guests and for everyone else's view). */
   playtomicLevel: number | null;
   phone: string | null;
+  /** Address of their profile photo, for the night's players and admins (none for guests). */
+  photo?: string | null;
 }
 
 export interface MatchRow {
