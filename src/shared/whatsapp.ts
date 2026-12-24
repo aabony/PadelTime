@@ -18,7 +18,7 @@ export const WA_TEMPLATES = {
   waitlist_spot_open: { label: "Off the waitlist" },
   /** "Hi {{1}}, your spot for {{2}} on {{3}} isn't marked as paid yet. …: {{4}} Thanks!" The link opens the join page, which leads to paying. */
   payment_reminder: { label: "Payment reminder" },
-  /** PROFILE_REMINDER below, with a "Finish my profile" button to /activate that is part of the template. */
+  /** PROFILE_REMINDER below, with an "Update my profile" button to /activate that is part of the template. */
   finish_profile: { label: "Finish your profile" },
 } as const;
 
@@ -137,8 +137,8 @@ export function reminderTargets(
 }
 
 /** The finish_profile template as submitted to Meta. Only shown here: a change has to be made, and approved, there. */
-export const PROFILE_REMINDER = "Hi {{1}}, to finish setting up your BH Padel account, you need to add your {{2}}. Please click below to finish.";
-export const PROFILE_REMINDER_BUTTON = "Finish my profile";
+export const PROFILE_REMINDER = "Hi {{1}}, your BH Padel player profile is missing some details: {{2}}. We use them to put you on the right court on game night. You can add them with the button below.";
+export const PROFILE_REMINDER_BUTTON = "Update my profile";
 
 export const profileReminderText = (first: string, missing: string): string => PROFILE_REMINDER.replace("{{1}}", first).replace("{{2}}", missing);
 
@@ -166,7 +166,7 @@ export function profileReminderTargets(
     seen.add(to);
     const missing = stillMissing(a);
     // Only a name to confirm, from before the profile form: the form still asks, but there's nothing to list.
-    out.push({ userId: a.id, name: a.name, first: greetingName(a.firstName, namesFromLegacy(a.name, a.email).firstName), missing: listWords(missing) || "remaining details", to });
+    out.push({ userId: a.id, name: a.name, first: greetingName(a.firstName, namesFromLegacy(a.name, a.email).firstName), missing: listWords(missing) || "first and last name", to });
   }
   return out;
 }

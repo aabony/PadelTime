@@ -95,11 +95,11 @@ describe("the profile reminder", () => {
   });
   it("never lists a name we already have, and never leaves the list empty", () => {
     const [t] = profileReminderTargets([account("old", { firstName: null, lastName: null })], new Set());
-    expect(t).toMatchObject({ first: "Dana", missing: "remaining details" });
+    expect(t).toMatchObject({ first: "Dana", missing: "first and last name" });
   });
   it("reads as one message and sends its two values", () => {
     expect(profileReminderText("Dana", "level")).toBe(
-      "Hi Dana, to finish setting up your BH Padel account, you need to add your level. Please click below to finish.",
+      "Hi Dana, your BH Padel player profile is missing some details: level. We use them to put you on the right court on game night. You can add them with the button below.",
     );
     expect(templateMessage("13055550001", "finish_profile", ["Dana", "level"]).template.components[0].parameters).toHaveLength(2);
   });
