@@ -8,6 +8,7 @@ import type {
   SessionDetail,
   UserInfo,
 } from "../../shared/types";
+import type { PlayerPage } from "../../shared/playerPage";
 import type { ClaimInfo } from "../../shared/claim";
 import type { MembersResponse } from "../../shared/members";
 import type { WhatsAppSummary } from "../../shared/whatsapp";
@@ -71,6 +72,10 @@ export const Api = {
   deleteMember: (id: string) => req<{ ok: true; name: string }>(`/admin/members/${id}`, { method: "DELETE" }),
   /** Just my profile, without my tournaments. */
   profile: () => req<{ user: UserInfo }>("/me/profile"),
+  /** Someone's own page, by the last part of its address. */
+  playerPage: (slug: string) => req<PlayerPage>(`/players/${encodeURIComponent(slug)}`),
+  myPage: () => req<{ path: string }>("/me/page"),
+  newPageLink: () => req<{ path: string }>("/me/page/new-link", post({})),
   uploadPhoto: (jpeg: Blob) => req<{ photo: string }>("/me/photo", { method: "PUT", body: jpeg, headers: { "Content-Type": "image/jpeg" } }),
   removePhoto: () => req<{ ok: true }>("/me/photo", { method: "DELETE" }),
   removeMemberPhoto: (id: string) => req<{ ok: true }>(`/admin/members/${id}/photo`, { method: "DELETE" }),

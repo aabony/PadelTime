@@ -30,6 +30,8 @@ export interface MemberRow extends StoredProfile, ProfileExtras {
   /** Address of their profile photo, or null. */
   photo: string | null;
   isAdmin: boolean;
+  /** Address of their own page (src/shared/playerPage.ts). */
+  page: string | null;
   /** Finished the registration form (name, phone, date of birth, gender, level). */
   profileComplete: boolean;
   /** When the account was created (epoch ms). */

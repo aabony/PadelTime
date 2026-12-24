@@ -81,6 +81,7 @@ function SessionCard({ s }: { s: SessionSummary }) {
 
 export function Home() {
   const { data, error, loading, reload } = useLoad(() => Api.me(), []);
+  const { data: page } = useLoad(() => Api.myPage(), []);
   const [params, setParams] = useSearchParams();
   const num = (k: string) => {
     const n = parseInt(params.get(k) ?? "", 10);
@@ -109,6 +110,11 @@ export function Home() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="break-words text-2xl font-black tracking-tight text-navy">Hey {firstName(data.user.name)}</h1>
+          {page && (
+            <Link to={page.path} className="inline-flex min-h-11 items-center gap-1.5 font-bold text-royal hover:text-royal-dark">
+              <Icon name="trophy" /> See and share my player page
+            </Link>
+          )}
         </div>
         {admin && (
           <div className="flex grow items-center gap-2 sm:grow-0">

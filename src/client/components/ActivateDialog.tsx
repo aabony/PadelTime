@@ -165,7 +165,7 @@ export function ActivateDialog({
           )}
           {has("heardFrom") && <HeardFromQuestion value={form.heardFrom} onChange={(heardFrom) => set({ heardFrom })} />}
           {has("level") && (
-            <BigFieldGroup label="My level" hint="Only you and the organizer see it. You can change it later.">
+            <BigFieldGroup label="My level" hint="The organizer uses it for the draw. It's also on your player page, for people you share that link with.">
               <LevelToggle layout="big" value={form.level} onChange={(level) => set({ level })} />
             </BigFieldGroup>
           )}

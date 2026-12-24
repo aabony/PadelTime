@@ -35,6 +35,12 @@ export const NORMALIZE_US_PHONES = [
   "UPDATE user SET phone = '+' || phone WHERE phone GLOB '1[2-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'",
 ];
 
+/** Every player's own page gets its link (same statements as 0026_player_pages.sql). */
+export const PAGE_CODES = [
+  "UPDATE user SET page_code = lower(hex(randomblob(6))) WHERE page_code IS NULL",
+  "CREATE UNIQUE INDEX IF NOT EXISTS uq_user_page_code ON user (page_code)",
+];
+
 const NN0 = "integer NOT NULL DEFAULT 0";
 
 /** Every column added since 0001, in migration order. Add new ones at the end. */
@@ -74,6 +80,7 @@ export const COLUMNS: Column[] = [
   { migration: "0025_profile_extras.sql", table: "user", column: "instagram", type: "text" },
   { migration: "0025_profile_extras.sql", table: "user", column: "heard_from", type: "text" },
   { migration: "0025_profile_extras.sql", table: "user", column: "profile_asked", type: "text" },
+  { migration: "0026_player_pages.sql", table: "user", column: "page_code", type: "text", after: PAGE_CODES },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */

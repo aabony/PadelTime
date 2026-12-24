@@ -37,6 +37,8 @@ export const user = sqliteTable("user", {
   heardFrom: text("heard_from"),
   /** Comma-separated profile questions already shown (src/shared/activate.ts). */
   profileAsked: text("profile_asked"),
+  /** The end of the address of their own page (src/shared/playerPage.ts). Unique; null until first asked for. */
+  pageCode: text("page_code"),
   /** Admins run tournaments; set from ADMIN_EMAILS on sign-in. */
   isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
 });
