@@ -81,6 +81,7 @@ export const COLUMNS: Column[] = [
   { migration: "0025_profile_extras.sql", table: "user", column: "heard_from", type: "text" },
   { migration: "0025_profile_extras.sql", table: "user", column: "profile_asked", type: "text" },
   { migration: "0026_player_pages.sql", table: "user", column: "page_code", type: "text", after: PAGE_CODES },
+  { migration: "0027_away_round.sql", table: "session_players", column: "away_round", type: "integer" },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */

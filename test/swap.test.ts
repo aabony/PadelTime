@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickReplacement, swapInRound, swapTeamsInRound, waitingToStart } from "../src/shared/swap";
+import { pickReplacement, swapInRound, swapTeamsInRound, waitingToStart, lastReplacement } from "../src/shared/swap";
 import type { SwapMatch } from "../src/shared/swap";
 
 const court = (id: string, slots: string[], scored = false): SwapMatch => ({
@@ -99,5 +99,18 @@ describe("pickReplacement (who comes on for a player moved to the beginner court
   it("never picks the player going off, and gives up when nobody is sitting", () => {
     expect(pickReplacement({ ...base, sitters: ["p"] })).toBeNull();
     expect(pickReplacement({ ...base, sitters: [] })).toBeNull();
+  });
+});
+
+describe("coming back before the game starts", () => {
+  const entry = (action: string, createdAt: number, matchId = "m1") => ({ matchId, action, createdAt });
+  it("finds who came on for them, by the newest swap", () => {
+    const log = [entry("swap:a>x", 1), entry("score", 2), entry("swap:a>y", 3)];
+    expect(lastReplacement(log, ["a"], [{ id: "m1", players: ["y", "b", "c", "d"] }])).toEqual({ matchId: "m1", out: "a", inn: "y" });
+  });
+  it("nothing to undo when the replacement has left the game, or the game has started", () => {
+    const log = [entry("swap:a>y", 3)];
+    expect(lastReplacement(log, ["a"], [{ id: "m1", players: ["z", "b", "c", "d"] }])).toBeNull();
+    expect(lastReplacement(log, ["a"], [])).toBeNull();
   });
 });

@@ -160,6 +160,8 @@ export const Api = {
   beginnerNext: (id: string) => req(`/sessions/${id}/rounds`, post({ beginner: true, next: true })),
   undoRound: (id: string, roundId: string) =>
     req(`/sessions/${id}/rounds/${roundId}`, { method: "DELETE" }),
+  /** Someone who was sitting a round out is back; `returned` says they got their place in the next game back. */
+  playerBack: (id: string, playerId: string) => req<{ returned: boolean }>(`/sessions/${id}/players/${playerId}/back`, post({})),
   swapPlayer: (id: string, roundId: string, out: string, inn: string) =>
     req(`/sessions/${id}/rounds/${roundId}/swap`, post({ out, in: inn })),
 

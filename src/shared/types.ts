@@ -100,6 +100,8 @@ export interface PlayerRow {
   partnerId: string | null;
   /** Organizer-tagged newbie: plays the beginner court. Only ever sent to the organizer. */
   newbie: boolean;
+  /** The round they're sitting out by choice, back in for the one after. Only ever sent to the organizer. */
+  awayRound?: number | null;
   /** From the player's profile, organizer only (null for guests and for everyone else's view). */
   playtomicLevel: number | null;
   phone: string | null;

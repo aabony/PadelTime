@@ -12,7 +12,7 @@ import { newbieSpotsLeft, normalizeNewbieCap, promotable } from "../../shared/ne
 import { parseGender } from "../../shared/genders";
 import { BEGINNER, NEWBIE, isNewbie, normalizeLevel, parseLevel } from "../../shared/levels";
 import { TEST_BATCH, TEST_PLAYERS, nextTestPlayers } from "../../shared/testPlayers";
-import { pickReplacement, swapInRound, swapTeamsInRound, waitingToStart } from "../../shared/swap";
+import { lastReplacement, pickReplacement, swapInRound, swapTeamsInRound, waitingToStart } from "../../shared/swap";
 import type { RoundRow } from "../../shared/types";
 import { asInt, newId, now, trimmed } from "../lib/util";
 import { inBackground } from "./context";
@@ -911,6 +911,12 @@ sessionRoutes.post("/sessions/:id/rounds/:roundId/swap", async (c) => {
     .update(rounds)
     .set({ byesJson: JSON.stringify(result.byes) })
     .where(eq(rounds.id, latest.id));
+  // Off this round altogether (not traded to another court): they're sitting it out, so a
+  // reshuffle or the next suggestion doesn't put them straight back. Whoever came on is here.
+  const onCourt = new Set(latest.matches.flatMap((m) => result.matches.find((x) => x.id === m.id)?.slots ?? [...m.a, ...m.b]));
+  const outs = (session.fixedTeams ? [out, teammate(out)] : [out]).filter((id): id is string => !!id && !onCourt.has(id));
+  if (outs.length > 0) await db.update(sessionPlayers).set({ awayRound: latest.number }).where(inArray(sessionPlayers.id, outs));
+  await db.update(sessionPlayers).set({ awayRound: null }).where(inArray(sessionPlayers.id, ins as string[]));
   // Keep a record of every swap (who went off, who came on), so a night can be
   // replayed afterwards: what the dealer dealt versus what was actually played.
   const ts = Date.now();
@@ -927,6 +933,65 @@ sessionRoutes.post("/sessions/:id/rounds/:roundId/swap", async (c) => {
     })),
   );
   return c.json({ ok: true });
+});
+
+/**
+ * Someone who was sitting a round out is back. If the game they came off hasn't
+ * started and whoever came on for them is still in it, they get their place
+ * back; otherwise they're simply free to come on again.
+ */
+sessionRoutes.post("/sessions/:id/players/:pid/back", async (c) => {
+  const u = c.get("user");
+  if (!u) return c.json({ error: "Sign in required" }, 401);
+  const db = c.get("db");
+  const loaded = await loadSession(db, c.req.param("id"));
+  if (!loaded) return c.json({ error: "Session not found" }, 404);
+  const { session } = loaded;
+  if (!(await canManage(db, session, u))) return c.json({ error: "Organizers only" }, 403);
+  if (session.status !== "active") return c.json({ error: "Session isn't live" }, 400);
+  const roster = await db.select().from(sessionPlayers).where(eq(sessionPlayers.sessionId, session.id));
+  const me = roster.find((p) => p.id === c.req.param("pid"));
+  if (!me) return c.json({ error: "Player not found" }, 404);
+  const all = await loadRounds(db, session.id);
+  const upNext = all[all.length - 1];
+  const playing = all[all.length - 2];
+  const pair = session.fixedTeams ? roster.find((p) => p.id === me.partnerId && p.awayRound === me.awayRound) : undefined;
+  const back = pair ? [me.id, pair.id] : [me.id];
+  await db.update(sessionPlayers).set({ awayRound: null }).where(inArray(sessionPlayers.id, back));
+
+  // Their game can only be given back while it waits: it's in the round on deck and can't have started.
+  if (!playing || playing.complete || upNext.number !== me.awayRound || !back.every((id) => upNext.byes.includes(id))) return c.json({ ok: true, returned: false });
+  const log = await db.select().from(scoreAudit).where(eq(scoreAudit.sessionId, session.id));
+  const live = playing.matches.map((m) => ({ court: m.court, players: [...m.a, ...m.b], finished: m.status === "confirmed" }));
+  const open = upNext.matches.filter((m) => m.scoreA == null && m.status === "pending" && waitingToStart(live, { court: m.court, players: [...m.a, ...m.b] }));
+  const swap = lastReplacement(log, back, open.map((m) => ({ id: m.id, players: [...m.a, ...m.b] })));
+  if (!swap) return c.json({ ok: true, returned: false });
+  const slots = open.map((m) => ({ id: m.id, slots: [m.a[0], m.a[1], m.b[0], m.b[1]] as [string, string, string, string], scored: false }));
+  let result;
+  if (pair) {
+    const game = open.find((m) => m.id === swap.matchId)!;
+    const side = game.a.includes(swap.inn) ? game.a : game.b;
+    result = swapTeamsInRound(slots, upNext.byes, side, [me.id, pair.id]);
+  } else {
+    result = swapInRound(slots, upNext.byes, swap.inn, swap.out);
+  }
+  if ("error" in result) return c.json({ ok: true, returned: false });
+  for (const m of result.matches) {
+    const [a1, a2, b1, b2] = m.slots;
+    await db.update(matches).set({ a1, a2, b1, b2 }).where(eq(matches.id, m.id));
+  }
+  await db.update(rounds).set({ byesJson: JSON.stringify(result.byes) }).where(eq(rounds.id, upNext.id));
+  await db.insert(scoreAudit).values({
+    id: newId(),
+    sessionId: session.id,
+    matchId: swap.matchId,
+    actorUserId: u.id,
+    action: `swap:${swap.inn}>${swap.out}`,
+    scoreA: null,
+    scoreB: null,
+    createdAt: now(),
+  });
+  return c.json({ ok: true, returned: true });
 });
 
 sessionRoutes.delete("/sessions/:id/rounds/:roundId", async (c) => {

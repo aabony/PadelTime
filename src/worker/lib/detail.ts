@@ -104,6 +104,7 @@ export async function loadPlayersFor(db: DB, sessionIds: string[]): Promise<Map<
         level: normalizeLevel(sp.level),
         partnerId: sp.partnerId ?? null,
         newbie: !!sp.newbie,
+        awayRound: sp.awayRound ?? null,
         playtomicLevel: playtomicLevel ?? null,
         phone: phone ?? null,
         photo: ownPhoto(image),
@@ -433,7 +434,7 @@ export async function buildDetail(
       myRole === "organizer"
         ? players
         : // While the beginner court is set aside, who's on it is no secret (they're on that court), so the tag is sent.
-          players.map((p) => ({ ...p, level: p.id === myPlayerId ? p.level : null, newbie: (coached || pools) && p.newbie, playtomicLevel: null, phone: null })),
+          players.map((p) => ({ ...p, level: p.id === myPlayerId ? p.level : null, newbie: (coached || pools) && p.newbie, playtomicLevel: null, phone: null, awayRound: null })),
     rounds: roundRows,
     beginnerRounds,
     standings,
