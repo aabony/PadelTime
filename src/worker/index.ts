@@ -10,6 +10,7 @@ import type { PageMeta } from "./lib/preview";
 import { loadPlayerPage } from "./lib/playerPage";
 import { pageMeta } from "../shared/playerPage";
 import type { DB } from "./lib/detail";
+import { matchDueNights } from "./lib/teams";
 import { sendDueReminders } from "./lib/whatsapp";
 import { newAddressFor } from "../shared/oldHost";
 
@@ -101,11 +102,12 @@ app.onError((err, c) => {
 // app, with SPA fallback) in notFound — see "assets" in wrangler.jsonc.
 export default {
   fetch: app.fetch,
-  // Every 15 minutes (wrangler.jsonc "triggers"): WhatsApp game reminders for nights starting soon.
+  // Every 15 minutes (wrangler.jsonc "triggers"): partners for whoever is still alone on a team night, and WhatsApp game reminders for nights starting soon.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(
       (async () => {
         await ensureSchema(env.DB);
+        await matchDueNights(env, drizzle(env.DB, { schema })).catch((e) => console.error("Matching partners failed:", e));
         const sent = await sendDueReminders(env, drizzle(env.DB, { schema }));
         if (sent > 0) console.log(`WhatsApp: sent ${sent} game reminder(s)`);
       })().catch((e) => console.error("WhatsApp reminder check failed:", e)),

@@ -11,7 +11,10 @@ import { buildHistory, creditAbsences } from "../../shared/history";
 import { poolRounds, poolsActive } from "../../shared/formats/pools";
 import { allNudges } from "../../shared/nudges";
 import { BEGINNER_TRACK_BASE, beginnerCourtOf, coachedActive } from "../../shared/formats/pools";
-import { computeStandings, computeTeamStandings } from "../../shared/standings";
+import { computeStandings } from "../../shared/standings";
+import { FINALS_TRACK_BASE, FUN_TRACK_BASE, normalizeTeamFinals } from "../../shared/teamNight";
+import { ladderLength, teamTable } from "./finals";
+import { stillOwes } from "./payments";
 import type {
   MatchRow,
   MatchStatus,
@@ -103,6 +106,9 @@ export async function loadPlayersFor(db: DB, sessionIds: string[]): Promise<Map<
         gender: (sp.gender as PlayerRow["gender"]) ?? null,
         level: normalizeLevel(sp.level),
         partnerId: sp.partnerId ?? null,
+        askedId: sp.askedId ?? null,
+        sub: !!sp.sub,
+        teamKey: sp.teamKey ?? null,
         newbie: !!sp.newbie,
         awayRound: sp.awayRound ?? null,
         playtomicLevel: playtomicLevel ?? null,
@@ -125,11 +131,14 @@ export interface Tracks {
   main: RoundRow[];
   /** The beginner court's own games, numbered 1, 2, 3… */
   beginner: RoundRow[];
+  /** Team nights: the finals, and the games for fun next to them, each numbered 1, 2, 3… */
+  finals: RoundRow[];
+  fun: RoundRow[];
 }
 
 /** A session's rounds by track: the tournament's rounds, and the beginner court's own games. */
 export async function loadTracks(db: DB, sessionId: string): Promise<Tracks> {
-  return (await loadTracksFor(db, [sessionId])).get(sessionId) ?? { main: [], beginner: [] };
+  return (await loadTracksFor(db, [sessionId])).get(sessionId) ?? { main: [], beginner: [], finals: [], fun: [] };
 }
 
 export async function loadTracksFor(db: DB, sessionIds: string[]): Promise<Map<string, Tracks>> {
@@ -140,8 +149,10 @@ export async function loadTracksFor(db: DB, sessionIds: string[]): Promise<Map<s
       return [
         id,
         {
-          main: rows.filter((r) => r.track !== "beginner"),
+          main: rows.filter((r) => r.track == null || r.track === "main"),
           beginner: rows.filter((r) => r.track === "beginner").map((r) => ({ ...r, number: r.number - BEGINNER_TRACK_BASE })),
+          finals: rows.filter((r) => r.track === "finals").map((r) => ({ ...r, number: r.number - FINALS_TRACK_BASE })),
+          fun: rows.filter((r) => r.track === "fun").map((r) => ({ ...r, number: r.number - FUN_TRACK_BASE })),
         },
       ];
     }),
@@ -177,6 +188,9 @@ async function loadAllRoundsFor(db: DB, sessionIds: string[]): Promise<Map<strin
           status: m.status as MatchStatus,
           submittedBy: m.submittedBy,
           confirmedAt: m.confirmedAt ?? null,
+          ...(m.teamA ? { teamA: m.teamA } : {}),
+          ...(m.teamB ? { teamB: m.teamB } : {}),
+          ...(m.fillIn ? { fillIns: m.fillIn.split(",") } : {}),
         }));
       let byes: string[] = [];
       try {
@@ -191,7 +205,7 @@ async function loadAllRoundsFor(db: DB, sessionIds: string[]): Promise<Map<strin
         byes,
         matches: ms,
         complete: ms.length > 0 && ms.every((m) => m.status === "confirmed" || m.status === "skipped"),
-        track: r.track === "beginner" || r.track === "main" ? r.track : null,
+        track: (["main", "beginner", "finals", "fun"] as const).find((t) => t === r.track) ?? null,
       });
     }
   }
@@ -344,7 +358,8 @@ export async function buildDetail(
   viewerIsAdmin = false,
 ): Promise<SessionDetail> {
   const players = await loadPlayers(db, session.id);
-  const { main: roundRows, beginner: beginnerRounds } = await loadTracks(db, session.id);
+  const tracks = await loadTracks(db, session.id);
+  const { main: roundRows, beginner: beginnerRounds } = tracks;
   const bothTracks = [...roundRows, ...beginnerRounds];
 
   for (const p of players) {
@@ -394,6 +409,12 @@ export async function buildDetail(
       newbies: players.filter((p) => p.newbie && p.status === "checked_in").length,
     });
 
+  const teams = session.fixedTeams ? teamTable(session, players, tracks) : null;
+  if (teams && myRole === "organizer" && !["complete", "cancelled"].includes(session.status)) {
+    const owing = await stillOwes(db, session, players);
+    for (const p of players) p.owes = owing.has(p.id);
+  }
+
   return {
     id: session.id,
     groupId: session.groupId,
@@ -420,6 +441,11 @@ export async function buildDetail(
     competitiveSitouts: session.competitiveSitouts,
     competitiveAfterRound: dropAfter,
     finals: session.finals,
+    teamFinals: normalizeTeamFinals(session.teamFinals),
+    ladderRounds: ladderLength(session),
+    finalsRounds: tracks.finals,
+    funRounds: tracks.fun,
+    finalPlaces: teams?.places ?? null,
     poolsActive: pools,
     // The three prices are the organizer's; a player only ever sees their own (myPayment).
     ...(myRole === "organizer"
@@ -434,11 +460,11 @@ export async function buildDetail(
       myRole === "organizer"
         ? players
         : // While the beginner court is set aside, who's on it is no secret (they're on that court), so the tag is sent.
-          players.map((p) => ({ ...p, level: p.id === myPlayerId ? p.level : null, newbie: (coached || pools) && p.newbie, playtomicLevel: null, phone: null, awayRound: null })),
+          players.map((p) => ({ ...p, level: p.id === myPlayerId ? p.level : null, newbie: (coached || pools) && p.newbie, playtomicLevel: null, phone: null, awayRound: null, askedId: p.id === myPlayerId ? p.askedId : null, sub: p.id === myPlayerId && p.sub })),
     rounds: roundRows,
     beginnerRounds,
     standings,
-    teamStandings: session.fixedTeams ? computeTeamStandings(players, roundRows) : undefined,
+    teamStandings: teams?.rows,
     beginnerStandings: beginnerTable(coached, tables?.beginner),
     nudges: myRole === "organizer" && split && !coached ? allNudges(players, bothTracks, session.courts, beginnerCourt) : undefined,
     warnings: myRole === "organizer" ? computeWarnings(players, roundRows, session.fixedTeams, parseCourtLabels(session.courtLabels ?? ""), false, coached || pools, session.finals || dropStarted) : [],

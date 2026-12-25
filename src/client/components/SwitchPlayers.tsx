@@ -7,6 +7,7 @@ import type { SwapChoice } from "../../shared/swapChoices";
 import type { MatchRow, RoundRow, SessionDetail } from "../../shared/types";
 import { Api } from "../lib/api";
 import { Icon } from "./Icon";
+import { TeamSwitch } from "./TeamSwitch";
 import { Avatar, Button, Modal, Spinner, cls } from "./ui";
 
 type Run = (key: string, fn: () => Promise<unknown>) => Promise<void>;
@@ -36,12 +37,30 @@ export function SwitchButton({ label, onClick, className }: { label: string; onC
   );
 }
 
+/** The same button where there's little room: a team night's compact courts and the finals. */
+export function SwitchSmall({ label, onClick, dark = false }: { label: string; onClick: () => void; dark?: boolean }) {
+  return (
+    <button
+      type="button"
+      className={cls(
+        "flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border-2 px-2.5 text-[14px] font-black select-none",
+        dark ? "border-white/70 text-white active:bg-white/15" : "border-navy bg-white text-navy active:bg-line",
+      )}
+      aria-label={label}
+      onClick={onClick}
+    >
+      <Icon name="swap" className="text-lg" /> Switch
+    </button>
+  );
+}
+
 /**
  * Someone isn't at the court when their game is called. Built for one thumb at a
  * busy court, and the same for a game being played and the next one up:
  * tap who's missing, and the app says who comes on. One tap takes it; everyone
  * else who could is listed underneath. The missing player sits this round out
- * and is back in for the one after. When teams stay together, whole teams move.
+ * and is back in for the one after. On a team night someone plays in their
+ * place and the team keeps its points, or another team takes the court.
  */
 export function SwitchPlayers({
   onClose,
@@ -76,7 +95,6 @@ export function SwitchPlayers({
 
   const outTeam = out == null ? [] : (m.a.includes(out) ? m.a : m.b);
   const mate = outTeam.find((x) => x !== out);
-  const going = teams ? outTeam : out ? [out] : [];
   const common = { rounds: d.rounds, round, game: m, here, away, now: Date.now() };
   const choices: SwapChoice[] = !out
     ? []
@@ -139,26 +157,26 @@ export function SwitchPlayers({
     );
   const others = choices.filter((c) => c !== best);
 
-  const missingTile = (ids: string[]) => (
+  const missingTile = (id: string) => (
     <button
-      key={ids.join()}
+      key={id}
       type="button"
-      onClick={() => setOut(ids[0])}
+      onClick={() => setOut(id)}
       className="flex min-h-16 items-center rounded-2xl border-2 border-line bg-white px-3.5 py-2 text-left text-[18px] font-extrabold leading-tight text-navy active:border-royal active:bg-royal-soft"
     >
-      {names(ids)}
+      {nameOf(id)}
     </button>
   );
 
   return (
-    <Modal sheet open onClose={onClose} title={`${label(m.court)}, ${isNext ? "next game" : "this game"}`}>
+    <Modal sheet open onClose={onClose} title={`${label(m.court)}, ${round.track === "finals" ? "finals" : isNext ? "next game" : "this game"}`}>
       {!out ? (
         <>
           <p className="mb-3 text-[22px] font-black leading-tight tracking-tight text-navy">Who's not playing this one?</p>
           <div className="space-y-2">
             {[m.a, m.b].map((side, t) => (
               <div key={t} className={cls("rounded-2xl border-l-[6px] bg-canvas p-2", TEAM_BAND[t])}>
-                <div className={cls("grid gap-2", teams ? "grid-cols-1" : "grid-cols-2")}>{teams ? missingTile(side) : side.map((id) => missingTile([id]))}</div>
+                <div className="grid grid-cols-2 gap-2">{side.map(missingTile)}</div>
               </div>
             ))}
           </div>
@@ -168,14 +186,16 @@ export function SwitchPlayers({
           {/* Who's sitting out, pinned at the top with a way back. */}
           <div className={cls("flex items-center justify-between gap-2 rounded-2xl border-l-[6px] bg-canvas px-3.5 py-2.5", TEAM_BAND[m.a.includes(out) ? 0 : 1])}>
             <div className="min-w-0">
-              <p className="text-[18px] font-extrabold leading-tight text-navy">{names(going)}</p>
-              <p className="text-[13px] font-semibold text-help">{going.length > 1 ? "Sit" : "Sits"} out this game only</p>
+              <p className="text-[18px] font-extrabold leading-tight text-navy">{nameOf(out)}</p>
+              <p className="text-[13px] font-semibold text-help">{teams ? "Isn't here" : "Sits out this game only"}</p>
             </div>
             <button type="button" className="min-h-11 shrink-0 rounded-xl px-3 text-[15px] font-extrabold text-royal active:bg-royal-soft" onClick={() => setOut(null)}>
               Change
             </button>
           </div>
-          {best ? (
+          {teams ? (
+            <TeamSwitch d={d} m={m} round={round} out={out} mate={mate!} teams={choices} bestTeam={best} nameOf={nameOf} run={run} busyKey={busyKey} onClose={onClose} />
+          ) : best ? (
             <div className="mt-3 rounded-2xl bg-navy p-4 text-white" data-testid="suggested">
               <p className="text-[12px] font-black uppercase tracking-[0.14em] text-lime">{best.group === "busy" ? "Best of who's left" : "Best choice"}</p>
               <div className="mt-2 flex items-center gap-3">
@@ -206,9 +226,13 @@ export function SwitchPlayers({
               {others.length > 0 ? "Everyone else has a game this round. You can trade with another court." : "Nobody else can come on right now."}
             </p>
           )}
-          {section("Or pick someone else", others.filter((c) => c.group === "ready"), "free now")}
-          {section("Still playing a game", others.filter((c) => c.group === "busy"), "this court waits for them")}
-          {section("Trade with another court", others.filter((c) => c.group === "trade"), "both keep playing")}
+          {!teams && (
+            <>
+              {section("Or pick someone else", others.filter((c) => c.group === "ready"), "free now")}
+              {section("Still playing a game", others.filter((c) => c.group === "busy"), "this court waits for them")}
+              {section("Trade with another court", others.filter((c) => c.group === "trade"), "both keep playing")}
+            </>
+          )}
         </>
       )}
     </Modal>

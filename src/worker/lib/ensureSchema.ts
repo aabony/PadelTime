@@ -15,7 +15,7 @@ import type { Env } from "../env";
 // complete; only that boolean is shared.
 let upToDate = false;
 
-const TABLES = ["session_players", "game_sessions", "user", "rounds"] as const;
+const TABLES = ["session_players", "game_sessions", "user", "rounds", "matches"] as const;
 
 interface Column {
   migration: string;
@@ -82,6 +82,17 @@ export const COLUMNS: Column[] = [
   { migration: "0025_profile_extras.sql", table: "user", column: "profile_asked", type: "text" },
   { migration: "0026_player_pages.sql", table: "user", column: "page_code", type: "text", after: PAGE_CODES },
   { migration: "0027_away_round.sql", table: "session_players", column: "away_round", type: "integer" },
+  { migration: "0028_team_nights.sql", table: "game_sessions", column: "team_finals", type: NN0 },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "asked_id", type: "text" },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "partner_news", type: "text" },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "partner_code", type: "text" },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "match_me", type: NN0 },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "solo_ok", type: NN0 },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "sub", type: NN0 },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "team_key", type: "text" },
+  { migration: "0028_team_nights.sql", table: "matches", column: "team_a", type: "text" },
+  { migration: "0028_team_nights.sql", table: "matches", column: "team_b", type: "text" },
+  { migration: "0028_team_nights.sql", table: "matches", column: "fill_in", type: "text" },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */

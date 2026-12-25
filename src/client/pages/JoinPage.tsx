@@ -1,15 +1,17 @@
 import { StandbyList, WhosPlaying } from "../components/WhosPlaying";
 import { ClaimAdmin } from "../components/ClaimAdmin";
 import { ClaimList } from "../components/ClaimList";
+import { HowTeamsPlay, PartnerInvite, PartnerNight, TeamNightBadge } from "../components/PartnerNight";
+import { FinalPlaces } from "../components/TeamFinals";
 import { ProfileNight } from "../components/ProfileNight";
 import { Icon, Medal } from "../components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { isNewbie } from "../../shared/levels";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
 import { Api, useLoad } from "../lib/api";
 import { firstName, fmtTimeRange } from "../lib/format";
-import { Badge, Button, Card, ErrorNote, PageSpinner, ProgressBar } from "../components/ui";
+import { Badge, Button, Card, ErrorNote, PageSpinner, ProgressBar, cls } from "../components/ui";
 import { Logo } from "../App";
 import { statusTone } from "./Home";
 import { GenderToggle } from "../components/GenderSelect";
@@ -29,7 +31,8 @@ function FinalResults({ code }: { code: string }) {
   return (
     <Card className="mt-4">
       <h3 className="text-lg font-black text-navy"><Icon name="trophy" /> Final results</h3>
-      {podium.length > 0 && (
+      {data.finalPlaces && <FinalPlaces places={data.finalPlaces} table={table} />}
+      {podium.length > 0 && !data.finalPlaces && (
         <p className="mb-2 mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-sm font-semibold text-ink">
           {podium.map((r, i) => (
             <span key={r.name + i} className="inline-flex items-center gap-1.5">
@@ -38,7 +41,7 @@ function FinalResults({ code }: { code: string }) {
           ))}
         </p>
       )}
-      <StandingsTable standings={table} compact />
+      <StandingsTable standings={table} compact perGameFirst={data.teamFinals > 0} />
       {data.beginnerStandings && data.beginnerStandings.some((r) => r.played > 0) && (
         <>
           <h4 className="mt-4 mb-1 text-sm font-black text-navy"><Icon name="beginner" /> Beginner court</h4>
@@ -238,12 +241,18 @@ export function JoinPage() {
   // undefined = untouched → fall back to what the server remembers
   const [genderPick, setGenderPick] = useState<Gender | null | undefined>(undefined);
   const [levelPick, setLevelPick] = useState<number | null | undefined>(undefined);
+  // A friend's partner link: signing up from it makes the two of them a team, unless they'd rather not.
+  const [params, setParams] = useSearchParams();
+  const [alone, setAlone] = useState(false);
+  const partnerCode = alone ? null : params.get("with");
   // The price can depend on gender, so it's asked for again when that changes.
-  const { data, error, loading, reload } = useLoad(() => Api.joinInfo(code, genderPick), [code, genderPick]);
+  const { data, error, loading, reload } = useLoad(() => Api.joinInfo(code, genderPick, partnerCode), [code, genderPick, partnerCode]);
   const navigate = useNavigate();
+  // On a team night they pick a partner first; paying is a tap from there.
+  const picksPartner = !!data?.team && data.status === "open";
   /** With something to pay, straight on to the session's page, where they pay. Otherwise the invite shows they're in. */
   const afterJoin = (status: string) => {
-    if (data?.charging && data.myPriceCents !== 0 && status !== "waitlist") navigate(`/app/sessions/${data.sessionId}`);
+    if (!picksPartner && data?.charging && data.myPriceCents !== 0 && status !== "waitlist") navigate(`/app/sessions/${data.sessionId}`);
     else reload();
   };
   // Back from signing up: they already asked to join by tapping the button here, so finish the
@@ -259,12 +268,25 @@ export function JoinPage() {
     if (!autoJoin || autoJoined.current || !joinIntent.take(code)) return;
     autoJoined.current = true;
     setBusy("join");
-    Api.join(code, { here: false, gender: data?.myGender ?? null, level: data?.myLevel ?? null })
+    Api.join(code, { here: false, gender: data?.myGender ?? null, level: data?.myLevel ?? null, with: partnerCode ?? undefined })
       .then(({ status }) => afterJoin(status))
       .catch((e) => setJoinErr((e as Error).message))
       .finally(() => setBusy(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoJoin]);
+
+  // The partner link has done its job once they're a team: a later change of partner shouldn't bring it back.
+  const linkUsed = !!partnerCode && !!data?.team?.me?.partner;
+  useEffect(() => {
+    if (linkUsed) setParams({}, { replace: true });
+  }, [linkUsed, setParams]);
+  // Finding a partner is a conversation: keep up with it while the page is open.
+  const finding = picksPartner && !!data?.myStatus && data.myStatus !== "dropped";
+  useEffect(() => {
+    if (!finding) return;
+    const timer = setInterval(() => document.visibilityState === "visible" && reload(), 8000);
+    return () => clearInterval(timer);
+  }, [finding, reload]);
 
   if (loading || isPending) return <PageSpinner />;
 
@@ -320,7 +342,7 @@ export function JoinPage() {
   const newbiesFull = data.newbieSpotsLeft === 0 && isNewbie(level);
   const canGetIn = spotsLeft > 0 && !newbiesFull;
   const join = (here: boolean) =>
-    act(here ? "here" : "join", async () => afterJoin((await Api.join(code, { here, gender, level })).status));
+    act(here ? "here" : "join", async () => afterJoin((await Api.join(code, { here, gender, level, with: partnerCode ?? undefined })).status));
   const owes = data.myPaymentStatus === "unpaid";
   const pickLevel = (l: number | null) => {
     setLevelPick(l);
@@ -331,6 +353,9 @@ export function JoinPage() {
     if (joined) act("gender", () => Api.setMyGender(data.sessionId, g));
   };
   const checkIn = () => act("here", () => Api.selfCheckin(data.sessionId));
+  const here = `/join/${code}${partnerCode ? `?with=${encodeURIComponent(partnerCode)}` : ""}`;
+  const invite = !joined && data.status === "open" && partnerCode ? data.team?.invite : null;
+  const signUpLabel = (room: boolean) => (!room ? "Join the waitlist" : invite?.open ? `Sign up and play with ${invite.name}` : "Sign up for this night");
   const openSession = () => navigate(`/app/sessions/${data.sessionId}`);
 
   if (data.profileNight && data.status === "open") {
@@ -343,6 +368,24 @@ export function JoinPage() {
         busy={busy === "join"}
         error={joinErr}
         onStart={() => joinIntent.set(code)}
+      />
+    );
+  }
+
+  if (joined && data.status === "open" && data.team?.me) {
+    return (
+      <PartnerNight
+        code={code}
+        night={data}
+        team={data.team}
+        me={data.team.me}
+        inviteCode={partnerCode}
+        onDecline={() => setAlone(true)}
+        busy={busy}
+        error={joinErr}
+        act={act}
+        onOpen={openSession}
+        onLeave={() => act("leave", () => Api.leave(data.sessionId))}
       />
     );
   }
@@ -364,14 +407,18 @@ export function JoinPage() {
   return (
     <div className="min-h-dvh bg-canvas pb-32">
       <div className="mx-auto max-w-lg">
-        <div className="court-banner relative h-40 sm:rounded-b-3xl">
-          <div className="absolute left-4 top-4 inline-flex rounded-full bg-white px-3 py-1.5 shadow-md">
-            <Logo to="/" />
+        {invite?.open ? (
+          <PartnerInvite night={data} invite={invite} />
+        ) : (
+          <div className="court-banner relative h-40 sm:rounded-b-3xl">
+            <div className="absolute left-4 top-4 inline-flex rounded-full bg-white px-3 py-1.5 shadow-md">
+              <Logo to="/" />
+            </div>
           </div>
-        </div>
+        )}
         <div className="px-3">
-          <Card className="relative -mt-14 shadow-lg">
-            {data.status !== "open" && <Badge tone={statusTone(data.status)}>{stageLabel}</Badge>}
+          <Card className={cls("relative shadow-lg", invite?.open ? "mt-4" : "-mt-14")}>
+            {data.status !== "open" ? <Badge tone={statusTone(data.status)}>{stageLabel}</Badge> : data.team && <TeamNightBadge />}
             <h1 className="mt-1 break-words text-[27px] font-black leading-tight tracking-tight text-navy">{data.name}</h1>
             {data.startsAt != null && (
               <p className="mt-2 text-muted">{fmtTimeRange(data.startsAt, data.durationMin)}</p>
@@ -400,6 +447,24 @@ export function JoinPage() {
               </>
             )}
           </Card>
+
+          {invite?.open && (
+            <Card className="mt-4">
+              <p className="text-help">
+                Padel nights for young professionals in Miami. You and {invite.name} play every game together.
+              </p>
+              <p className="mt-3 border-t border-line pt-3 text-help">
+                {spotsLeft > 0 ? "Your spot isn't held until you sign up." : `The night is full. You go on the waitlist, and in when a spot opens.`}
+              </p>
+            </Card>
+          )}
+          {invite && !invite.open && (
+            <Card className="mt-4">
+              <p className="font-black text-navy">{invite.name} already has a partner</p>
+              <p className="mt-1 text-help">You can still sign up. Pick someone else to play with, or we'll match you.</p>
+            </Card>
+          )}
+          {!over && data.team && <HowTeamsPlay team={data.team} />}
 
           {data.charging && !over && (
             <Card className="mt-4 flex items-center justify-between gap-3">
@@ -490,7 +555,7 @@ export function JoinPage() {
             </Card>
           )}
 
-          {!over && (
+          {!over && !data.team && (
             <Card className="mt-4">
               <h3 className="text-lg font-black text-navy">How it works</h3>
               {howItWorks(data).map((line) => (
@@ -560,13 +625,13 @@ export function JoinPage() {
                 Signup hasn't opened yet
               </Button>
             ) : !session ? (
-              <Link to={`/register?next=${encodeURIComponent(`/join/${code}`)}`} className="block" onClick={() => joinIntent.set(code)}>
+              <Link to={`/register?next=${encodeURIComponent(here)}`} className="block" onClick={() => joinIntent.set(code)}>
                 <Button className="w-full" size="lg">
-                  {spotsLeft > 0 ? "Sign up for this night" : "Join the waitlist"}
+                  {signUpLabel(spotsLeft > 0)}
                 </Button>
               </Link>
             ) : data.myProfileComplete === false ? (
-              <Link to={`/profile?next=${encodeURIComponent(`/join/${code}`)}`} className="block" onClick={() => joinIntent.set(code)}>
+              <Link to={`/profile?next=${encodeURIComponent(here)}`} className="block" onClick={() => joinIntent.set(code)}>
                 <Button className="w-full" size="lg">
                   Finish signing up
                 </Button>
@@ -577,8 +642,13 @@ export function JoinPage() {
               </Button>
             ) : (
               <Button className="w-full" size="lg" busy={busy === "join"} onClick={() => join(false)}>
-                {canGetIn ? "Sign up for this night" : "Join the waitlist"}
+                {signUpLabel(canGetIn)}
               </Button>
+            )}
+            {invite?.open && (
+              <button type="button" className="mx-auto mt-1 block min-h-11 px-3 font-bold text-royal" onClick={() => setAlone(true)}>
+                I'll come, but with someone else
+              </button>
             )}
           </div>
         </div>

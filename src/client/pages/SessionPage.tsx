@@ -40,8 +40,12 @@ import { BeginnerCourtToggle, CompetitiveToggle, NewbieToggle } from "../compone
 import { DropCountdown } from "../components/DropCountdown";
 import { belowTheCut, dropOn } from "../../shared/drop";
 import { FineTune, NightTypePicker } from "../components/NightTypePicker";
-import { NIGHT_TYPES, flagsOf, nightTypeOf } from "../../shared/nightTypes";
-import { PartnerSelect } from "../components/PartnerSelect";
+import { NIGHT_TYPES, nightTypeOf, pickNightType } from "../../shared/nightTypes";
+import { Duo } from "../components/TeamFaces";
+import { TeamsCard } from "../components/TeamsCard";
+import { TeamCourt } from "../components/TeamCourt";
+import { FinalsPicker, TeamSummary } from "../components/TeamSetup";
+import { FinalPlaces, FinalsView, TeamTable, finalScore, yourNight } from "../components/TeamFinals";
 import { CourtNumbersField } from "../components/CourtNumbersField";
 import { courtLabel, fitCourtLabels, parseCourtLabels } from "../../shared/courts";
 import { ladderCourts } from "../../shared/formats/pools";
@@ -116,6 +120,7 @@ export function SessionPage() {
           </div>
         </div>
         <ErrorNote message={actionErr} />
+        <PartnerStrip d={d} />
         <PayScreen d={d} p={pay} run={run} busyKey={busyKey} />
       </div>
     );
@@ -161,6 +166,20 @@ export function SessionPage() {
 // ---------------------------------------------------------------------------
 // Hero: court banner + floating card with the essentials
 
+/** Team nights: who I'm playing with, and the way to the partner screens. */
+function PartnerStrip({ d }: { d: SessionDetail }) {
+  const me = d.players.find((p) => p.id === d.myPlayerId);
+  if (!d.fixedTeams || !me || d.status !== "open" || (me.status !== "confirmed" && me.status !== "waitlist")) return null;
+  const partner = partnerOf(d, me);
+  return (
+    <Link to={`/join/${d.inviteCode}`} className="flex items-center gap-3 rounded-3xl border border-line bg-white p-3.5" data-testid="my-partner">
+      <Duo a={me} b={partner} size="sm" />
+      <span className="min-w-0 flex-1 truncate font-bold text-navy">{partner ? `You and ${partner.name}` : "You don't have a partner yet"}</span>
+      <span className="shrink-0 font-bold text-royal">{partner ? "Change" : "Pick one"}</span>
+    </Link>
+  );
+}
+
 function ShareIcon() {
   return (
     <svg
@@ -195,7 +214,7 @@ function useShare(d: SessionDetail) {
     // macOS share sheet drop one of the two when both are given, so players got
     // the line without the link.
     const text = results
-      ? resultsText({ name: d.name, standings: d.teamStandings ?? d.standings, beginnerStandings: d.beginnerStandings }, joinUrl)
+      ? resultsText({ name: d.name, standings: d.teamStandings ?? d.standings, beginnerStandings: d.beginnerStandings, finalPlaces: d.finalPlaces, perGame: d.teamFinals > 0 }, joinUrl)
       : `Join "${d.name}" on BH Padel: ${joinUrl}`;
     const title = results ? `${d.name} — results` : d.name;
     // Share sheet on phones only; on a computer the button just copies.
@@ -291,8 +310,8 @@ function Hero({ d, isOrganizer, onSettings }: { d: SessionDetail; isOrganizer: b
             return t ? <Badge tone="zinc"><Icon name={NIGHT_TYPES[t].icon} /> {NIGHT_TYPES[t].name}</Badge> : null;
           })()}
           {d.mixedPairs && <Badge tone="zinc"><Icon name="pairs" /> Mixed pairs</Badge>}
-          {d.groupByLevel && <Badge tone="zinc"><Icon name="levels" /> Grouped by level</Badge>}
-          {d.fixedTeams && <Badge tone="zinc"><Icon name="teams" /> Fixed teams</Badge>}
+          {d.groupByLevel && nightTypeOf(d) !== "team" && <Badge tone="zinc"><Icon name="levels" /> Grouped by level</Badge>}
+          {d.fixedTeams && nightTypeOf(d) !== "team" && <Badge tone="zinc"><Icon name="teams" /> Fixed teams</Badge>}
           {d.beginnerCourt && !d.fixedTeams && (
             <Badge tone="zinc">
               <Icon name={d.beginnerCourtCoached ? "coach" : "beginner"} /> {d.beginnerCourtCoached ? "Coached court" : "Beginner court"} {courtLabel(d.courtLabels, d.beginnerCourtNo)}
@@ -434,7 +453,8 @@ function RulesCard({ d }: { d: SessionDetail }) {
             {half}.
           </InfoRow>
           <InfoRow icon={<Icon name="trophy" />}>
-            <b>Most points wins{d.fixedTeams ? " — as a team" : ""}.</b> Ties are allowed.
+            <b>Most points wins{d.fixedTeams ? " — as a team" : ""}.</b>{" "}
+            {d.teamFinals > 0 ? `The top ${d.teamFinals} on points a game play the finals, where one more point settles a tie.` : "Ties are allowed."}
           </InfoRow>
         </div>
       )}
@@ -473,6 +493,7 @@ function SettingsModal({
     mixedPairs: d.mixedPairs,
     groupByLevel: d.groupByLevel,
     fixedTeams: d.fixedTeams,
+    teamFinals: d.teamFinals,
     beginnerCourt: d.beginnerCourt,
     beginnerCourtNo: d.beginnerCourtNo,
     beginnerCourtCoached: d.beginnerCourtCoached,
@@ -495,10 +516,11 @@ function SettingsModal({
           <NightTypePicker
             flags={form}
             courts={form.courts}
-            onChange={(key) => setForm({ ...form, ...flagsOf(key) })}
+            onChange={(key) => setForm(pickNightType(form, key, pointsLocked ? null : d.pointsPerMatch))}
             hint={d.rounds.length > 0 ? "A change applies from the next round dealt." : undefined}
           />
         )}
+        {d.status !== "complete" && form.fixedTeams && <FinalsPicker value={form.teamFinals} disabled={d.finals} onChange={(teamFinals) => setForm({ ...form, teamFinals })} />}
         <Field label="When">
           <Input type="datetime-local" value={form.when} onChange={(e) => setForm({ ...form, when: e.target.value })} />
         </Field>
@@ -553,17 +575,19 @@ function SettingsModal({
               onChange={(beginnerCourt) => setForm({ ...form, beginnerCourt })}
             />
           )}
-          <CompetitiveToggle
-            checked={form.competitiveSitouts}
-            note={live ? "Applies from the next round dealt." : undefined}
-            onChange={(competitiveSitouts) => setForm({ ...form, competitiveSitouts })}
-            afterRound={form.competitiveAfterRound}
-            onAfterRoundChange={(competitiveAfterRound) => setForm({ ...form, competitiveAfterRound })}
-          />
+          {!form.fixedTeams && (
+            <CompetitiveToggle
+              checked={form.competitiveSitouts}
+              note={live ? "Applies from the next round dealt." : undefined}
+              onChange={(competitiveSitouts) => setForm({ ...form, competitiveSitouts })}
+              afterRound={form.competitiveAfterRound}
+              onAfterRoundChange={(competitiveAfterRound) => setForm({ ...form, competitiveAfterRound })}
+            />
+          )}
           <TeamsToggle
             checked={form.fixedTeams}
             note={live ? "Applies from the next round." : undefined}
-            onChange={(fixedTeams) => setForm({ ...form, fixedTeams })}
+            onChange={(fixedTeams) => setForm({ ...form, fixedTeams, teamFinals: 0 })}
           />
         </FineTune>
         <ErrorNote message={pricesWrong} />
@@ -587,6 +611,7 @@ function SettingsModal({
                 mixedPairs: form.mixedPairs,
                 groupByLevel: form.groupByLevel,
                 fixedTeams: form.fixedTeams,
+                teamFinals: form.fixedTeams ? form.teamFinals : 0,
                 beginnerCourt: form.beginnerCourt && !form.fixedTeams,
                 beginnerCourtNo: form.beginnerCourtNo,
                 beginnerCourtCoached: form.beginnerCourtCoached,
@@ -797,46 +822,6 @@ function roundCapacity(d: SessionDetail, everyone: PlayerRow[]) {
 const signedUp = (d: SessionDetail) => d.players.filter((p) => p.status === "confirmed" || p.status === "checked_in");
 const checkedIn = (d: SessionDetail) => d.players.filter((p) => p.status === "checked_in");
 
-/** Keep teams together: who's paired, who'll be paired for you, who can't play. */
-function PairingHint({ d }: { d: SessionDetail }) {
-  // Before check-in everyone who's in counts; from check-in on, only who's here.
-  const live = d.status === "checkin" || d.status === "active";
-  const here = d.players.filter((p) => (live ? p.status === "checked_in" : p.status === "confirmed" || p.status === "checked_in"));
-  const hereIds = new Set(here.map((p) => p.id));
-  const teams = here.filter((p) => {
-    const q = partnerOf(d, p);
-    return q && hereIds.has(q.id) && p.id < q.id;
-  }).length;
-  const waiting = here.filter((p) => {
-    const q = partnerOf(d, p);
-    return q && !hereIds.has(q.id);
-  });
-  const singles = here.filter((p) => !partnerOf(d, p)).length;
-  const how = d.mixedPairs
-    ? "woman + man where possible"
-    : d.groupByLevel
-      ? "same level together"
-      : here.some((p) => p.level != null)
-        ? "stronger with weaker, by level"
-        : "at random — set levels to balance them";
-  return (
-    <p className="-mt-1 mb-3 rounded-xl bg-canvas px-3 py-2 text-xs text-muted">
-      <Icon name="teams" /> Teams: <b className="text-navy">{teams}</b> paired
-      {singles > 1 && (
-        <>
-          {" "}
-          · <b className="text-navy">{singles - (singles % 2)}</b> player{singles - (singles % 2) === 1 ? "" : "s"} paired for you when the
-          round is dealt ({how})
-        </>
-      )}
-      {singles % 2 === 1 && " · 1 without a partner sits out (odd number)"}
-      {waiting.length > 0 &&
-        ` · ${waiting.map((p) => p.name).join(", ")} wait${waiting.length === 1 ? "s" : ""} for their partner to ${live ? "check in" : "join"}`}
-      . Pick a partner below to pair people yourself.
-    </p>
-  );
-}
-
 function playerStatusBadge(p: PlayerRow) {
   switch (p.status) {
     case "checked_in":
@@ -879,7 +864,6 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
       <NewbieSpotsNote d={d} />
       <div className="mb-3" />
       {isOrganizer && d.groupByLevel && visible.length > 0 && <LevelHint players={visible} />}
-      {isOrganizer && d.fixedTeams && visible.length > 0 && <PairingHint d={d} />}
 
       {visible.length === 0 && <p className="py-4 text-center text-sm text-muted">Nobody yet — share the invite link or add names below.</p>}
       <ul className="divide-y divide-line">
@@ -894,17 +878,7 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                 {p.isGuest && <span className="text-xs font-medium text-help">guest</span>}
                 {p.id === d.myPlayerId && <span className=" text-xs font-bold text-royal">you</span>}
               </span>
-              {isOrganizer && d.fixedTeams && (
-                <span className="mt-1 flex">
-                  <PartnerSelect
-                    player={p}
-                    players={d.players}
-                    busy={busyKey === `pt-${p.id}`}
-                    onChange={(partnerId) => run(`pt-${p.id}`, () => Api.playerAction(d.id, p.id, "set_partner", { partnerId }))}
-                  />
-                </span>
-              )}
-              {!isOrganizer && d.fixedTeams && partnerOf(d, p) && (
+              {d.fixedTeams && partnerOf(d, p) && (
                 <span className="block truncate text-xs text-muted"><Icon name="teams" /> with {partnerOf(d, p)!.name}</span>
               )}
               {isOrganizer && <MergeHint d={d} p={p} run={run} busyKey={busyKey} />}
@@ -1028,14 +1002,16 @@ function StartPreview({ d, run, busyKey }: { d: SessionDetail; run?: Run; busyKe
   const coachedCount = d.coachedActive ? signedUp(d).filter((p) => p.newbie).length : 0;
   const ready = everyone - coachedCount;
   const canApply = run && d.myRole === "organizer" && d.rounds.length === 0;
-  // Keep teams together: only whole teams play; the rest sit until paired.
-  const cap = roundCapacity(d, signedUp(d));
+  if (d.fixedTeams)
+    return (
+      <div className="mt-3">
+        <TeamSummary players={everyone} courts={d.courts} durationMin={d.durationMin} points={d.pointsPerMatch} finals={d.teamFinals} />
+      </div>
+    );
   return (
     <div className="mt-3">
       <NightSummary
-        players={d.fixedTeams ? cap.playable : ready}
-        idle={d.fixedTeams ? ready - cap.playable : 0}
-        teams={d.fixedTeams}
+        players={ready}
         courts={d.coachedActive ? d.courts - 1 : d.courts}
         durationMin={d.durationMin}
         points={d.pointsPerMatch}
@@ -1044,7 +1020,7 @@ function StartPreview({ d, run, busyKey }: { d: SessionDetail; run?: Run; busyKe
             ? `Court ${courtLabel(d.courtLabels, d.beginnerCourtNo)} is the coached court${coachedCount ? ` (${coachedCount} with the coach)` : ""}. These numbers are for the tournament on the other ${d.courts - 1} court${d.courts - 1 === 1 ? "" : "s"}.`
             : undefined
         }
-        beginnerCourt={d.beginnerCourt && !d.fixedTeams && !d.coachedActive}
+        beginnerCourt={d.beginnerCourt && !d.coachedActive}
         newbies={d.myRole === "organizer" ? signedUp(d).filter((p) => p.newbie).length : undefined}
         courtName={courtLabel(d.courtLabels, d.beginnerCourtNo)}
         onPick={canApply ? (pointsPerMatch) => run("rec", () => Api.updateSession(d.id, { pointsPerMatch })) : undefined}
@@ -1084,6 +1060,7 @@ function DraftView({ d, isOrganizer, run, busyKey }: ViewProps) {
           <p className="text-muted">Signup hasn't opened yet.</p>
         </Card>
       )}
+      {isOrganizer && d.fixedTeams && d.counts.confirmed + d.counts.checkedIn > 0 && <TeamsCard d={d} run={run} busyKey={busyKey} />}
       {isOrganizer && d.priceCents != null && d.rounds.length === 0 && <PaymentsCard d={d} />}
       <PlayersCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />
     </div>
@@ -1093,6 +1070,7 @@ function DraftView({ d, isOrganizer, run, busyKey }: ViewProps) {
 function OpenView({ d, isOrganizer, run, busyKey }: ViewProps) {
   return (
     <div className="space-y-4">
+      <PartnerStrip d={d} />
       <MyStatusCard d={d} run={run} busyKey={busyKey} />
       <InviteCard d={d} />
       {isOrganizer && (
@@ -1111,6 +1089,7 @@ function OpenView({ d, isOrganizer, run, busyKey }: ViewProps) {
           </div>
         </Card>
       )}
+      {isOrganizer && d.fixedTeams && d.counts.confirmed + d.counts.checkedIn > 0 && <TeamsCard d={d} run={run} busyKey={busyKey} />}
       {isOrganizer && d.priceCents != null && d.rounds.length === 0 && <PaymentsCard d={d} />}
       <PlayersCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />
       {isOrganizer && <WhatsAppCard d={d} />}
@@ -1152,6 +1131,7 @@ function CheckinView({ d, isOrganizer, run, busyKey }: ViewProps) {
           </Card>
         )
       )}
+      {isOrganizer && d.fixedTeams && d.counts.confirmed + d.counts.checkedIn > 0 && <TeamsCard d={d} run={run} busyKey={busyKey} />}
       {isOrganizer && d.priceCents != null && d.rounds.length === 0 && <PaymentsCard d={d} />}
       <PlayersCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />
       {paused && (
@@ -1164,7 +1144,7 @@ function CheckinView({ d, isOrganizer, run, busyKey }: ViewProps) {
               </span>
             }
           />
-          <StandingsTable standings={d.teamStandings ?? d.standings} highlightId={d.myPlayerId} compact />
+          <StandingsTable standings={d.teamStandings ?? d.standings} highlightId={d.myPlayerId} compact perGameFirst={d.teamFinals > 0} />
         </Card>
       )}
       <InviteCard d={d} />
@@ -1227,6 +1207,12 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
   const onCourtNow = !!myPlaying && myPlaying.status !== "confirmed";
   const est = estimateRounds(d.durationMin, d.pointsPerMatch);
   const scrollToPlayers = () => document.getElementById("players")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // A team night: the finals have their own screen, and the ladder stops when its rounds are done.
+  const teamFinals = d.fixedTeams && d.finals;
+  const ladderOver = d.fixedTeams && d.teamFinals > 0 && !!latest && latest.complete && d.ladderRounds != null && latest.number >= d.ladderRounds;
+  const myFinal = teamFinals && !isOrganizer ? d.finalsRounds.find((r) => r.matches.some((m) => m.status !== "confirmed" && [...m.a, ...m.b].includes(d.myPlayerId ?? ""))) : undefined;
+  const startFinals = () => run("finals", () => Api.sessionAction(d.id, "finals_on"));
+  const finalsButton = `Start the ${d.teamFinals === 4 ? "semifinals" : "final"}`;
   const last = latest; // what Reshuffle and Undo act on: the round on deck, else the one in play
 
   return (
@@ -1265,7 +1251,7 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
         </div>
       )}
 
-      {d.finals && (
+      {d.finals && !d.fixedTeams && (
         <div className="rounded-2xl bg-navy px-4 py-3 text-white" data-testid="finals-banner">
           <p className="text-sm font-black uppercase tracking-wider text-lime"><Icon name="trophy" /> Finals</p>
           <p className="mt-0.5 text-sm">
@@ -1297,7 +1283,7 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
       {d.coachedActive && coachedMe && <CoachedCourtCard d={d} me={me} isOrganizer={isOrganizer} />}
 
       {/* A player's own view: the game they're in now, then where they're headed next. */}
-      {!isOrganizer && me && me.status === "checked_in" && playing && (
+      {!isOrganizer && me && me.status === "checked_in" && playing && !teamFinals && (
         <>
           {onCourtNow ? (
             <>
@@ -1320,7 +1306,9 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
       )}
 
       {/* The court board: one card per court — who's on it, who's next, and the one thing to do about it. */}
-      {playing && <CourtBoard d={d} playing={playing} est={est} nameOf={nameOf} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />}
+      {myFinal && <MyMatchCard d={d} round={myFinal} nameOf={nameOf} run={run} busyKey={busyKey} />}
+      {teamFinals && <FinalsView d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />}
+      {playing && !teamFinals && <CourtBoard d={d} playing={playing} est={est} nameOf={nameOf} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />}
 
       {/* The beginner court's own games sit under the tournament's rounds and never hold them up. */}
       <BeginnerGamesCard d={d} nameOf={nameOf} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />
@@ -1328,10 +1316,17 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
       {/* The coach's court sits under the tournament's rounds: now playing, up next, then who's training. */}
       {d.coachedActive && !coachedMe && <CoachedCourtCard d={d} me={me} isOrganizer={isOrganizer} />}
 
+      {d.fixedTeams && playing && <TeamTable d={d} />}
+
       {isOrganizer && last && (
         <Card>
           {/* No round on deck (every score is in, or it couldn't be dealt): deal the next one. */}
-          {!upNext && (
+          {ladderOver && !d.finals && (
+            <Button className="mb-2 w-full" size="lg" busy={busyKey === "finals"} onClick={startFinals}>
+              <Icon name="trophy" /> {finalsButton}
+            </Button>
+          )}
+          {!upNext && !ladderOver && !teamFinals && (
             <Button
               className="mb-2 w-full"
               busy={busyKey === "next"}
@@ -1347,7 +1342,7 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
             </p>
           )}
           <div className="flex flex-wrap justify-center gap-1">
-            {!last.matches.some((m) => m.status === "confirmed") && (
+            {!teamFinals && !last.matches.some((m) => m.status === "confirmed") && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -1368,7 +1363,7 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
                 <Icon name="shuffle" /> Reshuffle round {last.number}
               </Button>
             )}
-            <Button
+            {!teamFinals && <Button
               variant="ghost"
               size="sm"
               busy={busyKey === "undo"}
@@ -1378,7 +1373,33 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
               }}
             >
               <Icon name="undo" /> Undo round {last.number}
-            </Button>
+            </Button>}
+            {/* Before the ladder's last round is in: time is short, or there's no court time to count rounds from. */}
+            {d.fixedTeams && d.teamFinals > 0 && !d.finals && !ladderOver && d.rounds.some((r) => r.complete) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                busy={busyKey === "finals"}
+                onClick={async () => {
+                  if (await ask({ title: "Go to the finals now?", body: `The top ${d.teamFinals} teams play, as the table stands. A round that's dealt but not played is dropped.`, yes: finalsButton, no: "Keep playing rounds" })) startFinals();
+                }}
+              >
+                <Icon name="trophy" /> Finals now
+              </Button>
+            )}
+            {teamFinals && !d.finalPlaces && (
+              <Button
+                variant="ghost"
+                size="sm"
+                busy={busyKey === "finals"}
+                onClick={async () => {
+                  if (await ask({ title: "Go back to normal rounds?", body: "The finals and their scores go away. The table stays as it was.", yes: "Back to rounds", no: "Keep the finals", danger: true }))
+                    run("finals", () => Api.sessionAction(d.id, "finals_off"));
+                }}
+              >
+                <Icon name="undo" /> Back to rounds
+              </Button>
+            )}
             {!d.fixedTeams && (d.finals || finalsCap.sitting > 0) && (
               <Button
                 variant={d.finals ? "ghost" : "secondary"}
@@ -1418,13 +1439,8 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
 
       {isOrganizer && d.nudges && d.nudges.length > 0 && <NudgesCard d={d} nameOf={nameOf} run={run} busyKey={busyKey} />}
 
-      {d.teamStandings && d.teamStandings.length > 0 && (
-        <Card>
-          <SectionHeader title="Team standings" />
-          <StandingsTable standings={d.teamStandings} highlightId={d.myPlayerId} compact />
-        </Card>
-      )}
 
+      {isOrganizer && d.fixedTeams && !d.finals && <TeamsCard d={d} run={run} busyKey={busyKey} />}
       <div id="players" className="scroll-mt-20">
         <LiveRosterCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />
       </div>
@@ -1581,7 +1597,6 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
         </p>
       )}
       {isOrganizer && d.groupByLevel && <LevelHint players={d.players.filter((p) => p.status !== "dropped" && p.status !== "waitlist")} />}
-      {isOrganizer && d.fixedTeams && <PairingHint d={d} />}
 
       {sections.map((section) => (
       <div key={section.key} className="overflow-x-auto">
@@ -1628,21 +1643,13 @@ function LiveRosterCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                           <PlayerName p={p} onEdit={isOrganizer ? () => setEditing(p.id) : undefined} />
                           {me && <span className="ml-1.5 text-xs font-bold text-royal">you</span>}
                         </p>
-                        {isOrganizer && d.fixedTeams && (
-                          <PartnerSelect
-                            player={p}
-                            players={d.players}
-                            busy={busyKey === `pt-${p.id}`}
-                            onChange={(partnerId) => run(`pt-${p.id}`, () => Api.playerAction(d.id, p.id, "set_partner", { partnerId }))}
-                          />
-                        )}
                         {/* Each fact stays whole; the line wraps between them. */}
                         {/* Only facts worth reading: nothing before a first game, no "playing" for everyone. */}
                         {(() => {
                           const facts = [
                             p.isGuest && "guest",
                             isOrganizer && levelText(p),
-                            !isOrganizer && d.fixedTeams && partnerOf(d, p) && `with ${partnerOf(d, p)!.name}`,
+                            d.fixedTeams && partnerOf(d, p) && `with ${partnerOf(d, p)!.name}`,
                             row.played > 0 && `${row.wins}-${row.losses}${row.ties > 0 ? `-${row.ties}` : ""}`,
                             row.played > 0 && `${perGame(row)} per game`,
                             row.played > 0 && !row.ranked && "too few games to rank",
@@ -1827,6 +1834,7 @@ function CourtBoard({
   const label = (court: number) => `Court ${courtLabel(d.courtLabels, court)}`;
   // The dialogs follow the freshest copy of their game (the page re-polls underneath them).
   const fresh = (m: MatchRow) => d.rounds.flatMap((r) => r.matches).find((x) => x.id === m.id) ?? m;
+  const untilFinals = d.ladderRounds != null && d.teamFinals > 0 && playing.number <= d.ladderRounds ? d.ladderRounds - playing.number : null;
   const swapRound = swapping && d.rounds.find((r) => r.id === swapping.round.id);
   return (
     <div className="space-y-3" data-testid="court-board">
@@ -1834,17 +1842,26 @@ function CourtBoard({
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted">
             Round {playing.number}
-            {est ? (playing.number <= est ? ` of ~${est}` : " · extra time") : ""}
+            {!est ? "" : playing.number > est ? " · extra time" : d.teamFinals > 0 ? ` of ${est}` : ` of ~${est}`}
           </p>
           <h2 className="text-3xl font-black leading-tight tracking-tight text-navy">Courts</h2>
         </div>
-        <p className="mb-1 text-sm font-bold text-muted">
-          {scored} of {playing.matches.length} scored
-        </p>
+        {untilFinals != null ? (
+          <p className="mb-1 text-sm font-bold text-navy" data-testid="until-finals">
+            <Icon name="trophy" className="text-royal" /> {untilFinals > 0 ? `Finals in ${untilFinals} round${untilFinals === 1 ? "" : "s"}` : "Finals after this round"}
+          </p>
+        ) : (
+          <p className="mb-1 text-sm font-bold text-muted">
+            {scored} of {playing.matches.length} scored
+          </p>
+        )}
       </div>
       {isOrganizer && <IdleCourtsNote d={d} inPlay={playing.matches.length} />}
       <div className="grid gap-3 sm:grid-cols-2">
-        {courts.map((c) => (
+        {courts.map((c) =>
+          d.fixedTeams ? (
+            <TeamCourt key={c.court} d={d} c={c} isOrganizer={isOrganizer} onScore={setScoring} onSwap={(m, round) => setSwapping({ m, round })} />
+          ) : (
           <BoardCourt
             key={c.court}
             d={d}
@@ -1856,7 +1873,8 @@ function CourtBoard({
             onSwap={(m, round) => setSwapping({ m, round })}
             live={live}
           />
-        ))}
+          ),
+        )}
       </div>
       {isOrganizer && <SittingOut d={d} run={run} busyKey={busyKey} />}
       {scoring && (
@@ -2225,7 +2243,7 @@ function MyMatchCard({
           </span>
         ) : (
           <span className="text-xs font-bold uppercase tracking-wider text-muted">
-            {round.track === "beginner" ? "Game" : "Round"} {round.number} · your match
+            {round.track === "finals" ? "Finals" : `${round.track === "beginner" ? "Game" : "Round"} ${round.number}`} · your match
           </span>
         )}
         {!(standBy && myMatch.status === "pending") && <MatchStatusBadge m={myMatch} />}
@@ -2268,6 +2286,7 @@ function MyMatchCard({
               </Button>
             ) : (
               <ScoreEntry
+                decider={round.track === "finals"}
                 total={d.pointsPerMatch}
                 teamA={`You + ${nameOf(partner)}`}
                 teamB={teamNames(opponents, nameOf)}
@@ -2325,7 +2344,7 @@ function MyMatchCard({
   );
 }
 
-function RoundHistory({ rounds, nameOf }: { rounds: RoundRow[]; nameOf: (id: string) => string }) {
+function RoundHistory({ rounds, finals = [], nameOf }: { rounds: RoundRow[]; finals?: RoundRow[]; nameOf: (id: string) => string }) {
   const [open, setOpen] = useState(false);
   return (
     <Card>
@@ -2335,9 +2354,9 @@ function RoundHistory({ rounds, nameOf }: { rounds: RoundRow[]; nameOf: (id: str
       </button>
       {open && (
         <div className="mt-3 space-y-4">
-          {[...rounds].reverse().map((r) => (
+          {[...rounds, ...finals].reverse().map((r) => (
             <div key={r.id}>
-              <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted">Round {r.number}</p>
+              <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted">{r.track === "finals" ? "Finals" : `Round ${r.number}`}</p>
               <div className="space-y-1 text-sm">
                 {r.matches.map((m) => (
                   <div key={m.id} className="flex items-center justify-between gap-2">
@@ -2363,6 +2382,7 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
   const { share, copied } = useShare(d);
   const table = d.teamStandings ?? d.standings;
   const podium = table.filter((r) => r.ranked).slice(0, 3);
+  const mine = yourNight(d);
   return (
     <div className="space-y-4">
       {podium.length > 0 && (
@@ -2380,11 +2400,14 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
               <Avatar name={podium[0].name} photo={photoOf(podium[0].playerId)} size="lg" ring />
             )}
           </div>
-          <p className="mt-2 text-2xl font-black text-navy">{podium[0].name}</p>
-          <p className="text-sm text-muted">
-            {podium[0].points} points · {perGame(podium[0])} per game
+          <p className="mt-2 text-2xl font-black text-navy">
+            {podium[0].name}
+            {d.finalPlaces && " win!"}
           </p>
-          {podium.length > 1 && (
+          <p className="text-sm text-muted">
+            {finalScore(d) ?? `${podium[0].points} points · ${perGame(podium[0])} per game`}
+          </p>
+          {podium.length > 1 && !d.finalPlaces && (
             <div className="mt-4 flex justify-center gap-6 text-sm font-semibold text-ink">
               {podium[1] && (
                 <span>
@@ -2412,10 +2435,24 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
           </Button>
         </Card>
       )}
+      {d.finalPlaces && (
+        <Card>
+          <h2 className="text-xl font-black tracking-tight text-navy">Final places</h2>
+          <FinalPlaces places={d.finalPlaces} table={table} />
+        </Card>
+      )}
+      {d.fixedTeams && mine && (
+        <Card>
+          <h2 className="text-xl font-black tracking-tight text-navy">Your night</h2>
+          <p className="mt-1.5 text-help">
+            {mine.games} {mine.games === 1 ? "game" : "games"} together, {mine.wins} {mine.wins === 1 ? "win" : "wins"}.
+          </p>
+        </Card>
+      )}
       <NightPhotos sessionId={d.id} />
       <Card>
         <SectionHeader title={d.beginnerStandings ? "Ladder" : "Standings"} />
-        <StandingsTable standings={table.filter((s) => s.played > 0)} highlightId={d.myPlayerId} />
+        <StandingsTable standings={table.filter((s) => s.played > 0)} highlightId={d.myPlayerId} perGameFirst={d.teamFinals > 0} />
       </Card>
       {d.beginnerStandings && d.beginnerStandings.some((s) => s.played > 0) && (
         <Card>
@@ -2423,7 +2460,7 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
           <StandingsTable standings={d.beginnerStandings.filter((s) => s.played > 0)} highlightId={d.myPlayerId} />
         </Card>
       )}
-      <RoundHistory rounds={d.rounds} nameOf={nameOf} />
+      <RoundHistory rounds={d.rounds} finals={d.finalsRounds} nameOf={nameOf} />
       {isOrganizer && (
         <Button variant="outline" busy={busyKey === "reopen"} onClick={() => run("reopen", () => Api.sessionAction(d.id, "reopen"))}>
           Reopen session

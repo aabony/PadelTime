@@ -138,8 +138,11 @@ const accept = async () => {
   const game = d.rounds[1].matches.find((m) => m.court === 1);
   const resting = [...d.rounds[1].byes].sort().join();
   await org.page.getByRole("button", { name: "Switch players, next game, Court 1" }).click();
-  await sheet.getByRole("button", { name: game.a.map(name).join(" + "), exact: true }).click();
+  await sheet.getByRole("button", { name: name(game.a[0]), exact: true }).click();
   await suggested.waitFor();
+  // Another team instead of a stand-in: listed below, unless it's already the suggestion.
+  const team = sheet.getByRole("button", { name: new RegExp(resting.split(",").map(name).flatMap((x, _, l) => [l.join(" \\+ "), [...l].reverse().join(" \\+ ")]).join("|")) });
+  if (await team.count()) await team.first().click();
   await shot(org.page, "5-team");
   await accept();
   d = await get();

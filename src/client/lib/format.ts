@@ -48,3 +48,13 @@ export function dateParts(ms: number | null): { month: string; day: string; week
     weekday: d.toLocaleDateString(undefined, { weekday: "short" }),
   };
 }
+
+/** "noon on Thursday": when whoever is still alone gets a partner. Null once that has passed. */
+export function matchByText(ms: number | null, now = Date.now()): string | null {
+  if (ms == null || ms <= now) return null;
+  const d = new Date(ms);
+  const time = d.getHours() === 12 && d.getMinutes() === 0 ? "noon" : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const near = ms - now < 6 * 24 * 3600 * 1000;
+  const sameDay = d.toDateString() === new Date(now).toDateString();
+  return `${time} ${sameDay ? "today" : `on ${d.toLocaleDateString(undefined, near ? { weekday: "long" } : { weekday: "short", month: "short", day: "numeric" })}`}`;
+}
