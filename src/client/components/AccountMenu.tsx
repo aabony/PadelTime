@@ -31,6 +31,7 @@ export function AccountMenu({ user }: { user: { name: string; image?: string | n
     ...(page ? [{ to: page.path, icon: "profile" as const, label: "My profile" }] : []),
     { to: `/profile?next=${here}`, icon: "edit", label: "Edit my details" },
     ...(me?.user.isOrganizer ? [{ to: `/app/payout?next=${here}`, icon: "pay" as const, label: "Payment Settings" }] : []),
+    ...(me?.user.isOrganizer ? [{ to: "/app/reminders", icon: "clock" as const, label: "Reminders" }] : []),
     ...(me?.user.isAdmin ? [{ to: "/app/members", icon: "members" as const, label: "Members" }] : []),
   ];
 

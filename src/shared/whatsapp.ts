@@ -14,6 +14,10 @@ export const WA_TEMPLATES = {
   waitlist_spot_open: { label: "Off the waitlist" },
   /** "Hi {{1}}, your spot for {{2}} on {{3}} isn't marked as paid yet. …: {{4}} Thanks!" The link opens the join page, which leads to paying. */
   payment_reminder: { label: "Payment reminder" },
+  /** About the account, not the night: {{1}} first name, {{2}} what's missing. Its button opens /activate. */
+  finish_profile: { label: "Finish your profile" },
+  /** The shorter wording: {{1}} first name only, with the link in the text. Used once Meta has approved it. */
+  finish_profile_short: { label: "Finish your profile" },
 } as const;
 
 export type WaKind = keyof typeof WA_TEMPLATES;
@@ -178,14 +182,6 @@ export function parseClock(v: string | null | undefined): number | null {
   return h < 24 && min < 60 ? h * 60 + min : null;
 }
 
-/** "6 PM", "9:30 AM" for the organizer's card. */
-export function clockText(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
-}
-
 /** The calendar date of an instant in a time zone. */
 function localDate(at: number, timeZone: string): { y: number; m: number; d: number } {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date(at));
@@ -222,6 +218,16 @@ export interface AutoReminderTimes {
   dayBefore: number | null;
   morning: number | null;
   timeZone: string;
+}
+
+/** When a night's automatic reminders go out, for the organizer. Leaves out one that would come too close to the start. */
+export function autoReminderAt(startsAt: number, times: AutoReminderTimes): { kind: AutoReminderKind; at: number }[] {
+  const { y, m, d } = localDate(startsAt, times.timeZone);
+  const prev = new Date(Date.UTC(y, m - 1, d - 1));
+  const out: { kind: AutoReminderKind; at: number }[] = [];
+  if (times.dayBefore != null) out.push({ kind: "reminder_day_before", at: zonedInstant(prev.getUTCFullYear(), prev.getUTCMonth() + 1, prev.getUTCDate(), times.dayBefore, times.timeZone) });
+  if (times.morning != null) out.push({ kind: "reminder_morning", at: zonedInstant(y, m, d, times.morning, times.timeZone) });
+  return out.filter((r) => r.at < startsAt - MORNING_CUTOFF);
 }
 
 /**
@@ -262,33 +268,4 @@ export function dueAutoReminder(
     if (now >= from && now < until) return { kind: "reminder_day_before", since: from };
   }
   return null;
-}
-
-/** "at 6 PM the day before and at 9 AM on the day", for the organizer's card. Null when both are off. */
-export function autoReminderText(times: AutoReminderTimes, hoursBefore = 0): string | null {
-  const parts: string[] = [];
-  if (times.dayBefore != null) parts.push(`at ${clockText(times.dayBefore)} the day before`);
-  if (times.morning != null) parts.push(`at ${clockText(times.morning)} on the day`);
-  if (hoursBefore > 0) parts.push(`${hoursBefore} hour${hoursBefore === 1 ? "" : "s"} before the start`);
-  if (parts.length === 0) return null;
-  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-}
-
-/** What GET /sessions/:id/whatsapp returns to the organizer. */
-export interface WhatsAppSummary {
-  configured: boolean;
-  /** When players get a reminder without anyone pressing a button, e.g. "at 6 PM the day before and at 9 AM on the day". */
-  autoText: string | null;
-  /** Players in with a usable phone who haven't had a game reminder yet. */
-  toRemind: number;
-  /** Players in with no usable phone on their profile. */
-  noPhone: string[];
-  messages: {
-    playerId: string | null;
-    name: string;
-    kind: WaLogKind;
-    status: WaStatus;
-    error: string | null;
-    at: number;
-  }[];
 }

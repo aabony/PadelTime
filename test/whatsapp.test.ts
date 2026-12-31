@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  autoReminderText,
   cleanParam,
   dueAutoReminder,
   dueForAutoReminder,
@@ -296,12 +295,5 @@ describe("day-before and morning-of reminders", () => {
       timeZone: tz,
     });
     expect(autoReminderTimes(env)).toEqual({ dayBefore: null, morning: null, timeZone: tz });
-  });
-
-  it("tells the organizer when they go out", () => {
-    expect(autoReminderText(times)).toBe("at 6 PM the day before and at 9 AM on the day");
-    expect(autoReminderText({ ...times, morning: 9 * 60 + 30, dayBefore: null })).toBe("at 9:30 AM on the day");
-    expect(autoReminderText({ ...times, dayBefore: null, morning: null }, 4)).toBe("4 hours before the start");
-    expect(autoReminderText({ ...times, dayBefore: null, morning: null })).toBeNull();
   });
 });
