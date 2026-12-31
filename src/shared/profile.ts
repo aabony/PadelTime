@@ -171,6 +171,12 @@ export function missingProfileFields(p: StoredProfile): string[] {
   return missing;
 }
 
+/** What an incomplete profile lacks, not counting a name we already have from before the profile form. */
+export function stillMissing(a: StoredProfile & { name: string; email: string }): string[] {
+  const known = namesFromLegacy(a.name, a.email);
+  return missingProfileFields({ ...a, firstName: a.firstName ?? (known.firstName || null), lastName: a.lastName ?? (known.lastName || null) });
+}
+
 /**
  * Where an account is with its profile:
  *  - "done": every required detail is there.

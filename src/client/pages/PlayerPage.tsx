@@ -49,7 +49,7 @@ function PlayerScreen({ p }: { p: Page }) {
       <div className="overflow-hidden bg-royal px-5 pt-6 text-white">
         <div className="mx-auto max-w-lg">
           <div className="flex items-center justify-between gap-3">
-            <div className="inline-flex rounded-full bg-white px-3 py-1.5">
+            <div className="inline-flex rounded-full bg-white px-4 py-1.5">
               <Logo to={p.viewer === "signed-out" ? "/" : "/app"} />
             </div>
             {you && (

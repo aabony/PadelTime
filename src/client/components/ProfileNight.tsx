@@ -35,7 +35,7 @@ export function ProfileNight({
   return (
     <div className="min-h-dvh bg-canvas pb-10">
       <div className="bg-royal px-6 pt-8 text-center text-white">
-        <div className="inline-flex rounded-full bg-white px-3 py-1.5">
+        <div className="inline-flex rounded-full bg-white px-4 py-1.5">
           <Logo to="/" />
         </div>
         <h1 className="mx-auto mt-6 max-w-sm text-[34px] font-black leading-[1.08] tracking-tight">{title}</h1>

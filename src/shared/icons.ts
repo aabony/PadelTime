@@ -21,6 +21,7 @@ export type IconName =
   | "members"
   | "mexicano"
   | "pairs"
+  | "pay"
   | "phone"
   | "pin"
   | "play"

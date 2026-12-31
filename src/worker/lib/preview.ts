@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { shareCards } from "../db/schema";
 import type { DB } from "./detail";
-import { loadPlayers, loadRounds, loadSessionByCode } from "./detail";
-import { computeStandings, computeTeamStandings } from "../../shared/standings";
+import { loadPlayers, loadSessionByCode, loadTracks } from "./detail";
+import { teamTable } from "./finals";
+import { computeStandings } from "../../shared/standings";
 import { whenText } from "../../shared/whatsapp";
 
 // Link previews (WhatsApp, iMessage, Slack…) read the HTML, not the app, so
@@ -58,11 +59,11 @@ export async function previewFor(db: DB, code: string, timeZone = "America/New_Y
   if (!loaded) return null;
   const { session } = loaded;
   const players = await loadPlayers(db, session.id);
-  const rounds = await loadRounds(db, session.id);
-  const standings = (session.fixedTeams ? computeTeamStandings(players, rounds) : computeStandings(players, rounds)).filter((s) => s.ranked);
+  const tracks = await loadTracks(db, session.id);
+  const standings = (session.fixedTeams ? teamTable(session, players, tracks).rows : computeStandings(players, tracks.main)).filter((s) => s.ranked);
   const podium = standings
     .slice(0, 3)
-    .map((s, i) => `${["🥇", "🥈", "🥉"][i]} ${s.name} ${s.points}`)
+    .map((s, i) => `${["🥇", "🥈", "🥉"][i]} ${s.name}${session.teamFinals ? "" : ` ${s.points}`}`)
     .join(" · ");
   const inCount = players.filter((p) => p.status === "confirmed" || p.status === "checked_in").length;
 

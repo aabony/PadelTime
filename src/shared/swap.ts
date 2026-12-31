@@ -101,3 +101,22 @@ export function pickReplacement(o: {
     .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2] || a.i - b.i);
   return ranked[0]?.id ?? null;
 }
+
+/**
+ * Who came on for a player (or either of a team) in a game that's still open,
+ * from the log of swaps ("swap:<off>><on>", newest last by time). Null when
+ * nobody did, or when the one who came on has been swapped off since.
+ */
+export function lastReplacement(
+  log: { matchId: string; action: string; createdAt: number }[],
+  back: string[],
+  open: { id: string; players: string[] }[],
+): { matchId: string; out: string; inn: string } | null {
+  for (const e of [...log].sort((a, b) => b.createdAt - a.createdAt)) {
+    const [, out, inn] = e.action.match(/^swap:(.+)>(.+)$/) ?? [];
+    if (!out || !back.includes(out)) continue;
+    const game = open.find((m) => m.id === e.matchId);
+    return game?.players.includes(inn) ? { matchId: game.id, out, inn } : null;
+  }
+  return null;
+}

@@ -2,10 +2,12 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { matches, scoreAudit, sessionPlayers } from "../db/schema";
 import type { DB, SessionRow } from "../lib/detail";
-import { isGroupOrganizer, loadSession } from "../lib/detail";
+import { loadSession } from "../lib/detail";
 import { clearMatchResults, keepUpNext, writeMatchResults } from "../lib/engine";
+import { rounds } from "../db/schema";
 import { asInt, newId, now } from "../lib/util";
 import type { ApiCtx, AuthedUser } from "./context";
+import { canManage } from "./sessions";
 
 export const matchRoutes = new Hono<ApiCtx>();
 
@@ -29,9 +31,7 @@ async function loadMatchContext(
   const loaded = await loadSession(db, match.sessionId);
   if (!loaded) return null;
   const { session } = loaded;
-  // Admins run every tournament (the same rule as canManage in sessions.ts).
-  const isOrganizer =
-    u.isAdmin || session.createdBy === u.id || (await isGroupOrganizer(db, session.groupId, u.id));
+  const isOrganizer = await canManage(db, session, u);
   const [me] = await db
     .select()
     .from(sessionPlayers)
@@ -84,7 +84,15 @@ matchRoutes.post("/matches/:id/score", async (c) => {
   if (scoreA == null || scoreB == null || scoreA < 0 || scoreB < 0) {
     return c.json({ error: "Scores must be whole numbers" }, 400);
   }
-  if (scoreA + scoreB !== ctx.session.pointsPerMatch) {
+  const [round] = ctx.session.finals && ctx.session.fixedTeams ? await db.select({ track: rounds.track }).from(rounds).where(eq(rounds.id, ctx.match.roundId)).limit(1) : [];
+  const knockout = round?.track === "finals";
+  const total = ctx.session.pointsPerMatch;
+  if (knockout && scoreA === scoreB) {
+    return c.json({ error: `The finals need a winner. Play one more point and enter ${Math.floor(total / 2) + 1} to ${Math.floor(total / 2)}.` }, 400);
+  }
+  // One more point decides a finals game that ends level.
+  const decided = knockout && scoreA + scoreB === total + 1 && Math.abs(scoreA - scoreB) === 1;
+  if (scoreA + scoreB !== total && !decided) {
     return c.json({ error: `Scores must add up to ${ctx.session.pointsPerMatch}` }, 400);
   }
 

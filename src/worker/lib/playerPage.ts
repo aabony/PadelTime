@@ -6,7 +6,8 @@ import { addUp, isUpcoming, onNight, pageCodeFrom, pageNames, pagePath } from ".
 import type { PastNight, PlayerPage, UpcomingNight } from "../../shared/playerPage";
 import { isProfileComplete } from "../../shared/profile";
 import { beginnerCourtOf } from "../../shared/formats/pools";
-import { computeStandings, computeTeamStandings } from "../../shared/standings";
+import { teamTable } from "./finals";
+import { computeStandings } from "../../shared/standings";
 import type { PlayerRow } from "../../shared/types";
 import { gameSessions, playerResults, sessionPlayers, user } from "../db/schema";
 import type { AuthedUser } from "../routes/context";
@@ -42,7 +43,7 @@ function placeOf(session: SessionRow, players: PlayerRow[], tracks: Tracks, play
   const all = [...tracks.main, ...tracks.beginner];
   const split = splitTables(session, players) ? poolStandings(players, all, beginnerCourtOf(session)) : null;
   const tables = session.fixedTeams
-    ? [{ table: "teams" as const, rows: computeTeamStandings(players, tracks.main) }]
+    ? [{ table: "teams" as const, rows: teamTable(session, players, tracks).rows }]
     : [
         { table: "all" as const, rows: split ? split.ladder : computeStandings(players, tracks.main) },
         ...(split ? [{ table: "beginner" as const, rows: split.beginner }] : []),
@@ -109,7 +110,7 @@ export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser | 
       wins: Number(s.wins),
       losses: Number(s.losses),
       ties: Number(s.ties),
-      place: placeOf(session, rosters.get(session.id) ?? [], tracks.get(session.id) ?? { main: [], beginner: [] }, playerId),
+      place: placeOf(session, rosters.get(session.id) ?? [], tracks.get(session.id) ?? { main: [], beginner: [], finals: [], fun: [] }, playerId),
       code: linkTo(session),
     }))
     .sort((a, b) => b.startsAt - a.startsAt);

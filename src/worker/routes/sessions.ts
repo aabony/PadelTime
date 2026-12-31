@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { gameSessions, groupMembers, matches, rounds, scoreAudit, sessionPlayers, user } from "../db/schema";
 import type { DB, SessionRow } from "../lib/detail";
-import { buildDetail, isGroupMember, isGroupOrganizer, loadRounds, loadSession, loadTracks } from "../lib/detail";
+import { buildDetail, isGroupMember, isGroupOrganizer, loadPlayers, loadRounds, loadSession, loadTracks } from "../lib/detail";
 import { beginnerCourtActive, dropUnplayedUpNext, dropUnscoredBeginnerGame, generateNextRound, keepBeginnerGame, keepUpNext, redealUpNext, refillAfterCourtChange } from "../lib/engine";
 import { getFormat } from "../../shared/formats/registry";
 import { beginnerCourtOf } from "../../shared/formats/pools";
@@ -12,13 +12,17 @@ import { newbieSpotsLeft, normalizeNewbieCap, promotable } from "../../shared/ne
 import { parseGender } from "../../shared/genders";
 import { BEGINNER, NEWBIE, isNewbie, normalizeLevel, parseLevel } from "../../shared/levels";
 import { TEST_BATCH, TEST_PLAYERS, nextTestPlayers } from "../../shared/testPlayers";
-import { pickReplacement, swapInRound, swapTeamsInRound, waitingToStart } from "../../shared/swap";
+import { lastReplacement, pickReplacement, swapInRound, swapTeamsInRound, waitingToStart } from "../../shared/swap";
 import type { RoundRow } from "../../shared/types";
 import { asInt, newId, now, trimmed } from "../lib/util";
 import { inBackground } from "./context";
 import type { ApiCtx, AuthedUser } from "./context";
 import { emailAboutNight } from "../lib/nightEmails";
 import { notifyOffWaitlist, timeZoneOf } from "../lib/whatsapp";
+import { startFinals, stopFinals } from "../lib/finals";
+import { emailPartners, leaveTeams, loadRoster, makeTeams } from "../lib/teams";
+import { normalizeTeamFinals, promotableTeams } from "../../shared/teamNight";
+import { sidesAfter } from "./partners";
 import { deleteNightPhotos } from "../lib/nightPhotos";
 import { deletePayments, movePayment, myPayment } from "../lib/payments";
 import { normalizePrices } from "../../shared/payments";
@@ -27,8 +31,10 @@ export const sessionRoutes = new Hono<ApiCtx>();
 
 export async function canManage(db: DB, session: SessionRow, u: AuthedUser | null): Promise<boolean> {
   if (!u) return false;
-  // Admins run every tournament; crew organizers (hidden today) keep theirs.
-  return u.isAdmin || session.createdBy === u.id || (await isGroupOrganizer(db, session.groupId, u.id));
+  // Admins run every night; an organizer runs the ones they created. Someone who
+  // is no longer an organizer loses theirs too (an admin can still run them).
+  if (u.isAdmin) return true;
+  return u.isOrganizer && (session.createdBy === u.id || (await isGroupOrganizer(db, session.groupId, u.id)));
 }
 
 /** Fill freed confirmed spots from the waitlist, oldest joiners first, and tell them on WhatsApp and by email (in the background). */
@@ -39,6 +45,13 @@ async function promoteWaitlist(c: Context<ApiCtx>, db: DB, session: SessionRow):
     .where(eq(sessionPlayers.sessionId, session.id));
   // A waitlisted newbie only comes in while a newbie place is open (the cap).
   const promoted: string[] = [];
+  if (session.fixedTeams) {
+    // A pair goes in together, or keeps its place while a single spot goes to someone alone.
+    const { ids, splits } = promotableTeams(players, session.maxPlayers);
+    if (splits.length > 0) await leaveTeams(db, players, splits, { names: new Map((await loadPlayers(db, session.id)).map((p) => [p.id, p.name])) });
+    if (ids.length > 0) await db.update(sessionPlayers).set({ status: "confirmed" }).where(inArray(sessionPlayers.id, ids));
+    return tellOffWaitlist(c, session.id, ids);
+  }
   for (const p of promotable(players, session.maxPlayers, newbieSpotsLeft(session, players))) {
     await db.update(sessionPlayers).set({ status: "confirmed" }).where(eq(sessionPlayers.id, p.id));
     promoted.push(p.id);
@@ -70,7 +83,7 @@ sessionRoutes.get("/sessions/:id", async (c) => {
     !!asPlayer || (await isGroupMember(db, session.groupId, u.id)) || (await canManage(db, session, u));
   if (!allowed) return c.json({ error: "You don't have access to this session" }, 403);
 
-  const detail = await buildDetail(db, session, groupName, u.id, groupIsPersonal, u.isAdmin);
+  const detail = await buildDetail(db, session, groupName, u.id, groupIsPersonal, u.isAdmin, await canManage(db, session, u));
   return c.json({ ...detail, myPayment: await myPayment(db, session, detail.players.find((p) => p.id === detail.myPlayerId), timeZoneOf(c.env)) });
 });
 
@@ -146,6 +159,9 @@ sessionRoutes.patch("/sessions/:id", async (c) => {
   // Teams can be kept together (or not) from the next round on: team standings
   // count each pair's games together, individual standings every game.
   if (teamsChange) patch.fixedTeams = body.fixedTeams;
+  // How many teams play the finals: until they start.
+  if ("teamFinals" in body && !(session.finals && session.fixedTeams)) patch.teamFinals = normalizeTeamFinals(body.teamFinals);
+  if (teamsChange && session.finals) return c.json({ error: "Stop the finals first" }, 400);
   if (Object.keys(patch).length === 0) return c.json({ ok: true });
   patch.updatedAt = now();
   await db.update(gameSessions).set(patch).where(eq(gameSessions.id, session.id));
@@ -225,8 +241,16 @@ sessionRoutes.post("/sessions/:id/status", async (c) => {
     case "finals_on":
     case "finals_off": {
       if (session.status !== "active") return c.json({ error: "Session isn't live" }, 400);
-      if (session.fixedTeams) return c.json({ error: "Finals aren't available with Keep teams together" }, 400);
       const finals = action === "finals_on";
+      if (session.fixedTeams) {
+        if (finals) {
+          const error = await startFinals(db, session);
+          return error ? c.json({ error }, 400) : c.json({ ok: true });
+        }
+        await stopFinals(db, session);
+        await keepUpNext(db, { ...session, finals: false });
+        return c.json({ ok: true });
+      }
       if (finals === session.finals) return c.json({ ok: true });
       await db.update(gameSessions).set({ finals, updatedAt: now() }).where(eq(gameSessions.id, session.id));
       const dealt = await loadRounds(db, session.id);
@@ -417,15 +441,15 @@ sessionRoutes.post("/sessions/:id/test-players", async (c) => {
   return c.json({ ok: true, added: rows.length });
 });
 
-/** Clears the fixed-partner links of these players, on both sides. */
-const unpairQuery = (db: DB, sessionId: string, ids: string[]) =>
-  db
-    .update(sessionPlayers)
-    .set({ partnerId: null })
-    .where(and(eq(sessionPlayers.sessionId, sessionId), or(inArray(sessionPlayers.id, ids), inArray(sessionPlayers.partnerId, ids))));
-
-async function unpair(db: DB, sessionId: string, ids: string[]): Promise<void> {
-  if (ids.length > 0) await unpairQuery(db, sessionId, ids);
+/** These players are out of their teams; before the night, whoever that leaves alone hears about it. */
+async function leaveTheirTeams(c: Context<ApiCtx>, session: SessionRow, ids: string[]): Promise<void> {
+  const db = c.get("db");
+  const started = !["draft", "open"].includes(session.status);
+  const names = new Map((await loadPlayers(db, session.id)).map((p) => [p.id, p.name]));
+  const { left, asking } = await leaveTeams(db, await loadRoster(db, session.id), ids, { keep: started, names });
+  if (!session.fixedTeams || started) return;
+  inBackground(c, emailPartners(c.env, db, session.id, "partner_left", left, () => ids[0]));
+  inBackground(c, emailPartners(c.env, db, session.id, "partner_no", asking, () => ids[0]));
 }
 
 /**
@@ -565,7 +589,7 @@ sessionRoutes.patch("/sessions/:id/players/:pid", async (c) => {
         )
         .limit(1);
       const satOut = (await loadRounds(db, session.id)).some((r) => r.byes.includes(player.id));
-      await unpair(db, session.id, [player.id]); // their partner is paired again next round
+      await leaveTheirTeams(c, session, [player.id]); // their partner is paired again next round
       if (played || satOut) {
         await db
           .update(sessionPlayers)
@@ -607,17 +631,9 @@ sessionRoutes.patch("/sessions/:id/players/:pid", async (c) => {
         if (!partner) return c.json({ error: "Player not found" }, 404);
         if (partner.status === "dropped") return c.json({ error: "That player has left" }, 400);
       }
-      // One batch (one transaction), so two quick changes can't leave a one-sided link.
-      const clear = unpairQuery(db, session.id, partner ? [player.id, partner.id] : [player.id]);
-      if (partner) {
-        await db.batch([
-          clear,
-          db.update(sessionPlayers).set({ partnerId: partner.id }).where(eq(sessionPlayers.id, player.id)),
-          db.update(sessionPlayers).set({ partnerId: player.id }).where(eq(sessionPlayers.id, partner.id)),
-        ]);
-      } else {
-        await clear;
-      }
+      const roster = await loadRoster(db, session.id);
+      if (partner) await makeTeams(db, roster, [[player.id, partner.id]], new Map((await loadPlayers(db, session.id)).map((p) => [p.id, p.name])));
+      else await leaveTeams(db, roster, [player.id], { quiet: true });
       break;
     }
     case "set_level": {
@@ -783,7 +799,7 @@ sessionRoutes.post("/sessions/:id/leave", async (c) => {
     .update(sessionPlayers)
     .set({ status: "dropped", checkedInAt: null })
     .where(eq(sessionPlayers.id, me.id));
-  await unpair(db, session.id, [me.id]);
+  await leaveTheirTeams(c, session, [me.id]);
   await promoteWaitlist(c, db, session);
   return c.json({ ok: true });
 });
@@ -905,12 +921,19 @@ sessionRoutes.post("/sessions/:id/rounds/:roundId/swap", async (c) => {
   if ("error" in result) return c.json({ error: result.error }, 400);
   for (const m of result.matches) {
     const [a1, a2, b1, b2] = m.slots;
-    await db.update(matches).set({ a1, a2, b1, b2 }).where(eq(matches.id, m.id));
+    const sides = session.fixedTeams ? sidesAfter(roster, latest.matches.find((x) => x.id === m.id)!, m.slots) : {};
+    await db.update(matches).set({ a1, a2, b1, b2, ...sides }).where(eq(matches.id, m.id));
   }
   await db
     .update(rounds)
     .set({ byesJson: JSON.stringify(result.byes) })
     .where(eq(rounds.id, latest.id));
+  // Off this round altogether (not traded to another court): they're sitting it out, so a
+  // reshuffle or the next suggestion doesn't put them straight back. Whoever came on is here.
+  const onCourt = new Set(latest.matches.flatMap((m) => result.matches.find((x) => x.id === m.id)?.slots ?? [...m.a, ...m.b]));
+  const outs = (session.fixedTeams ? [out, teammate(out)] : [out]).filter((id): id is string => !!id && !onCourt.has(id));
+  if (outs.length > 0) await db.update(sessionPlayers).set({ awayRound: latest.number }).where(inArray(sessionPlayers.id, outs));
+  await db.update(sessionPlayers).set({ awayRound: null }).where(inArray(sessionPlayers.id, ins as string[]));
   // Keep a record of every swap (who went off, who came on), so a night can be
   // replayed afterwards: what the dealer dealt versus what was actually played.
   const ts = Date.now();
@@ -929,6 +952,66 @@ sessionRoutes.post("/sessions/:id/rounds/:roundId/swap", async (c) => {
   return c.json({ ok: true });
 });
 
+/**
+ * Someone who was sitting a round out is back. If the game they came off hasn't
+ * started and whoever came on for them is still in it, they get their place
+ * back; otherwise they're simply free to come on again.
+ */
+sessionRoutes.post("/sessions/:id/players/:pid/back", async (c) => {
+  const u = c.get("user");
+  if (!u) return c.json({ error: "Sign in required" }, 401);
+  const db = c.get("db");
+  const loaded = await loadSession(db, c.req.param("id"));
+  if (!loaded) return c.json({ error: "Session not found" }, 404);
+  const { session } = loaded;
+  if (!(await canManage(db, session, u))) return c.json({ error: "Organizers only" }, 403);
+  if (session.status !== "active") return c.json({ error: "Session isn't live" }, 400);
+  const roster = await db.select().from(sessionPlayers).where(eq(sessionPlayers.sessionId, session.id));
+  const me = roster.find((p) => p.id === c.req.param("pid"));
+  if (!me) return c.json({ error: "Player not found" }, 404);
+  const all = await loadRounds(db, session.id);
+  const upNext = all[all.length - 1];
+  const playing = all[all.length - 2];
+  const pair = session.fixedTeams ? roster.find((p) => p.id === me.partnerId && p.awayRound === me.awayRound) : undefined;
+  const back = pair ? [me.id, pair.id] : [me.id];
+  await db.update(sessionPlayers).set({ awayRound: null }).where(inArray(sessionPlayers.id, back));
+
+  // Their game can only be given back while it waits: it's in the round on deck and can't have started.
+  if (!playing || playing.complete || upNext.number !== me.awayRound || !back.every((id) => upNext.byes.includes(id))) return c.json({ ok: true, returned: false });
+  const log = await db.select().from(scoreAudit).where(eq(scoreAudit.sessionId, session.id));
+  const live = playing.matches.map((m) => ({ court: m.court, players: [...m.a, ...m.b], finished: m.status === "confirmed" }));
+  const open = upNext.matches.filter((m) => m.scoreA == null && m.status === "pending" && waitingToStart(live, { court: m.court, players: [...m.a, ...m.b] }));
+  const swap = lastReplacement(log, back, open.map((m) => ({ id: m.id, players: [...m.a, ...m.b] })));
+  if (!swap) return c.json({ ok: true, returned: false });
+  const slots = open.map((m) => ({ id: m.id, slots: [m.a[0], m.a[1], m.b[0], m.b[1]] as [string, string, string, string], scored: false }));
+  let result;
+  if (pair) {
+    const game = open.find((m) => m.id === swap.matchId)!;
+    const side = game.a.includes(swap.inn) ? game.a : game.b;
+    result = swapTeamsInRound(slots, upNext.byes, side, [me.id, pair.id]);
+  } else {
+    result = swapInRound(slots, upNext.byes, swap.inn, swap.out);
+  }
+  if ("error" in result) return c.json({ ok: true, returned: false });
+  for (const m of result.matches) {
+    const [a1, a2, b1, b2] = m.slots;
+    const sides = session.fixedTeams ? sidesAfter(roster, open.find((x) => x.id === m.id)!, m.slots) : {};
+    await db.update(matches).set({ a1, a2, b1, b2, ...sides }).where(eq(matches.id, m.id));
+  }
+  await db.update(rounds).set({ byesJson: JSON.stringify(result.byes) }).where(eq(rounds.id, upNext.id));
+  await db.insert(scoreAudit).values({
+    id: newId(),
+    sessionId: session.id,
+    matchId: swap.matchId,
+    actorUserId: u.id,
+    action: `swap:${swap.inn}>${swap.out}`,
+    scoreA: null,
+    scoreB: null,
+    createdAt: now(),
+  });
+  return c.json({ ok: true, returned: true });
+});
+
 sessionRoutes.delete("/sessions/:id/rounds/:roundId", async (c) => {
   const u = c.get("user");
   if (!u) return c.json({ error: "Sign in required" }, 401);
@@ -945,7 +1028,7 @@ sessionRoutes.delete("/sessions/:id/rounds/:roundId", async (c) => {
     .orderBy(rounds.number);
   // Each sequence undoes from its own end: the latest main round, or the beginner court's latest game.
   const target = roundRows.find((r) => r.id === c.req.param("roundId"));
-  const sameTrack = roundRows.filter((r) => (r.track === "beginner") === (target?.track === "beginner"));
+  const sameTrack = roundRows.filter((r) => (r.track ?? "main") === (target?.track ?? "main"));
   const latest = sameTrack[sameTrack.length - 1];
   if (!target || !latest || latest.id !== target.id) {
     return c.json({ error: "Only the latest round can be undone" }, 400);

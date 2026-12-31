@@ -13,6 +13,7 @@ const user = (over: Partial<UserInfo> = {}): UserInfo => ({
   emailVerified: true,
   phoneVerified: true,
   photo: null,
+  isOrganizer: false,
   isAdmin: false,
   profileComplete: false,
   asked: [],

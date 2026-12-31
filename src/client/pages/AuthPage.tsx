@@ -15,7 +15,7 @@ import { safeNext } from "./ProfilePage";
 // Accounts are created on
 // the first code; a new player then fills in their profile (/profile) before
 // landing where they were headed. /login, /register and /admin share this
-// screen — "admin" additionally checks the account may run tournaments.
+// screen — "admin" additionally checks the account is an organizer.
 
 export type AuthMode = "login" | "register" | "admin";
 
@@ -24,7 +24,7 @@ type Via = "phone" | "email";
 const COPY: Record<AuthMode, { title: string; foot: string }> = {
   register: { title: "Sign up", foot: "Already signed up? Use the same number or email." },
   login: { title: "Sign in", foot: "New here? This also creates your account." },
-  admin: { title: "Admin sign in", foot: "Just here to play?" },
+  admin: { title: "Organizer sign in", foot: "Just here to play?" },
 };
 
 
@@ -126,7 +126,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     }
     try {
       const me = await Api.me();
-      if (mode === "admin" && !me.user.isAdmin) {
+      if (mode === "admin" && !me.user.isOrganizer) {
         setBusy(false);
         verifying.current = false;
         setStep("notAdmin");
@@ -276,10 +276,10 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
         {step === "notAdmin" && (
           <Card>
-            <h1 className="mb-1 text-xl font-black text-navy">This account can't run tournaments</h1>
+            <h1 className="mb-1 text-xl font-black text-navy">This account isn't an organizer yet</h1>
             <p className="mb-5 text-sm text-help">
-              You're signed in as <span className="font-bold text-navy">{who}</span>, but that account isn't on the admin
-              list. You can still join tournaments as a player.
+              You're signed in as <span className="font-bold text-navy">{who}</span>, but that account is a
+              player. A BH Padel admin can make you an organizer. You can still join nights and play.
             </p>
             <Button className="w-full" size="lg" onClick={() => enter("/app")}>
               Go to my tournaments

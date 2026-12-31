@@ -3,6 +3,7 @@ import type { CrowdFace, StandbyRow } from "./crowd";
 import type { ActivateQuestion } from "./activate";
 import type { StoredProfile } from "./profile";
 import type { ProfileExtras } from "./profileExtras";
+import type { FinalPlace, TeamFinals } from "./teamNight";
 import type { MyPayment, NightPrices, PaymentStatus } from "./payments";
 
 export type SessionStatus = "draft" | "open" | "checkin" | "active" | "complete" | "cancelled";
@@ -22,7 +23,9 @@ export interface UserInfo extends StoredProfile, ProfileExtras {
   phoneVerified: boolean;
   /** Address of their profile photo, or null. */
   photo: string | null;
-  /** May create and run tournaments. */
+  /** May create nights and run their own (src/shared/roles.ts). Always true for an admin. */
+  isOrganizer: boolean;
+  /** Runs every night and manages members. */
   isAdmin: boolean;
   /** Every required profile field is filled in (src/shared/profile.ts). */
   profileComplete: boolean;
@@ -57,9 +60,14 @@ export interface SessionSummary {
   courtLabels: string | null;
   beginnerCourt: boolean;
   competitiveSitouts: boolean;
+  fixedTeams: boolean;
+  groupByLevel: boolean;
+  teamFinals: TeamFinals;
   inviteCode: string;
   confirmedCount: number;
   winnerName?: string | null;
+  /** Where the person asking stands on this night; null when they never signed up. */
+  myStatus: PlayerStatus | null;
 }
 
 export interface MeResponse {
@@ -100,6 +108,16 @@ export interface PlayerRow {
   partnerId: string | null;
   /** Organizer-tagged newbie: plays the beginner court. Only ever sent to the organizer. */
   newbie: boolean;
+  /** The round they're sitting out by choice, back in for the one after. Only ever sent to the organizer. */
+  awayRound?: number | null;
+  /** Team nights: who they've asked to be their partner. Sent to the organizer and to themselves. */
+  askedId: string | null;
+  /** Team nights: the odd one out, first in when someone is missing. Sent to the organizer and to themselves. */
+  sub: boolean;
+  /** The team whose points they carry on, when a player in it was replaced (a team row's id in the standings). */
+  teamKey: string | null;
+  /** They still owe for the night. Only ever sent to the organizer. */
+  owes?: boolean;
   /** From the player's profile, organizer only (null for guests and for everyone else's view). */
   playtomicLevel: number | null;
   phone: string | null;
@@ -119,6 +137,11 @@ export interface MatchRow {
   submittedBy: string | null; // session_player id
   /** When the score became final (ms). Lets the court board tell a court that has just come free. */
   confirmedAt?: number | null;
+  /** Team nights: the team this side plays for, when it isn't simply its two players. */
+  teamA?: string | null;
+  teamB?: string | null;
+  /** Filling in for this game only: it counts for the team, not for them. */
+  fillIns?: string[];
 }
 
 export interface RoundRow {
@@ -132,9 +155,10 @@ export interface RoundRow {
   /**
    * Which sequence the round belongs to: the tournament's main rounds, or the
    * beginner court's own games (numbered 1, 2, 3… on their own). Absent or
-   * null on rounds dealt before the two were separate.
+   * null on rounds dealt before the two were separate. On a team night the
+   * finals, and the games for fun next to them, are sequences of their own too.
    */
-  track?: "main" | "beginner" | null;
+  track?: "main" | "beginner" | "finals" | "fun" | null;
 }
 
 export interface StandingRow {
@@ -152,6 +176,8 @@ export interface StandingRow {
   ranked: boolean;
   /** Team rows (keep teams together): the two players' ids; playerId is then the team key. */
   members?: string[];
+  /** Team rows: "Sam's sub: Josh", when someone was replaced and the team kept its points. */
+  subNote?: string;
 }
 
 /** Prices are only sent to the organizer (null for everyone else, and on a free night). */
@@ -193,6 +219,15 @@ export interface SessionDetail extends NightPrices {
   competitiveAfterRound: number;
   /** Finals are on: each round goes to the top of the table and everyone else sits. */
   finals: boolean;
+  /** Team nights: how many teams play the finals after the ladder rounds (0 = none). `finals` says they've started. */
+  teamFinals: TeamFinals;
+  /** Ladder rounds before the finals; null without finals or court time. */
+  ladderRounds: number | null;
+  /** The finals' own rounds, and the games for fun on the other courts. */
+  finalsRounds: RoundRow[];
+  funRounds: RoundRow[];
+  /** Who finished where, once the final has a score. */
+  finalPlaces: FinalPlace[] | null;
   /** The beginner court is running tonight (toggle on, newbies checked in, enough players). */
   poolsActive: boolean;
   /** What the viewer owes for a night with a price; null on a free night, on the waitlist, or off the roster. */
@@ -248,6 +283,8 @@ export interface JoinInfo {
   fixedTeams: boolean;
   /** Your fixed partner's name, if you have one. */
   myPartner: string | null;
+  /** Finding a partner: null when the night doesn't keep teams together. */
+  team: TeamInfo | null;
   /** The beginner court is on (newbies the organizer tags play the first court among themselves). */
   beginnerCourt: boolean;
   /** Newbie places still open; null when there's no cap. 0 = a Newbie signing up now goes on the waitlist. */
@@ -266,6 +303,43 @@ export interface JoinInfo {
   standby: StandbyRow[] | null;
 }
 
+/** Someone to play with, as the night's own people see them. */
+export interface TeamFace extends CrowdFace {
+  id: string;
+}
+
+export interface TeamInfo {
+  finals: TeamFinals;
+  /** Games each team gets before the finals, if the court time says ("3", "2–3"). */
+  gamesEach: string | null;
+  /** Teams with both players in. */
+  teams: number;
+  /** When whoever is still alone gets matched (ms); null with no date set. */
+  matchBy: number | null;
+  /** The partner link this page was opened with: who sent it, and whether they still need a partner. Null without one. */
+  invite: { name: string; photo: string | null; open: boolean; mine: boolean } | null;
+  /** The rest is for someone on the night. */
+  me: {
+    /** For my own partner link. */
+    code: string;
+    name: string;
+    photo: string | null;
+    partner: (TeamFace & { waiting: boolean }) | null;
+    /** Who I've asked, waiting for an answer. */
+    asked: TeamFace | null;
+    askedMe: TeamFace[];
+    /** Others without a partner, to ask. */
+    looking: TeamFace[];
+    /** My partner left, or the one I asked can't. */
+    news: { kind: "left" | "declined"; name: string } | null;
+    matchMe: boolean;
+    sub: boolean;
+    soloOk: boolean;
+    /** My team's place on the waitlist, counting a pair as one. */
+    place: number | null;
+  } | null;
+}
+
 // Read-only public board (TV / court display) payload.
 export interface ResultsData {
   name: string;
@@ -279,6 +353,9 @@ export interface ResultsData {
   standings: StandingRow[];
   /** One row per team when the session keeps teams together. */
   teamStandings?: StandingRow[];
+  teamFinals: TeamFinals;
+  finalsRounds: RoundRow[];
+  finalPlaces: FinalPlace[] | null;
   /** The beginner court's table when the session had one. */
   beginnerStandings?: StandingRow[];
 }

@@ -1,4 +1,4 @@
-// Paying for a night: prices, the payment note, and the link that opens Venmo.
+// Paying for a night: prices, the payment note, and the links that open Venmo and Zelle.
 //
 // Money never touches the app. Players pay the organizer directly, then mark
 // their payment sent; the organizer confirms it once the money has arrived.
@@ -156,6 +156,18 @@ export function venmoLink(username: string, cents: number, note: string): string
   return `https://venmo.com/${enc(username)}?txn=pay&audience=private&amount=${dollars(cents)}&note=${enc(note)}`;
 }
 
+/**
+ * What a Zelle QR code holds, which is a link: it opens Zelle's "Find your bank" page, and from there the player's own
+ * bank app with the organizer filled in. It can't carry an amount or a memo. Zelle uses US numbers without the +1.
+ */
+export function zelleLink(p: PayoutDetails): string | null {
+  const token = p.zellePhone?.startsWith("+1") ? p.zellePhone.slice(2) : p.zelleEmail;
+  if (!token) return null;
+  const json = JSON.stringify({ action: "payment", token, name: p.zelleName ?? "" });
+  const data = btoa(String.fromCharCode(...new TextEncoder().encode(json)));
+  return `https://enroll.zellepay.com/qr-codes?data=${enc(data)}`;
+}
+
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
 /** Payout details as typed ("@name", a pasted profile link) into what the link and the bank need. Blank fields are allowed. */
@@ -166,6 +178,7 @@ export function validatePayout(body: Record<string, unknown>): { ok: true; payou
   if (zelleEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(zelleEmail) || zelleEmail.length > 120)) return { ok: false, error: "That Zelle email doesn't look right." };
   const zellePhone = text(body.zellePhone) ? normalizePhone(text(body.zellePhone)) : "";
   if (text(body.zellePhone) && !isValidPhone(zellePhone)) return { ok: false, error: "That Zelle phone number doesn't look right." };
+  if (zellePhone && !zellePhone.startsWith("+1")) return { ok: false, error: "Zelle only works with US phone numbers." };
   return {
     ok: true,
     payout: {

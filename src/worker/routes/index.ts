@@ -14,6 +14,7 @@ import { photoRoutes } from "./photos";
 import { claimRoutes } from "./claims";
 import { groupRoutes } from "./groups";
 import { nightPhotoRoutes } from "./nightPhotos";
+import { partnerRoutes } from "./partners";
 import { matchRoutes } from "./matches";
 import { paymentRoutes } from "./payments";
 import { playerRoutes } from "./players";
@@ -36,6 +37,7 @@ api.use("*", async (c, next) => {
     // flag are read from D1 so a just-saved profile is seen straight away.
     const [row] = await db.select().from(schema.user).where(eq(schema.user.id, s.user.id)).limit(1);
     if (row) {
+      const isAdmin = row.isAdmin || isAdminEmail(c.env.ADMIN_EMAILS, row.email);
       user = {
         id: row.id,
         name: row.name,
@@ -43,7 +45,8 @@ api.use("*", async (c, next) => {
         emailVerified: row.emailVerified,
         phoneVerified: row.phoneVerified,
         photo: ownPhoto(row.image),
-        isAdmin: row.isAdmin || isAdminEmail(c.env.ADMIN_EMAILS, row.email),
+        isOrganizer: isAdmin || row.isOrganizer,
+        isAdmin,
         firstName: row.firstName,
         lastName: row.lastName,
         phone: row.phone,
@@ -69,6 +72,7 @@ api.route("/", adminRoutes);
 api.route("/", photoRoutes);
 api.route("/", nightPhotoRoutes);
 api.route("/", sessionRoutes);
+api.route("/", partnerRoutes);
 api.route("/", matchRoutes);
 api.route("/", publicRoutes);
 api.route("/", claimRoutes);
