@@ -135,10 +135,13 @@ ok("a made-up link leads nowhere", (await nobody.api("GET", "/players/noa-000000
 
 // --- Screens --------------------------------------------------------------
 await noa.page.goto(`${BASE}/app`);
-await noa.page.getByRole("link", { name: "See and share my player page" }).waitFor();
+await noa.page.getByRole("heading", { name: /Hey/ }).waitFor();
 await shot(noa.page, "home");
 if (await noa.page.getByRole("dialog").count()) await noa.page.goto(BASE + path);
-else await noa.page.getByRole("link", { name: "See and share my player page" }).click();
+else {
+  await noa.page.getByRole("button", { name: "Menu" }).click();
+  await noa.page.getByRole("menuitem", { name: "My player page" }).click();
+}
 await noa.page.getByRole("button", { name: "Share my page" }).waitFor();
 await shot(noa.page, "own");
 await nobody.page.goto(BASE + path);

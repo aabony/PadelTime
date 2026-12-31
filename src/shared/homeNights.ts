@@ -35,3 +35,22 @@ export function homeNights<T extends HomeNight>(nights: T[], runs: (n: T) => boo
     past: nights.filter((n) => n.status === "complete").sort((a, b) => (b.startsAt ?? 0) - (a.startsAt ?? 0)),
   };
 }
+
+/** The one night at the top of the home screen: the first they're in or run, or else the first they could join. */
+export function headlineNight<T extends HomeNight>(upNext: T[], canJoin: T[], now: number): T | null {
+  const live = (n: T) => !forgotten(n, now);
+  return upNext.find((n) => n.status === "active" && live(n)) ?? upNext.find(live) ?? canJoin[0] ?? null;
+}
+
+/** "Tonight", "Tomorrow", "In 5 days": how far off a night is, by calendar day. Null when it has no date or is in the past. */
+export function howSoon(startsAt: number | null, now: number): string | null {
+  if (startsAt == null) return null;
+  const day = (ms: number) => {
+    const d = new Date(ms);
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
+  };
+  const days = day(startsAt) - day(now);
+  if (days < 0) return null;
+  if (days === 0) return new Date(startsAt).getHours() >= 17 ? "Tonight" : "Today";
+  return days === 1 ? "Tomorrow" : `In ${days} days`;
+}
