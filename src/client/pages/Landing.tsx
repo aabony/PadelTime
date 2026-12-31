@@ -84,7 +84,7 @@ export function Landing() {
         </ul>
         <div className="mt-8 rounded-3xl bg-navy px-6 py-9 text-center md:mt-12 md:py-14">
           <p className="text-balance text-[34px] font-black leading-[1.08] tracking-tight text-white sm:text-5xl">
-            Compete to win prizes and <span className="text-lime">break hearts</span>
+            Compete to win and <span className="text-lime">break hearts</span>
           </p>
           <Link
             to="/register"
