@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { authClient } from "../lib/auth";
+import { authClient, sendPhoneCode } from "../lib/auth";
+import { SMS_INSTEAD, SendCodeButtons, sentWhere } from "../components/CodeChoice";
+import type { CodeVia } from "../../shared/phone";
 import { Api, ApiError, withTimeout } from "../lib/api";
 import { BigInput } from "../components/bigForm";
 import { Button, Card, ErrorNote, cls } from "../components/ui";
@@ -32,6 +34,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const [step, setStep] = useState<"start" | "code" | "notAdmin">("start");
   // The mobile number comes first (the organizer needs it anyway); email is one tap away.
   const [via, setVia] = useState<Via>("phone");
+  const [codeVia, setCodeVia] = useState<CodeVia>("whatsapp");
   const [email, setEmail] = useState("");
   const [phoneEntry, setPhoneEntry] = useState("");
   const phone = normalizePhone(phoneEntry);
@@ -63,7 +66,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   // Who the code went to, for reading: "+1 (512) 555-0123" or the email.
   const who = via === "phone" ? formatPhone(phone) : email.trim();
 
-  const sendCode = async () => {
+  const sendCode = async (by: CodeVia = codeVia) => {
     if (via === "email" ? !email.trim() : !phone) {
       setError(via === "email" ? "Enter your email" : "Enter your mobile number");
       return;
@@ -77,10 +80,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     }
     setBusy(true);
     setError(null);
+    setCodeVia(by);
     try {
       const res = await withTimeout<{ error: { message?: string } | null }>(
         via === "phone"
-          ? authClient.phoneNumber.sendOtp({ phoneNumber: phone })
+          ? sendPhoneCode(phone, by)
           : authClient.emailOtp.sendVerificationOtp({ email: cleanEmail(), type: "sign-in" }),
       );
       if (res.error) {
@@ -166,13 +170,13 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             <h1 className="text-[27px] font-black leading-tight tracking-tight text-navy">
               {via === "phone" ? "What's your mobile number?" : "What's your email?"}
             </h1>
-            <p className="mt-2 text-muted">We'll {via === "phone" ? "text" : "email"} you a 6-digit code. No password.</p>
+            <p className="mt-2 text-muted">We'll {via === "phone" ? "send" : "email"} you a 6-digit code. No password.</p>
             <form
               className="mt-6 space-y-5"
               noValidate
               onSubmit={(e) => {
                 e.preventDefault();
-                void sendCode();
+                void sendCode("whatsapp");
               }}
             >
               {via === "phone" ? (
@@ -193,9 +197,13 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                 />
               )}
               <ErrorNote message={error} />
-              <Button className="w-full" size="lg" busy={busy} type="submit">
-                {via === "phone" ? "Text me a code" : "Email me a code"}
-              </Button>
+              {via === "phone" ? (
+                <SendCodeButtons busy={busy} onText={() => void sendCode("sms")} />
+              ) : (
+                <Button className="w-full" size="lg" busy={busy} type="submit">
+                  Email me a code
+                </Button>
+              )}
             </form>
             <button
               type="button"
@@ -236,7 +244,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           <>
             <h1 className="text-[27px] font-black leading-tight tracking-tight text-navy">Enter the code</h1>
             <p className="mt-2 break-words text-muted">
-              Sent to <span className="font-bold text-navy">{who}</span>.
+              {sentWhere(via === "phone" ? codeVia : null)} <span className="font-bold text-navy">{who}</span>.
             </p>
             <form
               className="mt-6 space-y-5"
@@ -271,6 +279,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                 {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
               </button>
             </div>
+            {via === "phone" && codeVia === "whatsapp" && (
+              <button type="button" className="mt-2 block w-full py-2 text-center font-bold text-royal hover:text-royal-dark disabled:text-muted" disabled={busy} onClick={() => void sendCode("sms")}>
+                {SMS_INSTEAD}
+              </button>
+            )}
           </>
         )}
 

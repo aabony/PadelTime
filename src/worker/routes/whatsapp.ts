@@ -8,12 +8,10 @@ import {
   autoReminderTimes,
   autoRemindHours,
   candidatesFor,
-  confirmWelcome,
   registerNumber,
   sendProfileReminders,
   sendTemplate,
   sendToPlayers,
-  sendWelcome,
   statusUpdates,
   validSignature,
   whatsappConfigured,
@@ -181,28 +179,6 @@ whatsappRoutes.post("/admin/whatsapp/profile", async (c) => {
   // Messages can't be taken back: only send to the number of people the admin was shown.
   if (body.count !== targets.length) return c.json({ error: "The list has changed. Check it and send again." }, 409);
   return c.json(await sendProfileReminders(c.env, c.get("db"), targets.slice(0, PROFILE_BATCH)));
-});
-
-// ---------------------------------------------------------------------------
-// The welcome (sent from PUT/PATCH /me/profile when someone finishes signing up).
-
-// Opened from the link in the welcome, on whatever browser WhatsApp uses: no sign-in. A POST, because
-// WhatsApp itself fetches links to preview them and that must not count.
-whatsappRoutes.post("/whatsapp/welcome/:code", async (c) => {
-  const r = await confirmWelcome(c.get("db"), c.req.param("code"));
-  return r ? c.json(r) : c.json({ error: "This link doesn't work. Check that you opened all of it." }, 404);
-});
-
-// Admins: send one member the welcome, for people who signed up before it existed or never confirmed.
-whatsappRoutes.post("/admin/members/:id/welcome", async (c) => {
-  const u = c.get("user");
-  if (!u) return c.json({ error: "Sign in required" }, 401);
-  if (!u.isAdmin) return c.json({ error: "Admins only" }, 403);
-  const db = c.get("db");
-  const [person] = await db.select().from(user).where(eq(user.id, c.req.param("id"))).limit(1);
-  if (!person) return c.json({ error: "That member no longer exists" }, 404);
-  const r = await sendWelcome(c.env, db, person, new URL(c.req.url).origin, { again: true });
-  return r.ok ? c.json({ ok: true }) : c.json({ error: r.error }, 400);
 });
 
 // Admins: switch the business number on for sending (fixes 133010 "Account not registered").

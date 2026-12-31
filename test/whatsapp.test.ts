@@ -14,12 +14,10 @@ import {
   reminderTargets,
   templateMessage,
   waRecipient,
-  WELCOME,
-  whatsAppReach,
   whenText,
   type WaCandidate,
 } from "../src/shared/whatsapp";
-import { autoReminderTimes, autoRemindHours, registerNumber, sendTemplate, statusUpdates, validSignature, welcomeCode } from "../src/worker/lib/whatsapp";
+import { autoReminderTimes, autoRemindHours, registerNumber, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
 import type { Env } from "../src/worker/env";
 
 const env = { WHATSAPP_TOKEN: "tok", WHATSAPP_PHONE_NUMBER_ID: "123" } as Env;
@@ -339,25 +337,15 @@ describe("day-before and morning-of reminders", () => {
   });
 });
 
-describe("the welcome", () => {
-  it("keeps its link while the account and number stay the same, and nobody shares one", async () => {
-    const code = await welcomeCode(env, "u1", "15125550100");
-    expect(code).toMatch(/^[0-9a-f]{12}$/);
-    expect(await welcomeCode(env, "u1", "15125550100")).toBe(code);
-    expect(await welcomeCode(env, "u1", "15125550101")).not.toBe(code);
-    expect(await welcomeCode(env, "u2", "15125550100")).not.toBe(code);
-    expect(await welcomeCode({ ...env, BETTER_AUTH_SECRET: "other" }, "u1", "15125550100")).not.toBe(code);
-  });
-
-  it("has wording Meta accepts: a template can't start or end with a value", () => {
-    expect(WELCOME).not.toMatch(/^\{\{|\}\}\W*$/);
-    expect(WELCOME.match(/\{\{\d\}\}/g)).toEqual(["{{1}}", "{{2}}"]);
-  });
-
-  it("only counts as reaching someone once they've opened it", () => {
-    expect(whatsAppReach("read")).toBe("confirmed");
-    for (const s of ["queued", "sent", "delivered"]) expect(whatsAppReach(s)).toBe("waiting");
-    expect(whatsAppReach("failed")).toBe("failed");
-    expect(whatsAppReach(undefined)).toBeNull();
+describe("the sign-in code", () => {
+  it("carries the code in the text and on the Copy code button, as Meta's verification template needs", () => {
+    const { template } = templateMessage("15125550100", "whatsapp_code", ["123456"]);
+    const parameters = [{ type: "text", text: "123456" }];
+    expect(template.name).toBe("whatsapp_code");
+    expect(template.components).toEqual([
+      { type: "body", parameters },
+      { type: "button", sub_type: "url", index: "0", parameters },
+    ]);
+    expect(templateMessage("15125550100", "game_reminder", ["a"]).template.components).toHaveLength(1);
   });
 });

@@ -127,3 +127,8 @@ export function isPhoneAccountEmail(email: string | null | undefined): boolean {
 export function realEmail(email: string | null | undefined): string {
   return email && !isPhoneAccountEmail(email) ? email : "";
 }
+
+/** How a phone code is sent: on WhatsApp (it also proves our reminders arrive) or by text. */
+export type CodeVia = "whatsapp" | "sms";
+/** Says which on the request for a code; without it, a text. */
+export const CODE_VIA_HEADER = "x-code-via";

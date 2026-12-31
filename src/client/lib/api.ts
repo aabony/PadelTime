@@ -133,9 +133,6 @@ export const Api = {
   /** To the admin's own phone, once to each of the `count` people they were shown, or to one person. */
   sendProfileReminders: (body: { test: true } | { count: number } | { userId: string }) =>
     req<{ sent: number; failed: { name: string; error: string }[] }>("/admin/whatsapp/profile", post(body)),
-  /** From the link in the WhatsApp welcome: messages reach this person. */
-  confirmWhatsApp: (code: string) => req<{ first: string }>(`/whatsapp/welcome/${encodeURIComponent(code)}`, post({})),
-  sendWelcome: (userId: string) => req<{ ok: true }>(`/admin/members/${userId}/welcome`, post({})),
   registerWhatsApp: (pin: string) => req<{ ok: true }>("/whatsapp/register", post({ pin })),
   sendReminder: (id: string, again = false) =>
     req<{ sent: number; failed: { name: string; error: string }[]; noPhone: string[]; alreadySent: number }>(

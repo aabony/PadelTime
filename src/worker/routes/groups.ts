@@ -1,6 +1,5 @@
 import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import type { Context } from "hono";
 import { parseCourtLabels } from "../../shared/courts";
 import { getFormat } from "../../shared/formats/registry";
 import { teamTable } from "../lib/finals";
@@ -19,8 +18,6 @@ import type { DB } from "../lib/detail";
 import { isGroupOrganizer, loadPlayersFor, loadTracksFor } from "../lib/detail";
 import { PHONE_TAKEN, phoneTakenByAnother } from "../lib/phoneOwner";
 import { asInt, inviteCode, newId, now, trimmed } from "../lib/util";
-import { sendWelcome } from "../lib/whatsapp";
-import { inBackground } from "./context";
 import type { ApiCtx, AuthedUser } from "./context";
 
 export const groupRoutes = new Hono<ApiCtx>();
@@ -247,15 +244,6 @@ function toUserInfo(u: AuthedUser): UserInfo {
   };
 }
 
-/** The save that completes a profile is the end of signing up: that's when the WhatsApp welcome goes out. */
-function welcomeIfSignedUp(c: Context<ApiCtx>, before: AuthedUser, after: AuthedUser): void {
-  if (isProfileComplete(before) || !isProfileComplete(after)) return;
-  inBackground(
-    c,
-    sendWelcome(c.env, c.get("db"), after, new URL(c.req.url).origin).catch((e) => console.error("WhatsApp welcome failed:", e)),
-  );
-}
-
 // The player profile: everything we ask once at registration. Validation is
 // shared with the form (src/shared/profile.ts). `name` is kept as "First Last"
 // so standings, rosters and guest-claiming keep working unchanged.
@@ -288,7 +276,6 @@ groupRoutes.put("/me/profile", async (c) => {
       updatedAt: new Date(),
     })
     .where(eq(user.id, u.id));
-  welcomeIfSignedUp(c, u, { ...u, ...p, name: displayName(p) });
   return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, phoneVerified: u.phoneVerified && !phoneChanged, name: displayName(p) }) });
 });
 
@@ -315,7 +302,6 @@ groupRoutes.patch("/me/profile", async (c) => {
     .update(user)
     .set({ ...p, ...more.extras, ...(phoneChanged ? { phoneVerified: false } : {}), name, profileAsked: asked, updatedAt: new Date() })
     .where(eq(user.id, u.id));
-  welcomeIfSignedUp(c, u, { ...u, ...p, name });
   return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, phoneVerified: u.phoneVerified && !phoneChanged, name, asked: parseAsked(asked) }) });
 });
 

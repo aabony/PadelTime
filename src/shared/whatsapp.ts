@@ -12,8 +12,8 @@ import { isProfileComplete, listWords, namesFromLegacy, stillMissing } from "./p
 import type { StoredProfile } from "./profile";
 
 export const WA_TEMPLATES = {
-  /** WELCOME below: sent once, the moment someone finishes signing up. */
-  whatsapp_welcome: { label: "Welcome" },
+  /** Meta's own wording (category Authentication): "{{1}} is your verification code. …", with a "Copy code" button. */
+  whatsapp_code: { label: "Sign-in code" },
   /** "Hi {{1}}, a reminder that you're signed up for {{2}} on {{3}}. …: {{4}} See you on court!" */
   game_reminder: { label: "Game reminder" },
   /** "Hi {{1}}, good news: a spot opened up and you're now in for {{2}} on {{3}}. Details: {{4}} …" */
@@ -101,6 +101,7 @@ export function cleanParam(s: string): string {
 
 /** The JSON body for POST /{phone-number-id}/messages. */
 export function templateMessage(to: string, kind: WaKind, values: string[], language: string = WA_LANGUAGE) {
+  const parameters = values.map((text) => ({ type: "text", text: cleanParam(text) }));
   return {
     messaging_product: "whatsapp",
     recipient_type: "individual",
@@ -109,7 +110,11 @@ export function templateMessage(to: string, kind: WaKind, values: string[], lang
     template: {
       name: kind,
       language: { code: language },
-      components: [{ type: "body", parameters: values.map((text) => ({ type: "text", text: cleanParam(text) })) }],
+      components: [
+        { type: "body", parameters },
+        // Meta wants the code twice: once in the text, once for the "Copy code" button (a "url" button to the API).
+        ...(kind === "whatsapp_code" ? [{ type: "button", sub_type: "url", index: "0", parameters }] : []),
+      ],
     },
   };
 }
@@ -201,19 +206,6 @@ export interface ProfileReminders {
   targets: { name: string; first: string; missing: string }[];
   /** Newest first. */
   messages: { userId: string | null; name: string; status: WaStatus; error: string | null; at: number }[];
-}
-
-/** The whatsapp_welcome template as submitted to Meta: {{1}} first name, {{2}} their own link. */
-export const WELCOME = "Hi {{1}}, you're signed up for BH Padel game updates on WhatsApp. Tap to confirm you got this: {{2}} See you on court!";
-
-/** Path of the link in the welcome. Opening it is the proof that WhatsApp reaches them. */
-export const welcomePath = (code: string): string => `/wa/${code}`;
-
-/** Does WhatsApp reach a member: they opened the link (or Meta saw them read it), not yet, or the send failed. */
-export type WhatsAppReach = "confirmed" | "waiting" | "failed";
-export function whatsAppReach(status: string | null | undefined): WhatsAppReach | null {
-  if (!status) return null;
-  return status === "read" ? "confirmed" : status === "failed" ? "failed" : "waiting";
 }
 
 /** Automatic reminders: a night is due once it starts within `hours` and hasn't started yet. */

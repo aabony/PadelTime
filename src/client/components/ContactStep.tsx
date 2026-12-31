@@ -3,7 +3,9 @@ import type { Contact } from "../../shared/activate";
 import { canTextSignInCode, formatPhone, normalizePhone, realEmail } from "../../shared/phone";
 import type { UserInfo } from "../../shared/types";
 import { withTimeout } from "../lib/api";
-import { authClient } from "../lib/auth";
+import { authClient, sendPhoneCode } from "../lib/auth";
+import type { CodeVia } from "../../shared/phone";
+import { SMS_INSTEAD, SendCodeButtons, sentWhere } from "./CodeChoice";
 import { BigInput } from "./bigForm";
 import { PhoneField } from "./PhoneField";
 import { Button, ErrorNote } from "./ui";
@@ -13,13 +15,11 @@ type Result = { error: { message?: string } | null };
 const COPY = {
   phone: {
     title: "Confirm your mobile number",
-    send: "Text me a code",
     change: "Change number",
-    help: "No text? Check the number. If it's on another BH Padel account, sign in with it instead.",
+    help: "No code? Check the number. If it's on another BH Padel account, sign in with it instead.",
   },
   email: {
     title: "Confirm your email",
-    send: "Email me a code",
     change: "Change email",
     help: "No email? Check your spam. If it's on another BH Padel account, sign in with it instead.",
   },
@@ -36,6 +36,7 @@ const link = "py-2 font-bold text-royal hover:text-royal-dark disabled:font-medi
 export function ContactStep({ user, contact, onDone, onLater }: { user: UserInfo; contact: Contact; onDone: () => void; onLater: () => void }) {
   const byPhone = contact === "phone";
   const onFile = byPhone ? normalizePhone(user.phone ?? "") : realEmail(user.email).toLowerCase();
+  const [codeVia, setCodeVia] = useState<CodeVia>("whatsapp");
   const [entry, setEntry] = useState(onFile);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
@@ -67,15 +68,16 @@ export function ContactStep({ user, contact, onDone, onLater }: { user: UserInfo
     }
   };
 
-  const send = async () => {
+  const send = async (by: CodeVia = codeVia) => {
     const to = byPhone ? normalizePhone(entry) : entry.trim().toLowerCase();
     if (byPhone && !canTextSignInCode(to)) return setError("Enter your mobile number, area code first.");
     if (!byPhone && !/^\S+@\S+\.\S+$/.test(to)) return setError("Enter your email.");
     setTried(true);
+    setCodeVia(by);
     const sent = await attempt(
       () =>
         byPhone
-          ? authClient.phoneNumber.sendOtp({ phoneNumber: to })
+          ? sendPhoneCode(to, by)
           : to === onFile
             ? authClient.emailOtp.sendVerificationOtp({ email: to, type: "email-verification" })
             : authClient.emailOtp.requestEmailChange({ newEmail: to }),
@@ -109,7 +111,7 @@ export function ContactStep({ user, contact, onDone, onLater }: { user: UserInfo
       onSubmit={(e) => {
         e.preventDefault();
         if (busy) return;
-        if (!sentTo) void send();
+        if (!sentTo) void send("whatsapp");
         else if (code.length === 6) void confirm(code);
       }}
     >
@@ -117,7 +119,7 @@ export function ContactStep({ user, contact, onDone, onLater }: { user: UserInfo
       <p className="mt-1 break-words text-[15px] text-help">
         {sentTo ? (
           <>
-            Sent to <b className="text-navy">{byPhone ? formatPhone(sentTo) : sentTo}</b>.
+            {sentWhere(byPhone ? codeVia : null)} <b className="text-navy">{byPhone ? formatPhone(sentTo) : sentTo}</b>.
           </>
         ) : (
           "It's your second way to sign in, so you never lose your points."
@@ -155,9 +157,13 @@ export function ContactStep({ user, contact, onDone, onLater }: { user: UserInfo
           />
         )}
         <ErrorNote message={error} />
-        <Button className="w-full" size="lg" type="submit" busy={busy} disabled={!!sentTo && code.length !== 6}>
-          {sentTo ? "Continue" : copy.send}
-        </Button>
+        {byPhone && !sentTo ? (
+          <SendCodeButtons busy={busy} onText={() => void send("sms")} />
+        ) : (
+          <Button className="w-full" size="lg" type="submit" busy={busy} disabled={!!sentTo && code.length !== 6}>
+            {sentTo ? "Continue" : "Email me a code"}
+          </Button>
+        )}
         {sentTo && (
           <>
             <div className="flex justify-between">
@@ -168,6 +174,11 @@ export function ContactStep({ user, contact, onDone, onLater }: { user: UserInfo
                 {wait > 0 ? `Resend in ${wait}s` : "Resend code"}
               </button>
             </div>
+            {byPhone && codeVia === "whatsapp" && (
+              <button type="button" className={`${link} block w-full text-center`} disabled={busy} onClick={() => void send("sms")}>
+                {SMS_INSTEAD}
+              </button>
+            )}
             <p className="text-sm text-help">{copy.help}</p>
           </>
         )}

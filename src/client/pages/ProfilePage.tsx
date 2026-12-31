@@ -165,7 +165,7 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
         </div>
         {isPhoneAccountEmail(email) ? (
           <>
-            <BigField label="Phone" hint="How you sign in. Your codes are texted here.">
+            <BigField label="Phone" hint="How you sign in. Your codes are sent here.">
               <BigInput value={formatPhone(form.phone)} readOnly />
             </BigField>
             {/* Signing up, it's the next step instead. */}

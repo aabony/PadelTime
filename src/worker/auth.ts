@@ -6,12 +6,16 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./db/schema";
 import type { Env } from "./env";
 import { sendOtpEmail } from "./lib/email";
+import { checkWhatsAppCode, sendWhatsAppCode } from "./lib/whatsappCode";
+import { whatsappConfigured } from "./lib/whatsapp";
+import { CODE_VIA_HEADER } from "../shared/phone";
 import { checkPhoneVerification, startPhoneVerification, twilioVerifyConfig } from "./lib/sms";
 import { canTextSignInCode, phoneAccountEmail } from "../shared/phone";
 
 // Passwordless auth: a 6-digit one-time code, texted to a phone (the main way
 // in) or emailed (the backup). Phone codes come from Twilio Verify, which
-// makes and checks the code itself; without Twilio secrets (local dev) Better
+// makes and checks the code itself, or from our own WhatsApp number
+// (lib/whatsappCode.ts) when the player asks for that; without Twilio secrets (local dev) Better
 // Auth's own code is used and logged. A phone signs in to the account whose
 // profile already has that number, so existing players keep their history.
 // First-time phones and emails auto-create an account; the client then collects the
@@ -31,6 +35,7 @@ import { canTextSignInCode, phoneAccountEmail } from "../shared/phone";
 export function makeAuth(env: Env, origin: string, waitUntil?: (p: Promise<unknown>) => void) {
   const db = drizzle(env.DB, { schema });
   const twilio = twilioVerifyConfig(env);
+  const whatsapp = whatsappConfigured(env);
   return betterAuth({
     baseURL: origin,
     advanced: {
@@ -60,7 +65,13 @@ export function makeAuth(env: Env, origin: string, waitUntil?: (p: Promise<unkno
         // background, where a failure never reaches the player. A missing
         // Twilio setup throws right here, so the sign-in screen says so
         // instead of waiting for a text that will never come.
-        sendOTP({ phoneNumber: phone, code }) {
+        sendOTP({ phoneNumber: phone, code }, ctx) {
+          if (twilio && whatsapp && ctx?.request?.headers.get(CODE_VIA_HEADER) === "whatsapp") {
+            // If WhatsApp can't take it, the player still gets a code: by text.
+            return sendWhatsAppCode(env, db, phone, code)
+              .catch((e) => (console.error("WhatsApp sign-in code failed:", e), false))
+              .then((sent) => (sent ? undefined : startPhoneVerification(twilio, phone)));
+          }
           if (twilio) return startPhoneVerification(twilio, phone);
           if (env.DEV_MODE !== "1") {
             console.error("Phone sign-in: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN or TWILIO_VERIFY_SERVICE_SID is missing");
@@ -71,7 +82,10 @@ export function makeAuth(env: Env, origin: string, waitUntil?: (p: Promise<unkno
           console.log(`[dev] sign-in code for ${phone}: ${code}`);
         },
         // With Twilio, Twilio's code is the real one; Better Auth's (never sent) is ignored.
-        verifyOTP: twilio ? ({ phoneNumber: phone, code }) => checkPhoneVerification(twilio, phone, code) : undefined,
+        // They may have asked for both, so a code from either place is good.
+        verifyOTP: twilio
+          ? async ({ phoneNumber: phone, code }) => (await checkWhatsAppCode(db, phone, code)) || checkPhoneVerification(twilio, phone, code)
+          : undefined,
         signUpOnVerification: {
           getTempEmail: (phone) => phoneAccountEmail(phone),
           // The profile form asks for the real name before anything else.

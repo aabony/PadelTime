@@ -15,7 +15,6 @@ import { MEMBER_SORTS, filterMembers, membersCsv, pointsPerGame, record, sortMem
 import type { MemberRow, MemberSort } from "../../shared/members";
 import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, listWords, namesFromLegacy, stillMissing, validateProfilePatch } from "../../shared/profile";
 import type { ProfileReminders } from "../../shared/whatsapp";
-import { WhatsAppReached } from "../components/WhatsAppReached";
 import { AskOnWhatsApp, ProfileReminder } from "../components/ProfileReminder";
 import { tennisLabel } from "../../shared/profileExtras";
 
@@ -174,7 +173,6 @@ export function MembersPage() {
                 m={m}
                 reminders={reminders.data}
                 onAsked={reminders.reload}
-                onWelcomed={reload}
                 onEdit={() => {
                   setNotice(null);
                   setEditing(m);
@@ -255,14 +253,12 @@ function MemberCard({
   m,
   reminders,
   onAsked,
-  onWelcomed,
   onEdit,
   onDelete,
 }: {
   m: MemberRow;
   reminders: ProfileReminders | null;
   onAsked: () => void;
-  onWelcomed: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -303,6 +299,7 @@ function MemberCard({
             {formatPhone(m.phone)}
           </a>
         )}
+        {m.phone && <span className={m.whatsappConfirmed ? "font-semibold text-mint-dark" : "text-muted"}>{m.whatsappConfirmed ? "WhatsApp confirmed" : "WhatsApp not confirmed yet"}</span>}
         {dob && <span className="text-muted"><Icon name="cake" /> {dob}</span>}
         {m.instagram && (
           <a href={`https://www.instagram.com/${m.instagram}/`} target="_blank" rel="noreferrer" className="min-w-0 truncate font-semibold text-royal hover:text-royal-dark">
@@ -310,7 +307,6 @@ function MemberCard({
           </a>
         )}
       </div>
-      {m.phone && m.profileComplete && <WhatsAppReached m={m} canSend={reminders?.configured ?? false} reload={onWelcomed} />}
       {m.heardFrom && <p className="mt-1 break-words text-sm text-muted">Invited by / heard from: {m.heardFrom}</p>}
 
       {!m.profileComplete && (

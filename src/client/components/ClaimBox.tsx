@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { canTextSignInCode, formatPhone, normalizePhone } from "../../shared/phone";
 import { withTimeout } from "../lib/api";
-import { authClient } from "../lib/auth";
+import { authClient, sendPhoneCode } from "../lib/auth";
+import { SMS_INSTEAD, SendCodeButtons, sentWhere } from "./CodeChoice";
+import type { CodeVia } from "../../shared/phone";
 import { BigInput } from "./bigForm";
 import { PhoneField } from "./PhoneField";
 import { Button, Card, ErrorNote } from "./ui";
@@ -37,6 +39,7 @@ export function ClaimBox({ code, you, signedIn, onStart }: { code: string; you: 
 /** Number or email, then the code. Nothing here says whether we know them: that waits for the code. */
 function SignIn({ profile, onStart }: { profile: string; onStart: () => void }) {
   const [via, setVia] = useState<"phone" | "email">("phone");
+  const [codeVia, setCodeVia] = useState<CodeVia>("whatsapp");
   const [step, setStep] = useState<"start" | "code">("start");
   const [number, setNumber] = useState("");
   const [email, setEmail] = useState("");
@@ -65,13 +68,14 @@ function SignIn({ profile, onStart }: { profile: string; onStart: () => void }) 
       setBusy(false);
     }
   };
-  const send = () =>
+  const send = (by: CodeVia = codeVia) =>
     run(async () => {
+      setCodeVia(by);
       if (via === "phone" && !canTextSignInCode(phone)) throw new Error("Enter your mobile number, area code first.");
       if (via === "email" && !/^\S+@\S+\.\S+$/.test(mail)) throw new Error("Enter your email.");
       const res = await withTimeout<AuthResult>(
         via === "phone"
-          ? authClient.phoneNumber.sendOtp({ phoneNumber: phone })
+          ? sendPhoneCode(phone, by)
           : authClient.emailOtp.sendVerificationOtp({ email: mail, type: "sign-in" }),
       );
       if (res.error) throw new Error(res.error.message ?? "Couldn't send the code. Try again.");
@@ -112,7 +116,7 @@ function SignIn({ profile, onStart }: { profile: string; onStart: () => void }) 
         <div>
           <h2 className="text-xl font-black text-navy">Enter the code</h2>
           <p className="mt-1 break-words text-help">
-            Sent to <b className="text-navy">{via === "phone" ? formatPhone(phone) : mail}</b>.
+            {sentWhere(via === "phone" ? codeVia : null)} <b className="text-navy">{via === "phone" ? formatPhone(phone) : mail}</b>.
           </p>
         </div>
         <BigInput
@@ -140,6 +144,11 @@ function SignIn({ profile, onStart }: { profile: string; onStart: () => void }) 
             {wait > 0 ? `Resend in ${wait}s` : "Resend code"}
           </button>
         </div>
+        {via === "phone" && codeVia === "whatsapp" && (
+          <button type="button" className={linkButton} disabled={busy} onClick={() => void send("sms")}>
+            {SMS_INSTEAD}
+          </button>
+        )}
       </form>
     );
   }
@@ -149,7 +158,7 @@ function SignIn({ profile, onStart }: { profile: string; onStart: () => void }) 
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        void send();
+        void send("whatsapp");
       }}
     >
       <h2 className="text-xl font-black text-navy">{via === "phone" ? "What's your mobile number?" : "What's your email?"}</h2>
@@ -171,9 +180,13 @@ function SignIn({ profile, onStart }: { profile: string; onStart: () => void }) 
         />
       )}
       <ErrorNote message={error} />
-      <Button className="w-full" size="lg" type="submit" busy={busy}>
-        {via === "phone" ? "Text me a code" : "Email me a code"}
-      </Button>
+      {via === "phone" ? (
+        <SendCodeButtons busy={busy} onText={() => void send("sms")} />
+      ) : (
+        <Button className="w-full" size="lg" type="submit" busy={busy}>
+          Email me a code
+        </Button>
+      )}
       <button type="button" className={linkButton} onClick={() => (setVia(via === "phone" ? "email" : "phone"), setError(null))}>
         {via === "phone" ? "Use my email instead" : "Use my mobile number instead"}
       </button>

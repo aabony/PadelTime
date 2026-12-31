@@ -5,7 +5,6 @@ import { genderMeta } from "./genders";
 import { levelMeta } from "./levels";
 import { normalizePhone } from "./phone";
 import { ageAt } from "./profile";
-import type { WhatsAppReach } from "./whatsapp";
 import type { StoredProfile } from "./profile";
 import { tennisLabel } from "./profileExtras";
 import type { ProfileExtras } from "./profileExtras";
@@ -35,8 +34,8 @@ export interface MemberRow extends StoredProfile, ProfileExtras {
   page: string | null;
   /** Finished the registration form (name, phone, date of birth, gender, level). */
   profileComplete: boolean;
-  /** Whether our WhatsApp messages reach the number they have now; null when they were never sent the welcome. */
-  whatsapp: WhatsAppReach | null;
+  /** They typed in a code we sent to this number on WhatsApp, so our messages reach them. */
+  whatsappConfirmed: boolean;
   /** When the account was created (epoch ms). */
   registeredAt: number;
   stats: MemberStats;
