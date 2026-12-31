@@ -157,6 +157,13 @@ const SHAPES: Record<IconName, ReactNode> = {
     </>
   ),
   up: <path d="M6 15l6-6 6 6" />,
+  profile: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20.5c.8-4 4-6 8-6s7.200 2 8 6" />
+    </>
+  ),
+  signout: <path d="M14 4H5v16h9M10 12h11M17.5 8.5L21 12l-3.5 3.5" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
 };
 

@@ -181,7 +181,7 @@ export function ActivateDialog({
               {form.instagram.trim() && (
                 <ShowSwitch label="Instagram" detail={`@${form.instagram.trim().replace(/^@/, "")}`} on={form.showInstagram} onChange={(showInstagram) => set({ showInstagram })} />
               )}
-              <p className="text-sm text-help">Your profile also has your first name, last initial, level, scores and nights. Your phone, email and birth year are never on it. You can change this any time under your name.</p>
+              <p className="text-sm text-help">Your profile also has your first name, last initial, level, scores and nights. Your phone, email and birth year are never on it. You can change this any time in the menu, under Edit my details.</p>
             </div>
           )}
           {has("tennis") && <TennisQuestion value={form} onChange={set} />}

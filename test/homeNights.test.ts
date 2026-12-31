@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeNights, type HomeNight } from "../src/shared/homeNights";
+import { headlineNight, homeNights, howSoon, type HomeNight } from "../src/shared/homeNights";
 
 const NOW = Date.UTC(2026, 11, 24, 23);
 const DAY = 86_400_000;
@@ -34,5 +34,31 @@ describe("the home screen's nights", () => {
   it("lists past nights newest first", () => {
     const r = homeNights([n("a", -20, { status: "complete" }), n("b", -5, { status: "complete" })], () => false, NOW);
     expect(ids(r.past)).toEqual(["b", "a"]);
+  });
+});
+
+describe("the night at the top of the home screen", () => {
+  it("is the one being played, then the next one, then one they could join", () => {
+    const later = n("later", 5);
+    const now = n("now", 0, { status: "active" });
+    const next = n("next", -0.1);
+    const join = n("join", 1);
+    expect(headlineNight([next, now, later], [join], NOW)?.id).toBe("now");
+    expect(headlineNight([next, later], [join], NOW)?.id).toBe("next");
+    expect(headlineNight([], [join], NOW)?.id).toBe("join");
+    expect(headlineNight([], [], NOW)).toBeNull();
+  });
+  it("is never a night left open long ago", () => {
+    expect(headlineNight([n("old", -9, { status: "active" })], [], NOW)).toBeNull();
+  });
+  it("says how soon it is by calendar day", () => {
+    const now = new Date(2026, 11, 31, 14).getTime();
+    const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
+    expect(howSoon(at(31, 20), now)).toBe("Tonight");
+    expect(howSoon(at(31, 15), now)).toBe("Today");
+    expect(howSoon(at(32, 9), now)).toBe("Tomorrow");
+    expect(howSoon(at(38, 20), now)).toBe("In 7 days");
+    expect(howSoon(at(30, 20), now)).toBeNull();
+    expect(howSoon(null, now)).toBeNull();
   });
 });

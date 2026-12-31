@@ -152,7 +152,8 @@ await noa.page.getByRole("button", { name: "Finish" }).click();
 await step.waitFor({ state: "detached" });
 const shared = await seenBy(stranger);
 ok("shown once she's said so, still without the year", shared.birthday?.day === 4 && shared.instagram === "noa.plays" && !JSON.stringify(shared).includes("1990"));
-await noa.page.getByRole("link", { name: "See and share my profile" }).click();
+await noa.page.getByRole("button", { name: "Menu" }).click();
+await noa.page.getByRole("menuitem", { name: "My profile" }).click();
 await noa.page.getByRole("button", { name: "Share my profile" }).waitFor();
 await shot(noa.page, "own");
 

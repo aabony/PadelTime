@@ -1,13 +1,15 @@
 import { Icon } from "../components/Icon";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Api, useLoad } from "../lib/api";
 import { dateParts, firstName, fmtTimeRange, fromLocalInputValue } from "../lib/format";
 import { SESSION_STATUS_LABEL } from "../../shared/types";
 import type { FormatKey, SessionStatus, SessionSummary } from "../../shared/types";
-import { homeNights, isIn } from "../../shared/homeNights";
+import { FORGOTTEN_AFTER_MS, headlineNight, homeNights, howSoon, isIn } from "../../shared/homeNights";
 import { ActivateOnHome } from "../components/ActivateDialog";
 import { isNewcomer } from "../../shared/activate";
+import { GlassCourt } from "../components/GlassCourt";
 import { StylePicker } from "../components/StylePicker";
 import { NightSummary } from "../components/NightSummary";
 import { CourtNumbersField } from "../components/CourtNumbersField";
@@ -23,7 +25,7 @@ import { PriceFields, priceProblem } from "../components/PriceFields";
 import { STANDARD_PRICES, money } from "../../shared/payments";
 import type { NightPrices } from "../../shared/payments";
 import { TeamsToggle } from "../components/TeamsToggle";
-import { Badge, Button, Card, EmptyState, ErrorNote, Field, Input, Modal, PageSpinner, ProgressBar, StepperField, cls } from "../components/ui";
+import { Badge, Button, Card, ErrorNote, Field, Input, Modal, PageSpinner, ProgressBar, StepperField, cls } from "../components/ui";
 
 export const statusTone = (s: SessionStatus) =>
   s === "active" ? "lime" : s === "checkin" ? "amber" : s === "open" ? "sky" : s === "complete" ? "emerald" : "zinc";
@@ -50,15 +52,16 @@ function DateBlock({ ms, muted = false }: { ms: number | null; muted?: boolean }
   );
 }
 
+/** Where a night opens: one they aren't in yet opens its sign-up page, with the price and the join button. */
+const nightPath = (s: SessionSummary, invite: boolean) => (invite && s.status === "open" ? `/join/${s.inviteCode}` : `/app/sessions/${s.id}`);
+
 function SessionCard({ s, invite = false }: { s: SessionSummary; invite?: boolean }) {
-  const done = s.status === "complete";
-  const joined = !done && isIn(s);
+  const joined = isIn(s);
   const full = s.confirmedCount >= s.maxPlayers;
-  // `invite`: a night they aren't in yet opens its sign-up page, with the price and the join button.
   return (
-    <Link to={invite && s.status === "open" ? `/join/${s.inviteCode}` : `/app/sessions/${s.id}`} className="block">
+    <Link to={nightPath(s, invite)} className="block">
       <Card className="flex items-center gap-4 transition-shadow hover:shadow-md">
-        <DateBlock ms={s.startsAt} muted={done} />
+        <DateBlock ms={s.startsAt} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="min-w-0 break-words font-black leading-snug text-navy">{s.name}</p>
@@ -74,18 +77,12 @@ function SessionCard({ s, invite = false }: { s: SessionSummary; invite?: boolea
           </div>
           <p className="mt-0.5 text-sm text-help">{fmtTimeRange(s.startsAt, s.durationMin)}</p>
           {s.venue && <p className="text-sm text-help">{s.venue}</p>}
-          {done ? (
-            <p className="mt-1 text-sm font-semibold text-navy">
-              <Icon name="trophy" /> {s.winnerName ?? "No scores recorded"}
-            </p>
-          ) : (
-            <div className="mt-2 flex items-center gap-3">
-              <ProgressBar value={s.confirmedCount} max={s.maxPlayers} className="max-w-40" />
-              <span className="tabular whitespace-nowrap text-xs font-semibold text-help">
-                {s.confirmedCount} / {s.maxPlayers}
-              </span>
-            </div>
-          )}
+          <div className="mt-2 flex items-center gap-3">
+            <ProgressBar value={s.confirmedCount} max={s.maxPlayers} className="max-w-40" />
+            <span className="tabular whitespace-nowrap text-xs font-semibold text-help">
+              {s.confirmedCount} / {s.maxPlayers}
+            </span>
+          </div>
         </div>
         <span className="text-faint">›</span>
       </Card>
@@ -93,9 +90,128 @@ function SessionCard({ s, invite = false }: { s: SessionSummary; invite?: boolea
   );
 }
 
+const PILL = "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold";
+const LIME_BUTTON = "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-lime px-6 font-black text-navy transition-colors";
+
+/** The night that matters most right now, big and in blue: the whole card opens it. */
+function NextNight({ s, invite, now }: { s: SessionSummary; invite: boolean; now: number }) {
+  const live = s.status === "active";
+  const joined = isIn(s);
+  const full = s.confirmedCount >= s.maxPlayers;
+  const spots = s.maxPlayers - s.confirmedCount;
+  const soon = howSoon(s.startsAt, now);
+  return (
+    <Link to={nightPath(s, invite)} className="group block rounded-3xl bg-royal p-5 text-white shadow-[0_14px_34px_-18px_rgba(47,91,255,0.9)] sm:p-7">
+      <div className="flex flex-wrap gap-2">
+        <span className={cls(PILL, "bg-lime text-navy")}>{live ? "Playing now" : (soon ?? (s.startsAt ? "Not finished yet" : "Date to come"))}</span>
+        {joined && (
+          <span className={cls(PILL, "bg-white text-royal")}>
+            {s.myStatus === "waitlist" ? (
+              "On the waitlist"
+            ) : (
+              <>
+                <Icon name="check" /> You're in
+              </>
+            )}
+          </span>
+        )}
+        {s.status === "draft" && <span className={cls(PILL, "bg-white/20")}>{SESSION_STATUS_LABEL.draft}</span>}
+      </div>
+      <h2 className="mt-4 break-words text-3xl font-black leading-[1.05] tracking-tight sm:text-4xl">{s.name}</h2>
+      <p className="mt-2 font-semibold">{fmtTimeRange(s.startsAt, s.durationMin)}</p>
+      {s.venue && <p className="font-semibold text-white/90">{s.venue}</p>}
+      <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3 sm:w-72">
+          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/25">
+            <div className="h-full rounded-full bg-lime" style={{ width: `${Math.min(100, (s.confirmedCount / Math.max(1, s.maxPlayers)) * 100)}%` }} />
+          </div>
+          <span className="tabular whitespace-nowrap text-sm font-bold">
+            {full ? "Full" : live ? `${s.confirmedCount} playing` : `${spots} spot${spots === 1 ? "" : "s"} left`}
+          </span>
+        </div>
+        <span className={cls(LIME_BUTTON, "group-hover:bg-lime-dark")}>
+          {live ? "Open the live night" : invite && s.status === "open" ? (full ? "Join the waitlist" : "Join this night") : "Open the night"}
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+/** Nothing coming up: say so in one line, with the one thing to do about it. */
+function NoNight({ organizer, played, onCreate }: { organizer: boolean; played: boolean; onCreate: () => void }) {
+  return (
+    <div className="flex items-center gap-4 rounded-3xl bg-royal p-5 text-white sm:gap-8 sm:p-7">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">
+          {organizer ? (played ? "Time to plan the next night" : "Plan your first night") : "No nights open right now"}
+        </h2>
+        <p className="mt-1.5 font-medium text-white/90">
+          {organizer
+            ? played
+              ? "It starts from your last one, so you only pick a name and a time."
+              : "Pick a time, share the link, and players sign themselves up."
+            : "You're signed up. The next night shows up here as soon as it opens."}
+        </p>
+        {organizer && (
+          <button className={cls(LIME_BUTTON, "mt-5 hover:bg-lime-dark")} onClick={onCreate}>
+            + New session
+          </button>
+        )}
+      </div>
+      <span className="grid size-20 shrink-0 place-items-center self-start rounded-full bg-white sm:size-32 sm:self-center">
+        <GlassCourt className="w-14 sm:w-22" />
+      </span>
+    </div>
+  );
+}
+
+const PAST_SHOWN = 4;
+
+/** Nights already played: one line each, the latest few until they ask for the rest. */
+function PastNights({ nights }: { nights: SessionSummary[] }) {
+  const [all, setAll] = useState(false);
+  // Hiding just one more would cost as much room as showing it.
+  const shown = all || nights.length <= PAST_SHOWN + 1 ? nights : nights.slice(0, PAST_SHOWN);
+  return (
+    <div className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white">
+      {shown.map((s) => (
+        <Link key={s.id} to={`/app/sessions/${s.id}`} className="flex items-center gap-4 px-4 py-3 hover:bg-canvas sm:px-5">
+          <DateBlock ms={s.startsAt} muted />
+          <span className="min-w-0 flex-1">
+            <span className="block break-words font-bold leading-snug text-navy">{s.name}</span>
+            <span className="mt-0.5 block text-sm text-help">
+              {s.winnerName ? (
+                <>
+                  <Icon name="trophy" /> {s.winnerName}
+                </>
+              ) : (
+                "No scores recorded"
+              )}
+            </span>
+          </span>
+          <span className="text-faint">›</span>
+        </Link>
+      ))}
+      {shown.length < nights.length && (
+        <button className="min-h-12 w-full font-bold text-royal hover:bg-canvas" onClick={() => setAll(true)}>
+          Show all {nights.length} nights
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-3 text-lg font-black tracking-tight text-navy">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
 export function Home() {
   const { data, error, loading, reload } = useLoad(() => Api.me(), []);
-  const { data: page } = useLoad(() => Api.myPage(), []);
   const [params, setParams] = useSearchParams();
   const num = (k: string) => {
     const n = parseInt(params.get(k) ?? "", 10);
@@ -116,85 +232,51 @@ export function Home() {
   // Organizers create nights; players see the ones they've joined, and the ones they still can. The members list is the admins'.
   const { isOrganizer, isAdmin } = data.user;
   const myGroups = new Set(data.groups.filter((g) => g.role === "organizer").map((g) => g.id));
-  const { upNext, canJoin, past } = homeNights(data.sessions, (s) => isAdmin || (isOrganizer && myGroups.has(s.groupId)), Date.now());
+  const now = Date.now();
+  const { upNext, canJoin, past } = homeNights(data.sessions, (s) => isAdmin || (isOrganizer && myGroups.has(s.groupId)), now);
+  const top = headlineNight(upNext, canJoin, now);
+  const moreComing = upNext.filter((s) => s !== top);
+  const moreToJoin = canJoin.filter((s) => s !== top);
 
   return (
-    <div className="space-y-8">
-      {/* On a phone the buttons drop to their own row when the name leaves no room for them. */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="break-words text-2xl font-black tracking-tight text-navy">Hey {firstName(data.user.name)}</h1>
-          {page && (
-            <Link to={page.path} className="inline-flex min-h-11 items-center gap-1.5 font-bold text-royal hover:text-royal-dark">
-              <Icon name="trophy" /> See and share my profile
-            </Link>
-          )}
-          {isOrganizer && (
-            <Link to="/app/payout?next=%2Fapp" className="flex min-h-11 items-center gap-1.5 font-bold text-royal hover:text-royal-dark">
-              <Icon name="pay" /> Payment Settings
-            </Link>
-          )}
-        </div>
-        {isOrganizer && (
-          <div className="flex grow items-center gap-2 sm:grow-0">
-            {isAdmin && (
-              <Link to="/app/members">
-                <Button variant="outline" className="whitespace-nowrap" aria-label="Members">
-                  <Icon name="members" /><span className="hidden sm:inline">&nbsp;Members</span>
-                </Button>
-              </Link>
-            )}
-            <Button className="grow whitespace-nowrap sm:grow-0" aria-label="New session" onClick={() => setShowCreate(true)}>
+    <div className="space-y-6 sm:space-y-8">
+      <div className="space-y-4">
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <h1 className="min-w-0 break-words text-2xl font-black tracking-tight text-navy sm:text-3xl">Hey {firstName(data.user.name)}</h1>
+          {/* With nothing coming up, the blue card has the button instead. */}
+          {isOrganizer && top && (
+            <Button className="min-h-11 shrink-0 whitespace-nowrap" onClick={() => setShowCreate(true)}>
               + New session
             </Button>
-          </div>
-        )}
+          )}
+        </div>
+        {top ? <NextNight s={top} invite={!upNext.includes(top)} now={now} /> : <NoNight organizer={isOrganizer} played={past.length > 0} onCreate={() => setShowCreate(true)} />}
       </div>
 
-      {(upNext.length > 0 || canJoin.length === 0) && (
-        <section>
-          <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted">Up next</h2>
-          {upNext.length === 0 ? (
-            isOrganizer ? (
-              <EmptyState title="No sessions yet" hint="Set one up in 20 seconds — add names, share a link, or just start.">
-                <Button onClick={() => setShowCreate(true)}>Create your first session</Button>
-              </EmptyState>
-            ) : (
-              <EmptyState
-                title="No nights open right now"
-                hint="You're signed up. The next night shows up here as soon as it opens."
-              />
-            )
-          ) : (
-            <div className="space-y-3">
-              {upNext.map((s) => (
-                <SessionCard key={s.id} s={s} />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {canJoin.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted">Nights you can join</h2>
+      {moreComing.length > 0 && (
+        <Section title={moreComing.every((s) => s.startsAt != null && s.startsAt + FORGOTTEN_AFTER_MS < now) ? "Never finished" : "Also coming up"}>
           <div className="space-y-3">
-            {canJoin.map((s) => (
-              <SessionCard key={s.id} s={s} invite />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {past.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted">Past sessions</h2>
-          <div className="space-y-3">
-            {past.map((s) => (
+            {moreComing.map((s) => (
               <SessionCard key={s.id} s={s} />
             ))}
           </div>
-        </section>
+        </Section>
+      )}
+
+      {moreToJoin.length > 0 && (
+        <Section title={moreToJoin.length < canJoin.length ? "More nights you can join" : "Nights you can join"}>
+          <div className="space-y-3">
+            {moreToJoin.map((s) => (
+              <SessionCard key={s.id} s={s} invite />
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {past.length > 0 && (
+        <Section title="Past nights">
+          <PastNights nights={past} />
+        </Section>
       )}
 
       <NewSessionModal
