@@ -4,12 +4,8 @@
 // a night all take the same four values, in this order:
 //   {{1}} the player's first name   {{2}} the night's name
 //   {{3}} when it is                {{4}} the night's join link
-// finish_profile_short is about the account instead: {{1}} first name, nothing else.
 // The wording lives in Meta (WhatsApp Manager > Message templates): the app
 // only names the template and fills the values in.
-
-import { isProfileComplete, listWords, namesFromLegacy, stillMissing } from "./profile";
-import type { StoredProfile } from "./profile";
 
 export const WA_TEMPLATES = {
   /** "Hi {{1}}, a reminder that you're signed up for {{2}} on {{3}}. …: {{4}} See you on court!" */
@@ -18,8 +14,6 @@ export const WA_TEMPLATES = {
   waitlist_spot_open: { label: "Off the waitlist" },
   /** "Hi {{1}}, your spot for {{2}} on {{3}} isn't marked as paid yet. …: {{4}} Thanks!" The link opens the join page, which leads to paying. */
   payment_reminder: { label: "Payment reminder" },
-  /** PROFILE_REMINDER below. Logged as "finish_profile", like the longer template before it, so nobody gets both. */
-  finish_profile_short: { label: "Finish your profile" },
 } as const;
 
 export type WaKind = keyof typeof WA_TEMPLATES;
@@ -151,53 +145,6 @@ export function reminderTargets(
     send.push({ ...p, to });
   }
   return { send, noPhone, alreadySent: skipped };
-}
-
-/** The finish_profile_short template as submitted to Meta. Only shown here: a change has to be made, and approved, there. */
-export const PROFILE_REMINDER = "Hi {{1}}, your BH Padel player profile is missing some details. Please update your profile here: https://bhpadel.app/activate";
-
-export const profileReminderText = (first: string): string => PROFILE_REMINDER.replace("{{1}}", first);
-
-export interface ProfileReminderTarget {
-  userId: string;
-  name: string;
-  first: string;
-  missing: string;
-  to: string;
-}
-
-/**
- * Who gets the profile reminder: an unfinished profile and a usable phone. `sentTo` holds the account ids
- * and numbers already messaged; a number on two accounts gets one message.
- */
-export function profileReminderTargets(
-  accounts: (StoredProfile & { id: string; name: string; email: string })[],
-  sentTo: Set<string>,
-): ProfileReminderTarget[] {
-  const out: ProfileReminderTarget[] = [];
-  const seen = new Set(sentTo);
-  for (const a of accounts) {
-    const to = waRecipient(a.phone);
-    if (!to || seen.has(a.id) || seen.has(to) || isProfileComplete(a)) continue;
-    seen.add(to);
-    const missing = stillMissing(a);
-    // Only a name to confirm, from before the profile form: the form still asks, but there's nothing to list.
-    out.push({ userId: a.id, name: a.name, first: greetingName(a.firstName, namesFromLegacy(a.name, a.email).firstName), missing: listWords(missing) || "first and last name", to });
-  }
-  return out;
-}
-
-/** How long before the same person can be asked again, from their own card. */
-export const ASK_AGAIN_MS = 7 * 24 * 3600_000;
-export const mayAskAgain = (lastAt: number, now: number): boolean => now - lastAt >= ASK_AGAIN_MS;
-
-/** What GET /admin/whatsapp/profile returns. */
-export interface ProfileReminders {
-  configured: boolean;
-  /** Who would get one now, with what their profile is missing. */
-  targets: { name: string; first: string; missing: string }[];
-  /** Newest first. */
-  messages: { userId: string | null; name: string; status: WaStatus; error: string | null; at: number }[];
 }
 
 /** Automatic reminders: a night is due once it starts within `hours` and hasn't started yet. */

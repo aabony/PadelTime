@@ -16,8 +16,6 @@ import type { MemberRow, MemberSort } from "../../shared/members";
 import { ROLES, ROLE_LOCK_REASON, roleOf } from "../../shared/roles";
 import type { Role } from "../../shared/roles";
 import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, listWords, namesFromLegacy, stillMissing, validateProfilePatch } from "../../shared/profile";
-import type { ProfileReminders } from "../../shared/whatsapp";
-import { AskOnWhatsApp, ProfileReminder } from "../components/ProfileReminder";
 import { tennisLabel } from "../../shared/profileExtras";
 
 // Admin only: everyone who has registered — who they are, how to reach them,
@@ -52,7 +50,6 @@ function download(filename: string, text: string) {
 
 export function MembersPage() {
   const { data, error, loading, reload } = useLoad(() => Api.members(), []);
-  const reminders = useLoad(() => Api.profileReminders(), []);
   // Deleting is two taps: the button on a card, then a confirmation that names the person.
   const [deleting, setDeleting] = useState<MemberRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -159,7 +156,6 @@ export function MembersPage() {
             {unfinished} incomplete profile{unfinished === 1 ? "" : "s"}
           </button>
         )}
-        {unfinished > 0 && <ProfileReminder data={reminders.data} reload={reminders.reload} />}
       </div>
 
       {shown.length === 0 ? (
@@ -173,8 +169,6 @@ export function MembersPage() {
             <li key={m.id}>
               <MemberCard
                 m={m}
-                reminders={reminders.data}
-                onAsked={reminders.reload}
                 onEdit={() => {
                   setNotice(null);
                   setEditing(m);
@@ -253,14 +247,10 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 
 function MemberCard({
   m,
-  reminders,
-  onAsked,
   onEdit,
   onDelete,
 }: {
   m: MemberRow;
-  reminders: ProfileReminders | null;
-  onAsked: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -313,7 +303,6 @@ function MemberCard({
       {!m.profileComplete && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-soft px-3 py-2 text-xs text-amber-dark">
           <p className="min-w-0 flex-1 basis-40">Missing {listWords(stillMissing(m))}. They're asked for it the next time they open the app.</p>
-          {m.phone && <AskOnWhatsApp m={m} data={reminders} reload={onAsked} />}
         </div>
       )}
 
