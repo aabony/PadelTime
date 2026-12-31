@@ -18,6 +18,7 @@ import { EMPTY_EXTRAS } from "../src/shared/profileExtras";
 import type { MemberRow } from "../src/shared/members";
 
 const member = (over: Partial<MemberRow> & { id: string }): MemberRow => ({
+  whatsapp: null,
   name: "Ana Ruiz",
   email: "ana@example.com",
   photo: null,

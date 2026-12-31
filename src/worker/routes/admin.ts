@@ -1,6 +1,8 @@
 import { desc, eq, isNotNull, ne, and, sql } from "drizzle-orm";
 import type { DB } from "../lib/detail";
 import { Hono } from "hono";
+import { whatsAppReach, waRecipient } from "../../shared/whatsapp";
+import { waMessages } from "../db/schema";
 import { parseGender } from "../../shared/genders";
 import { normalizeLevel } from "../../shared/levels";
 import { NO_STATS, deleteBlock, deleteBlockReason, guestNameFor } from "../../shared/members";
@@ -70,6 +72,10 @@ adminRoutes.get("/admin/members", async (c) => {
 
   const organized = await organizedCounts(db);
 
+  // Whether WhatsApp reaches them, for the number they have now: a changed one has to be confirmed again.
+  const welcomes = await db.select({ userId: waMessages.userId, phone: waMessages.phone, status: waMessages.status }).from(waMessages).where(eq(waMessages.kind, "whatsapp_welcome"));
+  const reach = new Map(welcomes.map((w) => [`${w.userId}:${w.phone}`, w.status]));
+
   const members: MemberRow[] = users.map((row) => {
     const profile = {
       firstName: row.firstName,
@@ -90,6 +96,7 @@ adminRoutes.get("/admin/members", async (c) => {
       page: row.pageCode ? pagePath(pageNames(row).first, row.pageCode) : null,
       deleteBlockedBy: deleteBlock({ isSelf: row.id === u.id, isAdmin, organized: organized.get(row.id) ?? 0 }),
       profileComplete: isProfileComplete(profile),
+      whatsapp: whatsAppReach(reach.get(`${row.id}:${waRecipient(row.phone)}`)),
       registeredAt: row.createdAt.getTime(),
       stats: stats.get(row.id) ?? { ...NO_STATS },
       playsTennis: row.playsTennis,

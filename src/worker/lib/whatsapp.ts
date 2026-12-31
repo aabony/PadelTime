@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, ne, or } from "drizzle-orm";
 import { gameSessions, sessionPlayers, user, waMessages } from "../db/schema";
 import type { Env } from "../env";
 import type { DB } from "./detail";
@@ -12,7 +12,9 @@ import {
   nextStatus,
   reminderTargets,
   templateMessage,
+  waRecipient,
   WA_LANGUAGES,
+  welcomePath,
   whenText,
   type AutoReminderTimes,
   type WaCandidate,
@@ -273,6 +275,65 @@ export async function sendProfileReminders(
   };
   for (let i = 0; i < targets.length; i += PARALLEL) await Promise.all(targets.slice(i, i + PARALLEL).map(one));
   return { sent, failed };
+}
+
+/**
+ * The code in someone's welcome link. Made from the account and the number, so a second send carries the
+ * same link, a new number gets a new one, and nobody can guess another player's.
+ */
+export async function welcomeCode(env: Env, userId: string, to: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(env.BETTER_AUTH_SECRET || "insecure-dev-secret-change-me"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`whatsapp-welcome:${userId}:${to}`)));
+  return [...mac.slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+export const welcomeId = (code: string): string => `welcome:${code}`;
+
+/**
+ * The welcome, with the link that proves WhatsApp reaches them. Each account and number gets it once;
+ * `again` (an admin's button) sends it once more, until they've confirmed.
+ */
+export async function sendWelcome(
+  env: Env,
+  db: DB,
+  person: { id: string; name: string; firstName: string | null; phone: string | null },
+  appUrl: string,
+  { again = false, fetcher = fetch }: { again?: boolean; fetcher?: typeof fetch } = {},
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!whatsappConfigured(env)) return { ok: false, error: "WhatsApp isn't connected yet" };
+  const to = waRecipient(person.phone);
+  if (!to) return { ok: false, error: "There's no phone number to message" };
+  const code = await welcomeCode(env, person.id, to);
+  const id = welcomeId(code);
+  const t = now();
+  // Claimed in the log first, so two taps or two tabs send one message.
+  const claimed = await db
+    .insert(waMessages)
+    .values({ id, userId: person.id, kind: "whatsapp_welcome", phone: to, status: "queued", createdAt: t, updatedAt: t })
+    .onConflictDoUpdate({
+      target: waMessages.id,
+      set: { status: "queued", waId: null, error: null, createdAt: t, updatedAt: t },
+      setWhere: again ? or(eq(waMessages.status, "failed"), and(ne(waMessages.status, "read"), lte(waMessages.createdAt, t - 60_000))) : eq(waMessages.status, "failed"),
+    })
+    .returning({ id: waMessages.id });
+  if (claimed.length === 0) return { ok: false, error: "They were just sent it, or have already confirmed" };
+  const link = appUrl.replace(/\/$/, "") + welcomePath(code);
+  const result = await sendTemplate(env, to, "whatsapp_welcome", [greetingName(person.firstName, person.name), link], fetcher);
+  await db
+    .update(waMessages)
+    .set({ status: result.ok ? "sent" : "failed", waId: result.ok ? result.waId : null, error: result.ok ? null : result.error, updatedAt: now() })
+    // Someone quick may have opened the link already.
+    .where(and(eq(waMessages.id, id), eq(waMessages.status, "queued")));
+  return result.ok ? { ok: true } : { ok: false, error: result.error };
+}
+
+/** They opened the link in their welcome: WhatsApp reaches them. Null when the link isn't one of ours. */
+export async function confirmWelcome(db: DB, code: string): Promise<{ first: string } | null> {
+  if (!/^[0-9a-f]{12}$/.test(code)) return null;
+  const [m] = await db.update(waMessages).set({ status: "read", error: null, updatedAt: now() }).where(eq(waMessages.id, welcomeId(code))).returning({ userId: waMessages.userId });
+  if (!m) return null;
+  const [who] = m.userId ? await db.select({ name: user.name, firstName: user.firstName }).from(user).where(eq(user.id, m.userId)).limit(1) : [];
+  return { first: greetingName(who?.firstName, who?.name) };
 }
 
 /**
