@@ -66,7 +66,7 @@ function PayoutForm({ initial }: { initial: PayoutDetails }) {
   return (
     <div className="mx-auto max-w-md space-y-4">
       <div className="px-1">
-        <h1 className="text-2xl font-black tracking-tight text-navy">How you get paid</h1>
+        <h1 className="text-2xl font-black tracking-tight text-navy">Payment Settings</h1>
         <p className="mt-1 text-sm text-muted">Fill this in once. Every night you create uses it. Leave Venmo or Zelle blank to hide it.</p>
       </div>
       <Card>
