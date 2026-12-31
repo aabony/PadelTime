@@ -10,7 +10,7 @@ import { GenderToggle } from "../components/GenderSelect";
 import { PhoneField } from "../components/PhoneField";
 import { EmailAdder } from "../components/EmailAdder";
 import { PhotoPicker } from "../components/PhotoPicker";
-import { HeardFromQuestion, InstagramQuestion, TennisQuestion } from "../components/ExtraQuestions";
+import { HeardFromQuestion, InstagramQuestion, ShowSwitch, TennisQuestion, birthdayDetail } from "../components/ExtraQuestions";
 import { LevelToggle } from "../components/LevelSelect";
 import { Logo } from "../App";
 import { contactToConfirm } from "../../shared/activate";
@@ -61,7 +61,7 @@ function ProfileScreen({ next }: { next: string | null }) {
         <ProfileForm user={data.user} next={next} />
         {data.user.profileComplete && page && (
           <Link to={page.path} className="mt-4 flex min-h-11 items-center justify-center gap-1.5 font-bold text-royal hover:text-royal-dark">
-            <Icon name="trophy" /> See and share my player page
+            <Icon name="trophy" /> See and share my profile
           </Link>
         )}
       </div>
@@ -73,7 +73,7 @@ const HEADING: Record<ProfileStage, string> = { new: "Finish signing up", check:
 const INTRO: Record<ProfileStage, string> = {
   new: "A few details so the organizer can put you on the right court. You only do this once.",
   check: "The organizer set up your account. Make sure your name is spelled right, then add what's missing. You only do this once.",
-  done: "What the organizer sees when you join a tournament. Your level feeds the draw.",
+  done: "What the organizer needs for the draw, and what other players see on your profile.",
 };
 
 export function ProfileForm({ user, next }: { user: UserInfo; next: string | null }) {
@@ -97,6 +97,9 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
     ntrp: user.ntrp,
     instagram: user.instagram ?? "",
     heardFrom: user.heardFrom ?? "",
+    // Not asked yet counts as hidden, and stays "not asked" unless they touch the switch.
+    showBirthday: user.showBirthday,
+    showInstagram: user.showInstagram,
   });
   const setExtra = (change: Partial<typeof extras>) => {
     setError(null);
@@ -123,7 +126,7 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
     }
     setBusy(true);
     try {
-      const res = await Api.saveProfile(firstTime ? form : { ...form, ...extras });
+      const res = await Api.saveProfile(firstTime ? form : { ...form, ...extras, showBirthday: extras.showBirthday ?? undefined, showInstagram: extras.showInstagram ?? undefined });
       // Better Auth caches the user in the cookie for a few minutes; refresh
       // it so the header shows the new name straight away.
       await authClient.updateUser({ name: res.user.name });
@@ -187,9 +190,12 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
         <BigField label="Date of birth">
           <BigInput type="date" value={form.dob} onChange={(e) => set("dob", e.target.value)} autoComplete="bday" required max={new Date().toISOString().slice(0, 10)} />
         </BigField>
+        {!firstTime && (
+          <ShowSwitch label="Show my birthday on my profile" detail={birthdayDetail(form.dob)} on={!!extras.showBirthday} onChange={(showBirthday) => setExtra({ showBirthday })} />
+        )}
         <BigFieldGroup
           label="My level"
-          hint="The organizer uses it for the draw. It's also on your player page, for people you share that link with."
+          hint="The organizer uses it for the draw. Signed-in players also see it on your profile."
         >
           <LevelToggle layout="big" value={form.level} onChange={(level) => set("level", level)} />
         </BigFieldGroup>
@@ -209,7 +215,14 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
         {!firstTime && (
           <>
             <TennisQuestion value={extras} onChange={setExtra} />
-            <InstagramQuestion value={extras.instagram} onChange={(instagram) => setExtra({ instagram })} />
+            <InstagramQuestion
+              value={extras.instagram}
+              // Added just now, next to the switch that says who sees it: on to start with. One given earlier keeps its answer.
+              onChange={(instagram) => setExtra({ instagram, ...(!user.instagram && extras.showInstagram == null && { showInstagram: true }) })}
+            />
+            {extras.instagram.trim() && (
+              <ShowSwitch label="Show my Instagram on my profile" detail="For signed-in players only." on={!!extras.showInstagram} onChange={(showInstagram) => setExtra({ showInstagram })} />
+            )}
             <HeardFromQuestion value={extras.heardFrom} onChange={(heardFrom) => setExtra({ heardFrom })} />
           </>
         )}

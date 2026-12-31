@@ -126,7 +126,7 @@ export function Home() {
           <h1 className="break-words text-2xl font-black tracking-tight text-navy">Hey {firstName(data.user.name)}</h1>
           {page && (
             <Link to={page.path} className="inline-flex min-h-11 items-center gap-1.5 font-bold text-royal hover:text-royal-dark">
-              <Icon name="trophy" /> See and share my player page
+              <Icon name="trophy" /> See and share my profile
             </Link>
           )}
           {isOrganizer && (

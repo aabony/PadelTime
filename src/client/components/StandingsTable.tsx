@@ -1,5 +1,7 @@
+import { Fragment } from "react";
 import { pointsPerGame } from "../../shared/standings";
 import type { StandingRow } from "../../shared/types";
+import { PlayerLink } from "./PlayerLink";
 import { cls } from "./ui";
 
 export const rankStyle = (i: number) =>
@@ -14,17 +16,38 @@ export const rankStyle = (i: number) =>
 /** Points per game for display: one decimal, or "–" before a first game. */
 export const perGame = (row: { points: number; played: number }) => (row.played > 0 ? pointsPerGame(row).toFixed(1) : "–");
 
+type Person = { id: string; name: string; page?: string | null };
+
+/** Who a row is about: one player, or the two of a team, each opening their own profile. */
+export function RowName({ row, players }: { row: StandingRow; players: Person[] }) {
+  const people = (row.members ?? [row.playerId]).flatMap((id) => players.find((p) => p.id === id) ?? []);
+  if (people.length === 0 || !people.some((p) => p.page)) return <>{row.name}</>;
+  return (
+    <>
+      {people.map((p, i) => (
+        <Fragment key={p.id}>
+          {i > 0 && " & "}
+          <PlayerLink page={p.page}>{p.name}</PlayerLink>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 export function StandingsTable({
   standings,
   highlightId,
   compact = false,
   perGameFirst = false,
+  players = [],
 }: {
   standings: StandingRow[];
   highlightId?: string | null;
   compact?: boolean;
   /** The table is ranked on points a game (a team night with finals), so that's the bold number. */
   perGameFirst?: boolean;
+  /** The night's players: with their profile's address, their name opens it. */
+  players?: Person[];
 }) {
   if (standings.length === 0) {
     return <p className="py-6 text-center text-sm text-muted">No players yet.</p>;
@@ -71,7 +94,7 @@ export function StandingsTable({
                 </span>
               </td>
               <td className={cls("py-2 pr-2 font-semibold", row.ranked ? "text-navy" : "text-muted")}>
-                {row.name}
+                <RowName row={row} players={players} />
                 {isMe(row) && <span className="ml-1.5 text-xs font-bold text-royal">you</span>}
                 {row.subNote && <span className="block text-[11px] font-medium text-help">{row.subNote}</span>}
                 {!row.ranked && row.played > 0 && <span className="block text-[11px] font-medium text-help">too few games to rank</span>}

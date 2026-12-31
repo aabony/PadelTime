@@ -79,7 +79,6 @@ export const Api = {
   /** Someone's own page, by the last part of its address. */
   playerPage: (slug: string) => req<PlayerPage>(`/players/${encodeURIComponent(slug)}`),
   myPage: () => req<{ path: string }>("/me/page"),
-  newPageLink: () => req<{ path: string }>("/me/page/new-link", post({})),
   uploadPhoto: (jpeg: Blob) => req<{ photo: string }>("/me/photo", { method: "PUT", body: jpeg, headers: { "Content-Type": "image/jpeg" } }),
   removePhoto: () => req<{ ok: true }>("/me/photo", { method: "DELETE" }),
   removeMemberPhoto: (id: string) => req<{ ok: true }>(`/admin/members/${id}/photo`, { method: "DELETE" }),

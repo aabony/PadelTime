@@ -18,7 +18,7 @@ import { GenderToggle } from "../components/GenderSelect";
 import { LevelToggle } from "../components/LevelSelect";
 import { money } from "../../shared/payments";
 import { NightPhotos } from "../components/NightPhotos";
-import { StandingsTable } from "../components/StandingsTable";
+import { RowName, StandingsTable } from "../components/StandingsTable";
 import type { Gender } from "../../shared/genders";
 import type { JoinInfo } from "../../shared/types";
 
@@ -31,21 +31,21 @@ function FinalResults({ code }: { code: string }) {
   return (
     <Card className="mt-4">
       <h3 className="text-lg font-black text-navy"><Icon name="trophy" /> Final results</h3>
-      {data.finalPlaces && <FinalPlaces places={data.finalPlaces} table={table} />}
+      {data.finalPlaces && <FinalPlaces places={data.finalPlaces} table={table} players={data.players} />}
       {podium.length > 0 && !data.finalPlaces && (
         <p className="mb-2 mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-sm font-semibold text-ink">
           {podium.map((r, i) => (
             <span key={r.name + i} className="inline-flex items-center gap-1.5">
-              <Medal place={(i + 1) as 1 | 2 | 3} /> {r.name} {r.points}
+              <Medal place={(i + 1) as 1 | 2 | 3} /> <span><RowName row={r} players={data.players} /></span> {r.points}
             </span>
           ))}
         </p>
       )}
-      <StandingsTable standings={table} compact perGameFirst={data.teamFinals > 0} />
+      <StandingsTable players={data.players} standings={table} compact perGameFirst={data.teamFinals > 0} />
       {data.beginnerStandings && data.beginnerStandings.some((r) => r.played > 0) && (
         <>
           <h4 className="mt-4 mb-1 text-sm font-black text-navy"><Icon name="beginner" /> Beginner court</h4>
-          <StandingsTable standings={data.beginnerStandings.filter((r) => r.played > 0)} compact />
+          <StandingsTable players={data.players} standings={data.beginnerStandings.filter((r) => r.played > 0)} compact />
         </>
       )}
     </Card>
@@ -550,7 +550,7 @@ export function JoinPage() {
           {!over && session && (data.status !== "open" || data.myLevel == null) && (
             <Card className="mt-4">
               <h3 className="text-lg font-black text-navy">Your level</h3>
-              <p className="mb-3 text-xs text-muted">Only you and the organizer see it.</p>
+              <p className="mb-3 text-xs text-muted">The organizer uses it for the draw.</p>
               <LevelToggle value={level} busy={busy === "level"} onChange={pickLevel} />
             </Card>
           )}

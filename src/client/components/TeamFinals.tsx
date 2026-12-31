@@ -7,7 +7,7 @@ import type { MatchRow, RoundRow, SessionDetail, StandingRow } from "../../share
 import { Api } from "../lib/api";
 import { Icon, Medal } from "./Icon";
 import { ScoreEntry } from "./ScoreEntry";
-import { perGame } from "./StandingsTable";
+import { RowName, perGame } from "./StandingsTable";
 import { SwitchPlayers, SwitchSmall } from "./SwitchPlayers";
 import { Duo } from "./TeamFaces";
 import { Badge, Button, Modal, cls } from "./ui";
@@ -55,7 +55,7 @@ export function TeamTable({ d }: { d: SessionDetail }) {
             >
               <span className={cls("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-black", i < Math.max(cut, 1) ? "bg-lime text-navy" : "bg-canvas text-help")}>{i + 1}</span>
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] text-navy">{r.members?.map(name).join(" & ") ?? r.name}</b>
+                <b className="block text-[15px] text-navy"><RowName row={r} players={d.players.map((p) => ({ ...p, name: name(p.id) }))} /></b>
                 {r.subNote && <span className="block text-xs text-help">{r.subNote}</span>}
               </span>
               <span className="text-xs text-help">
@@ -243,8 +243,12 @@ const lastOn = (rounds: RoundRow[], court: number): MatchRow | undefined =>
     .find((m) => m.court === court);
 
 /** Who finished where: the finals' places, and that the points table has the rest. */
-export function FinalPlaces({ places, table }: { places: FinalPlace[]; table: StandingRow[] }) {
+export function FinalPlaces({ places, table, players }: { places: FinalPlace[]; table: StandingRow[]; players: { id: string; name: string; page?: string | null }[] }) {
   const row = (key: string) => table.find((r) => r.playerId === key);
+  const named = (key: string) => {
+    const r = row(key);
+    return r ? <RowName row={r} players={players} /> : "A team";
+  };
   const played = table.filter((r) => r.played > 0).length;
   return (
     <div data-testid="final-places">
@@ -259,7 +263,7 @@ export function FinalPlaces({ places, table }: { places: FinalPlace[]; table: St
               <span className="flex w-6 justify-center font-black text-help">{p.place}</span>
             )}
             <span className="min-w-0">
-              <b className="block text-[17px] text-navy">{row(p.key)?.name ?? "A team"}</b>
+              <b className="block text-[17px] text-navy">{named(p.key)}</b>
               <span className="text-sm text-help">{[p.how, row(p.key)?.subNote].filter(Boolean).join(". ")}</span>
             </span>
           </li>

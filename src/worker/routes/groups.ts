@@ -16,6 +16,7 @@ import { normalizeNewbieCap } from "../../shared/newbieCap";
 import { normalizePrices } from "../../shared/payments";
 import { gameSessions, groupMembers, groups, matches, playerResults, rounds, sessionPlayers, user } from "../db/schema";
 import type { DB } from "../lib/detail";
+import { pagePathFor } from "../lib/playerPage";
 import { isGroupOrganizer, loadPlayersFor, loadTracksFor } from "../lib/detail";
 import { PHONE_TAKEN, phoneTakenByAnother } from "../lib/phoneOwner";
 import { asInt, inviteCode, newId, now, trimmed } from "../lib/util";
@@ -244,6 +245,8 @@ function toUserInfo(u: AuthedUser): UserInfo {
     ntrp: u.ntrp,
     instagram: u.instagram,
     heardFrom: u.heardFrom,
+    showBirthday: u.showBirthday,
+    showInstagram: u.showInstagram,
     asked: u.asked,
   };
 }
@@ -280,6 +283,7 @@ groupRoutes.put("/me/profile", async (c) => {
       updatedAt: new Date(),
     })
     .where(eq(user.id, u.id));
+  await pagePathFor(db, u.id); // their name now leads to their profile
   return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, phoneVerified: u.phoneVerified && !phoneChanged, name: displayName(p) }) });
 });
 
@@ -306,6 +310,7 @@ groupRoutes.patch("/me/profile", async (c) => {
     .update(user)
     .set({ ...p, ...more.extras, ...(phoneChanged ? { phoneVerified: false } : {}), name, profileAsked: asked, updatedAt: new Date() })
     .where(eq(user.id, u.id));
+  await pagePathFor(db, u.id); // their name now leads to their profile
   return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, phoneVerified: u.phoneVerified && !phoneChanged, name, asked: parseAsked(asked) }) });
 });
 

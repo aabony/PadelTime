@@ -7,6 +7,7 @@ import { GenderToggle } from "./GenderSelect";
 import { Icon } from "./Icon";
 import { LevelToggle } from "./LevelSelect";
 import { PlayerFace } from "./PlayerArt";
+import { Link } from "react-router-dom";
 import { Modal } from "./ui";
 
 /**
@@ -56,12 +57,17 @@ export function PlayerSheet({
       <div className="space-y-5">
         <GenderToggle value={p.gender} busy={busy} onChange={onGender} />
         <LevelToggle layout="grid" value={newbie ? NEWBIE : p.level} busy={busy} onChange={onLevel} />
-        {(p.phone || p.playtomicLevel != null) && (
+        {(p.phone || p.page || p.playtomicLevel != null) && (
           <p className="flex flex-wrap items-center gap-x-4 text-sm text-muted">
             {p.phone && (
               <a href={`tel:${normalizePhone(p.phone)}`} className="inline-flex min-h-11 items-center gap-1.5 font-bold text-royal">
                 <Icon name="phone" /> {formatPhone(p.phone)}
               </a>
+            )}
+            {p.page && (
+              <Link to={p.page} className="inline-flex min-h-11 items-center gap-1.5 font-bold text-royal">
+                <Icon name="trophy" /> See profile
+              </Link>
             )}
             {p.playtomicLevel != null && <span>Playtomic {p.playtomicLevel.toFixed(1)}</span>}
           </p>
