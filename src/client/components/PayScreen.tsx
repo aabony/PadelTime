@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Api } from "../lib/api";
 import { formatPhone } from "../../shared/phone";
-import { PAY_METHOD_LABEL, money, parsePayMethod, venmoLink } from "../../shared/payments";
+import { PAY_METHOD_LABEL, money, parsePayMethod, venmoLink, zelleLink } from "../../shared/payments";
 import type { MyPayment, PayMethod, PayoutDetails } from "../../shared/payments";
 import type { SessionDetail } from "../../shared/types";
+import { ZelleCode } from "./ZelleCode";
 import { Button, Card, cls } from "./ui";
 
 type Run = (key: string, fn: () => Promise<unknown>) => Promise<void>;
@@ -72,8 +73,9 @@ function MethodMark({ method }: { method: PayMethod }) {
 function PayCard({ p, method, setMethod }: { p: MyPayment; method: PayMethod | null; setMethod: (m: PayMethod) => void }) {
   const { venmo, zelleEmail, zellePhone, zelleName } = p.payout;
   const ways = waysToPay(p.payout);
-  // Set once the Zelle button is tapped: what was copied, or "" when the browser wouldn't copy.
-  const [zelleCopied, setZelleCopied] = useState<string | null>(null);
+  const zelle = zelleLink(p.payout);
+  // Set once the Zelle button is tapped, when the browser let the memo be copied.
+  const [memoCopied, setMemoCopied] = useState(false);
   const button = "mt-3 flex h-[52px] w-full items-center justify-center rounded-full text-base font-bold text-white";
   return (
     <Card>
@@ -120,27 +122,27 @@ function PayCard({ p, method, setMethod }: { p: MyPayment; method: PayMethod | n
               <p className="mt-2 text-center text-xs text-muted">Venmo opens with the amount and memo filled in.</p>
             </>
           )}
-          {/* Zelle has no link: it lives in each bank's app. The button copies who to pay and says what to do next. */}
-          {method === "zelle" && (
+          {/* The link can't carry the amount or memo, so the memo is copied on the way out, ready to paste. */}
+          {method === "zelle" && zelle && (
             <>
-              <button
-                type="button"
-                onClick={async () => {
-                  const copied = await navigator.clipboard.writeText(zellePhone ?? zelleEmail!).then(() => true, () => false);
-                  setZelleCopied(copied ? (zellePhone ? "Phone number" : "Email") : "");
+              <a
+                href={zelle}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => {
+                  navigator.clipboard?.writeText(p.note).then(
+                    () => setMemoCopied(true),
+                    () => {},
+                  );
                 }}
                 className={cls(button, "bg-[#6d1ed4]")}
               >
                 Pay Zelle here
-              </button>
-              {zelleCopied == null ? (
-                <p className="mt-2 text-center text-xs text-muted">Copies the {zellePhone ? "phone number" : "email"} for your bank's app.</p>
-              ) : (
-                <p className="mt-2 text-center text-sm text-ink" role="status">
-                  {zelleCopied && <b className="block text-mint-dark">{zelleCopied} copied</b>}
-                  Open your bank's app, choose Zelle and send {money(p.amountCents)}.
-                </p>
-              )}
+              </a>
+              <p className="mt-2 text-center text-xs text-muted" role="status">
+                {memoCopied && <b className="block text-sm text-mint-dark">Memo copied</b>}
+                Pick your bank and its app opens. Enter {money(p.amountCents)} and paste the memo.
+              </p>
             </>
           )}
           <div className="mt-4 space-y-1.5 border-t border-line pt-3">
@@ -154,6 +156,15 @@ function PayCard({ p, method, setMethod }: { p: MyPayment; method: PayMethod | n
             )}
             <Detail label="Memo" value={p.note} copy={p.note} />
           </div>
+          {method === "zelle" && zelle && (
+            <div className="mt-4 flex items-center gap-3 border-t border-line pt-4">
+              <ZelleCode link={zelle} className="size-44 shrink-0" />
+              <p className="text-sm text-muted">
+                <b className="block text-navy">On a computer?</b>
+                Scan this with your phone's camera to pay with Zelle®.
+              </p>
+            </div>
+          )}
         </>
       )}
     </Card>
