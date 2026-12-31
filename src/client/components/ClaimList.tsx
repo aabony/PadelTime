@@ -25,7 +25,7 @@ export function ClaimList({
     <div className="min-h-dvh bg-canvas pb-10">
       <div className="bg-royal px-5 pb-16 pt-7 text-white">
         <div className="mx-auto max-w-lg">
-          <div className="inline-flex rounded-full bg-white px-3 py-1.5">
+          <div className="inline-flex rounded-full bg-white px-4 py-1.5">
             <Logo to="/" />
           </div>
           <h1 className="mt-5 text-[40px] font-black leading-none tracking-tight">Claim your profile</h1>

@@ -21,16 +21,9 @@ import { firstName } from "./lib/format";
 
 export function Logo({ to = "/app" }: { to?: string }) {
   return (
-    <Link to={to} className="flex shrink-0 items-center gap-2 font-black tracking-tight text-navy">
-      <img src="/icon.svg" alt="" className="size-8" />
-      {/* BH, the Star of David, Padel. The star is drawn: the emoji turns into a purple square on iPhones. */}
-      <span className="flex items-center gap-[3px] text-lg">
-        BH{" "}
-        <svg aria-hidden="true" className="size-[17px] text-royal" viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="10">
-          <path d="M50 10L84.64 70L15.36 70ZM50 90L15.36 30L84.64 30Z" />
-        </svg>
-        <span className="text-royal">Padel</span>
-      </span>
+    <Link to={to} className="flex h-8 shrink-0 items-center">
+      {/* BH, the racket with a Star of David, PADEL: one drawing, so it looks the same on every phone. */}
+      <img src="/logo.svg" alt="BH Padel" width={456} height={63} className="h-[19px] w-auto" />
     </Link>
   );
 }
