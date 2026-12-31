@@ -1,9 +1,10 @@
-import { and, eq, gte, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { gameSessions, sessionPlayers, user, waMessages } from "../db/schema";
 import type { Env } from "../env";
 import type { DB } from "./detail";
 import { newId, now } from "./util";
 import {
+  ASK_AGAIN_MS,
   dueAutoReminder,
   dueForAutoReminder,
   parseClock,
@@ -15,6 +16,7 @@ import {
   whenText,
   type AutoReminderTimes,
   type WaCandidate,
+  type ProfileReminderTarget,
   type WaKind,
   type WaLogKind,
 } from "../../shared/whatsapp";
@@ -53,7 +55,7 @@ export async function sendTemplate(
   env: Env,
   to: string,
   kind: WaKind,
-  values: [string, string, string, string],
+  values: string[],
   fetcher: typeof fetch = fetch,
 ): Promise<SendResult> {
   if (!whatsappConfigured(env)) return { ok: false, error: "WhatsApp isn't connected yet" };
@@ -76,7 +78,7 @@ async function sendOnce(
   env: Env,
   to: string,
   kind: WaKind,
-  values: [string, string, string, string],
+  values: string[],
   language: string,
   fetcher: typeof fetch,
 ): Promise<SendResult & { code?: number }> {
@@ -229,6 +231,47 @@ export async function sendToPlayers(
       }),
     );
   }
+  return { sent, failed };
+}
+
+/** One row per account, so two taps or two open tabs can never message someone twice. */
+const profileReminderId = (userId: string) => `finish_profile:${userId}`;
+
+/**
+ * Ask these people to finish their profile. Each message is claimed in the log before it goes
+ * to Meta: someone already claimed is skipped, unless their last one failed or, with `again`,
+ * it was long enough ago.
+ */
+export async function sendProfileReminders(
+  env: Env,
+  db: DB,
+  targets: ProfileReminderTarget[],
+  { again = false, fetcher = fetch }: { again?: boolean; fetcher?: typeof fetch } = {},
+): Promise<{ sent: number; failed: { name: string; error: string }[] }> {
+  let sent = 0;
+  const failed: { name: string; error: string }[] = [];
+  const one = async (p: ProfileReminderTarget) => {
+    const id = profileReminderId(p.userId);
+    const t = now();
+    const claimed = await db
+      .insert(waMessages)
+      .values({ id, userId: p.userId, kind: "finish_profile", phone: p.to, status: "queued", createdAt: t, updatedAt: t })
+      .onConflictDoUpdate({
+        target: waMessages.id,
+        set: { status: "queued", phone: p.to, waId: null, error: null, createdAt: t, updatedAt: t },
+        setWhere: again ? or(eq(waMessages.status, "failed"), lte(waMessages.createdAt, t - ASK_AGAIN_MS)) : eq(waMessages.status, "failed"),
+      })
+      .returning({ id: waMessages.id });
+    if (claimed.length === 0) return;
+    const result = await sendTemplate(env, p.to, "finish_profile", [p.first, p.missing], fetcher);
+    await db
+      .update(waMessages)
+      .set({ status: result.ok ? "sent" : "failed", waId: result.ok ? result.waId : null, error: result.ok ? null : result.error, updatedAt: now() })
+      .where(eq(waMessages.id, id));
+    if (result.ok) sent++;
+    else failed.push({ name: p.name, error: result.error });
+  };
+  for (let i = 0; i < targets.length; i += PARALLEL) await Promise.all(targets.slice(i, i + PARALLEL).map(one));
   return { sent, failed };
 }
 

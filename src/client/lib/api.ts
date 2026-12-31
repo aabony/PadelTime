@@ -12,7 +12,7 @@ import type { TeamFinals } from "../../shared/teamNight";
 import type { PlayerPage } from "../../shared/playerPage";
 import type { ClaimInfo } from "../../shared/claim";
 import type { MembersResponse } from "../../shared/members";
-import type { WhatsAppSummary } from "../../shared/whatsapp";
+import type { ProfileReminders, WhatsAppSummary } from "../../shared/whatsapp";
 import type { NightPhotos } from "../../shared/nightPhotos";
 import type { NightPrices, PayMethod, PaymentsSummary, PayoutDetails } from "../../shared/payments";
 
@@ -129,6 +129,10 @@ export const Api = {
   },
   deleteNightPhoto: (id: string, photoId: string) => req<{ ok: true }>(`/sessions/${id}/photos/${photoId}`, { method: "DELETE" }),
   whatsapp: (id: string) => req<WhatsAppSummary>(`/sessions/${id}/whatsapp`),
+  profileReminders: () => req<ProfileReminders>("/admin/whatsapp/profile"),
+  /** To the admin's own phone, once to each of the `count` people they were shown, or to one person. */
+  sendProfileReminders: (body: { test: true } | { count: number } | { userId: string }) =>
+    req<{ sent: number; failed: { name: string; error: string }[] }>("/admin/whatsapp/profile", post(body)),
   registerWhatsApp: (pin: string) => req<{ ok: true }>("/whatsapp/register", post({ pin })),
   sendReminder: (id: string, again = false) =>
     req<{ sent: number; failed: { name: string; error: string }[]; noPhone: string[]; alreadySent: number }>(
