@@ -27,7 +27,7 @@ function fit(c: CanvasRenderingContext2D, text: string, width: number): string {
 
 export async function drawClaimCard(canvas: HTMLCanvasElement, players: ClaimPlayer[]): Promise<void> {
   await Promise.all(["900 90px Inter", "800 36px Inter"].map((f) => document.fonts.load(f)));
-  const icon = await image("/icon.svg");
+  const logo = await image("/logo.svg");
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const c = canvas.getContext("2d")!;
@@ -50,22 +50,8 @@ export async function drawClaimCard(canvas: HTMLCanvasElement, players: ClaimPla
   c.fillRect(0, 0, CARD_W, CARD_H);
 
   // Logo
-  box(56, 52, 347, 86, 43, "#fff");
-  c.save();
-  c.beginPath();
-  c.roundRect(72, 64, 62, 62, 14);
-  c.clip();
-  c.drawImage(icon, 72, 64, 62, 62);
-  c.restore();
-  text("BH", 148, 110, "900 42px", NAVY, -1.3);
-  c.save();
-  c.translate(213, 76);
-  c.scale(0.38, 0.38);
-  c.lineWidth = 10;
-  c.strokeStyle = BLUE;
-  c.stroke(new Path2D("M50 10L84.64 70L15.36 70ZM50 90L15.36 30L84.64 30Z"));
-  c.restore();
-  text("Padel", 258, 110, "900 42px", BLUE, -1.3);
+  box(56, 52, 378, 86, 43, "#fff");
+  c.drawImage(logo, 90, 73.6, 309, 42.7);
 
   text("Claim", 54, 300, "900 104px", "#fff", -4);
   text("your", 54, 402, "900 104px", "#fff", -4);

@@ -411,7 +411,7 @@ export function JoinPage() {
           <PartnerInvite night={data} invite={invite} />
         ) : (
           <div className="court-banner relative h-40 sm:rounded-b-3xl">
-            <div className="absolute left-4 top-4 inline-flex rounded-full bg-white px-3 py-1.5 shadow-md">
+            <div className="absolute left-4 top-4 inline-flex rounded-full bg-white px-4 py-1.5 shadow-md">
               <Logo to="/" />
             </div>
           </div>
