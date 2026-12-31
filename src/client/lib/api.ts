@@ -1,3 +1,4 @@
+import type { AccountCheck } from "../../shared/contact";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   ResultsData,
@@ -67,6 +68,8 @@ const patch = (body: unknown): RequestInit => ({ method: "PATCH", body: JSON.str
 
 export const Api = {
   me: () => req<MeResponse>("/me"),
+  /** Does this number or email have an account? Short wait: signing in goes on without an answer. */
+  checkAccount: (contact: string) => req<{ account: AccountCheck }>("/sign-in/check", post({ contact }), 5000),
   members: () => req<MembersResponse>("/admin/members"),
   updateMember: (id: string, body: Record<string, unknown>) =>
     req<{ ok: true; name: string; profileComplete: boolean }>(`/admin/members/${id}`, { method: "PUT", body: JSON.stringify(body) }),

@@ -145,6 +145,11 @@ export const NEW_TABLES: { migration: string; table: string; statements: string[
       "CREATE INDEX IF NOT EXISTS ix_session_photos ON session_photos (session_id, created_at)",
     ],
   },
+  {
+    migration: "0030_sign_in_checks.sql",
+    table: "sign_in_checks",
+    statements: ["CREATE TABLE IF NOT EXISTS sign_in_checks (id text PRIMARY KEY NOT NULL, since integer NOT NULL, checks integer NOT NULL)"],
+  },
 ];
 
 export async function ensureSchema(db: Env["DB"]): Promise<void> {
