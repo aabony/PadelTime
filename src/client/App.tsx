@@ -1,6 +1,6 @@
-import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { authClient } from "./lib/auth";
-import { Avatar, PageSpinner } from "./components/ui";
+import { PageSpinner } from "./components/ui";
 import { Landing } from "./pages/Landing";
 import { AuthPage } from "./pages/AuthPage";
 import { Home } from "./pages/Home";
@@ -15,9 +15,8 @@ import { PayoutPage } from "./pages/PayoutPage";
 import { MembersPage } from "./pages/MembersPage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
 import { LegalFooter } from "./components/LegalFooter";
+import { AccountMenu } from "./components/AccountMenu";
 import { ProfileNudge } from "./components/ProfileNudge";
-import { ownPhoto } from "../shared/photo";
-import { firstName } from "./lib/format";
 
 export function Logo({ to = "/app" }: { to?: string }) {
   return (
@@ -41,7 +40,6 @@ export function LogoOnBlue({ to = "/" }: { to?: string }) {
 function AppLayout() {
   const { data: session, isPending, isRefetching } = authClient.useSession();
   const location = useLocation();
-  const navigate = useNavigate();
 
   // Never bounce to login while a session read is still in flight.
   if (isPending || (isRefetching && !session)) return <PageSpinner />;
@@ -54,25 +52,7 @@ function AppLayout() {
       <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <Logo />
-          <div className="flex min-w-0 items-center gap-1 sm:gap-3">
-            <Link
-              to={`/profile?next=${encodeURIComponent(location.pathname + location.search)}`}
-              className="flex min-w-0 items-center gap-2 text-sm font-semibold text-muted hover:text-navy"
-              aria-label="Your profile"
-            >
-              <Avatar name={session.user.name} photo={ownPhoto(session.user.image)} size="xs" />
-              <span className="truncate">{firstName(session.user.name) || "Profile"}</span>
-            </Link>
-            <button
-              className="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-muted hover:bg-line hover:text-navy"
-              onClick={async () => {
-                await authClient.signOut();
-                navigate("/");
-              }}
-            >
-              Sign out
-            </button>
-          </div>
+          <AccountMenu user={session.user} />
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6 pb-28">
