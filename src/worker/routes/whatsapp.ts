@@ -163,7 +163,7 @@ whatsappRoutes.post("/admin/whatsapp/profile", async (c) => {
     // To the admin's own phone, and not in the log: it isn't their reminder.
     const to = waRecipient(u.phone);
     if (!to) return c.json({ error: "Add your phone number to your profile first" }, 400);
-    const r = await sendTemplate(c.env, to, "finish_profile", [greetingName(u.firstName, u.name), "date of birth, gender and level"]);
+    const r = await sendTemplate(c.env, to, "finish_profile_short", [greetingName(u.firstName, u.name)]);
     return r.ok ? c.json({ sent: 1, failed: [] }) : c.json({ error: r.error }, 400);
   }
   const { accounts, log, targets } = await profileReminders(c.get("db"));

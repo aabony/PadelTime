@@ -329,7 +329,7 @@ export const waMessages = sqliteTable(
     sessionId: text("session_id"),
     playerId: text("player_id"),
     userId: text("user_id"),
-    /** The template: game_reminder | waitlist_spot_open | payment_reminder | finish_profile. */
+    /** The template: game_reminder | waitlist_spot_open | payment_reminder | finish_profile (sent as finish_profile_short). */
     kind: text("kind").notNull(),
     /** Digits with the country code, as sent to Meta. */
     phone: text("phone").notNull(),

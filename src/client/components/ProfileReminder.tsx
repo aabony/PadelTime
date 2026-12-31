@@ -2,14 +2,14 @@ import { useState } from "react";
 import { finishProfileMessage, namesFromLegacy } from "../../shared/profile";
 import type { MemberRow } from "../../shared/members";
 import { normalizePhone } from "../../shared/phone";
-import { PROFILE_REMINDER_BUTTON, mayAskAgain, profileReminderText } from "../../shared/whatsapp";
+import { mayAskAgain, profileReminderText } from "../../shared/whatsapp";
 import type { ProfileReminders } from "../../shared/whatsapp";
 import { Api } from "../lib/api";
 import { Badge, Button, ErrorNote, Modal } from "./ui";
 
 /** Meta's reason, in words, for the ones an organizer can do something about. */
 function reason(error: string | null): string {
-  if (error?.startsWith("132001")) return "Meta hasn't approved the finish_profile template yet.";
+  if (error?.startsWith("132001")) return "Meta hasn't approved the finish_profile_short template yet.";
   if (error?.startsWith("131026")) return "This number can't get WhatsApp messages.";
   return error ?? "It couldn't be sent.";
 }
@@ -62,10 +62,9 @@ function Body({ data, reload }: { data: ProfileReminders; reload: () => void }) 
       {n > 0 ? (
         <>
           <div className="rounded-2xl bg-canvas p-4 text-ink">
-            <p>{profileReminderText(targets[0].first, targets[0].missing)}</p>
-            <p className="mt-3 border-t border-line pt-3 text-center font-bold text-royal">{PROFILE_REMINDER_BUTTON}</p>
+            <p className="break-words">{profileReminderText(targets[0].first)}</p>
           </div>
-          <p className="text-sm text-help">Everyone with an unfinished profile and a phone number gets this once, with their own name and what they're missing.</p>
+          <p className="text-sm text-help">Everyone with an unfinished profile and a phone number gets this once, with their own first name.</p>
           <details className="text-sm">
             <summary className="cursor-pointer font-bold text-royal">See the {people}</summary>
             <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-ink">

@@ -4,7 +4,7 @@
 // a night all take the same four values, in this order:
 //   {{1}} the player's first name   {{2}} the night's name
 //   {{3}} when it is                {{4}} the night's join link
-// finish_profile is about the account instead: {{1}} first name, {{2}} what is missing.
+// finish_profile_short is about the account instead: {{1}} first name, nothing else.
 // The wording lives in Meta (WhatsApp Manager > Message templates): the app
 // only names the template and fills the values in.
 
@@ -18,8 +18,8 @@ export const WA_TEMPLATES = {
   waitlist_spot_open: { label: "Off the waitlist" },
   /** "Hi {{1}}, your spot for {{2}} on {{3}} isn't marked as paid yet. …: {{4}} Thanks!" The link opens the join page, which leads to paying. */
   payment_reminder: { label: "Payment reminder" },
-  /** PROFILE_REMINDER below, with an "Update my profile" button to /activate that is part of the template. */
-  finish_profile: { label: "Finish your profile" },
+  /** PROFILE_REMINDER below. Logged as "finish_profile", like the longer template before it, so nobody gets both. */
+  finish_profile_short: { label: "Finish your profile" },
 } as const;
 
 export type WaKind = keyof typeof WA_TEMPLATES;
@@ -153,11 +153,10 @@ export function reminderTargets(
   return { send, noPhone, alreadySent: skipped };
 }
 
-/** The finish_profile template as submitted to Meta. Only shown here: a change has to be made, and approved, there. */
-export const PROFILE_REMINDER = "Hi {{1}}, your BH Padel player profile is missing some details: {{2}}. We use them to put you on the right court on game night. You can add them with the button below.";
-export const PROFILE_REMINDER_BUTTON = "Update my profile";
+/** The finish_profile_short template as submitted to Meta. Only shown here: a change has to be made, and approved, there. */
+export const PROFILE_REMINDER = "Hi {{1}}, your BH Padel player profile is missing some details. Please update your profile here: https://bhpadel.app/activate";
 
-export const profileReminderText = (first: string, missing: string): string => PROFILE_REMINDER.replace("{{1}}", first).replace("{{2}}", missing);
+export const profileReminderText = (first: string): string => PROFILE_REMINDER.replace("{{1}}", first);
 
 export interface ProfileReminderTarget {
   userId: string;
@@ -195,7 +194,7 @@ export const mayAskAgain = (lastAt: number, now: number): boolean => now - lastA
 /** What GET /admin/whatsapp/profile returns. */
 export interface ProfileReminders {
   configured: boolean;
-  /** Who would get one now, with what their message says is missing. */
+  /** Who would get one now, with what their profile is missing. */
   targets: { name: string; first: string; missing: string }[];
   /** Newest first. */
   messages: { userId: string | null; name: string; status: WaStatus; error: string | null; at: number }[];

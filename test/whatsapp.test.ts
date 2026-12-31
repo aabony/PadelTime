@@ -107,11 +107,11 @@ describe("the profile reminder", () => {
     expect(mayAskAgain(0, 6 * day)).toBe(false);
     expect(mayAskAgain(0, 7 * day)).toBe(true);
   });
-  it("reads as one message and sends its two values", () => {
-    expect(profileReminderText("Dana", "level")).toBe(
-      "Hi Dana, your BH Padel player profile is missing some details: level. We use them to put you on the right court on game night. You can add them with the button below.",
+  it("reads as one message and sends its one value", () => {
+    expect(profileReminderText("Dana")).toBe(
+      "Hi Dana, your BH Padel player profile is missing some details. Please update your profile here: https://bhpadel.app/activate",
     );
-    expect(templateMessage("13055550001", "finish_profile", ["Dana", "level"]).template.components[0].parameters).toHaveLength(2);
+    expect(templateMessage("13055550001", "finish_profile_short", ["Dana"]).template.components[0].parameters).toHaveLength(1);
   });
 });
 
