@@ -1,32 +1,44 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Logo, LogoOnBlue } from "../App";
-import { ask } from "../components/Ask";
 import { Icon, Medal } from "../components/Icon";
 import { LevelBalls, PlayerFigure } from "../components/PlayerArt";
 import { Avatar, Button, ErrorNote, PageSpinner, cls } from "../components/ui";
 import { Api, useLoad } from "../lib/api";
 import { dateParts, fmtTimeRange, plural } from "../lib/format";
 import { shareLink } from "../lib/share";
+import type { ApiError } from "../lib/api";
+import { birthdayText } from "../../shared/birthday";
 import { levelMeta } from "../../shared/levels";
 import { ordinal, winPercent } from "../../shared/playerPage";
 import type { PastNight, PlayerPage as Page, UpcomingNight } from "../../shared/playerPage";
 
-// A player's own page (/p/andrew-3f9c0a71b2de): their level, numbers and nights, on a link they can share.
+// A player's profile (/p/andrew-3f9c0a71b2de): who they are, their numbers and nights, for signed-in players.
 
 export function PlayerPage() {
   const { slug = "" } = useParams();
-  const { data, error, loading } = useLoad(() => Api.playerPage(slug), [slug]);
+  const { data, error, loading } = useLoad(
+    () =>
+      Api.playerPage(slug).catch((e: ApiError) => {
+        if (e.status === 401) return "sign-in" as const;
+        if (e.status === 403) return "finish" as const;
+        throw e;
+      }),
+    [slug],
+  );
   if (loading) return <PageSpinner />;
+  // Profiles are private to the app: sign in, or finish their own first, and come straight back here.
+  if (data === "sign-in" || data === "finish") {
+    return <Navigate to={`${data === "sign-in" ? "/login" : "/activate"}?next=${encodeURIComponent(`/p/${slug}`)}`} replace />;
+  }
   if (error || !data) {
     return (
       <div className="mx-auto max-w-sm space-y-5 px-5 pt-16 text-center">
         <div className="flex justify-center">
           <Logo to="/" />
         </div>
-        <ErrorNote message={error ?? "Couldn't load this page"} />
-        <p className="text-help">The link may have been changed. Ask the player for their new one.</p>
+        <ErrorNote message={error ?? "Couldn't load this profile"} />
       </div>
     );
   }
@@ -49,7 +61,10 @@ function PlayerScreen({ p }: { p: Page }) {
       <div className="overflow-hidden bg-royal px-5 pt-6 text-white">
         <div className="mx-auto max-w-lg">
           <div className="flex items-center justify-between gap-3">
-            <LogoOnBlue to={p.viewer === "signed-out" ? "/" : "/app"} />
+            <div className="flex items-center gap-1">
+              <BackButton />
+              <LogoOnBlue to="/app" />
+            </div>
             {you && (
               <Link to={`/profile?next=${encodeURIComponent(p.path)}`} className="inline-flex min-h-11 items-center gap-1.5 font-bold text-white">
                 <Icon name="edit" /> Edit
@@ -70,6 +85,7 @@ function PlayerScreen({ p }: { p: Page }) {
                   </Link>
                 )
               )}
+              <About p={p} />
             </div>
             {p.photo ? (
               <Avatar name={p.name} photo={p.photo} size="fill" className="mb-20 size-28! border-4 border-white" />
@@ -87,17 +103,49 @@ function PlayerScreen({ p }: { p: Page }) {
         </div>
         <Upcoming p={p} />
         <Past p={p} />
-        {p.viewer === "signed-out" && (
-          <div className="rounded-3xl bg-navy px-5 py-6 text-center text-white">
-            <p className="text-xl font-black">Want to play too?</p>
-            <p className="mt-1 text-[15px]">Padel nights for young professionals in Miami.</p>
-            <Link to="/" className="mt-4 inline-flex rounded-full bg-lime px-6 py-3 font-black text-navy">
-              See how it works
-            </Link>
-          </div>
-        )}
       </div>
     </div>
+  );
+}
+
+/** Back to the list a name was tapped in. Not there when the link was opened by itself. */
+function BackButton() {
+  const navigate = useNavigate();
+  if (useLocation().key === "default") return null;
+  return (
+    <button type="button" aria-label="Back" className="-ml-3 flex size-11 items-center justify-center text-2xl" onClick={() => navigate(-1)}>
+      <Icon name="back" />
+    </button>
+  );
+}
+
+/** Birthday without the year, star sign and Instagram: whatever this player lets others see. */
+function About({ p }: { p: Page }) {
+  if (!p.birthday && !p.instagram) return null;
+  const hidden = (shown: boolean | undefined) => shown === false && <span className="block text-sm font-medium">Hidden from other players</span>;
+  return (
+    <ul className="mt-4 space-y-2 text-[17px] font-bold">
+      {p.birthday && (
+        <li className="flex items-start gap-2">
+          <Icon name="cake" className="mt-1 shrink-0" />
+          <span>
+            {birthdayText(p.birthday)}, {p.birthday.sign}
+            {hidden(p.shows?.birthday)}
+          </span>
+        </li>
+      )}
+      {p.instagram && (
+        <li className="flex items-start gap-2">
+          <Icon name="instagram" className="mt-1 shrink-0" />
+          <span className="min-w-0">
+            <a href={`https://www.instagram.com/${p.instagram}/`} target="_blank" rel="noreferrer" className="break-all underline underline-offset-4">
+              @{p.instagram}
+            </a>
+            {hidden(p.shows?.instagram)}
+          </span>
+        </li>
+      )}
+    </ul>
   );
 }
 
@@ -131,42 +179,24 @@ function Stats({ p }: { p: Page }) {
 
 /** Only on your own page: share it, and what others get to see. */
 function ShareBox({ p }: { p: Page }) {
-  const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!copied) return;
     const t = setTimeout(() => setCopied(false), 2000);
     return () => clearTimeout(t);
   }, [copied]);
-  const share = async () => setCopied(await shareLink({ title: "My BH Padel page", text: "My BH Padel page:", url: window.location.origin + p.path }));
-  const newLink = async () => {
-    const yes = await ask({
-      title: "Get a new link?",
-      body: "The link you have now stops working for everyone you sent it to.",
-      yes: "Get a new link",
-      danger: true,
-    });
-    if (!yes) return;
-    setError(null);
-    try {
-      navigate((await Api.newPageLink()).path, { replace: true });
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
+  const share = async () => setCopied(await shareLink({ title: "My BH Padel profile", text: "My BH Padel profile:", url: window.location.origin + p.path }));
   return (
     <div className="rounded-3xl border border-line bg-white p-5">
       <Button className="w-full" size="lg" onClick={() => void share()}>
-        {copied ? "Link copied" : "Share my page"}
+        {copied ? "Link copied" : "Share my profile"}
       </Button>
       <p className="mt-3 text-[15px] text-ink">
-        Anyone with your link sees your level, numbers and past nights. Only signed-in members see where you're playing next, and only people from your nights see your photo.
+        Only players signed in to the app can open your profile, and only people from your nights see your photo.
       </p>
-      <button type="button" className="mt-2 min-h-11 font-bold text-royal hover:text-royal-dark" onClick={() => void newLink()}>
-        Get a new link
-      </button>
-      <ErrorNote message={error} />
+      <Link to={`/profile?next=${encodeURIComponent(p.path)}`} className="mt-2 inline-flex min-h-11 items-center font-bold text-royal hover:text-royal-dark">
+        Change what others see
+      </Link>
     </div>
   );
 }
@@ -216,24 +246,6 @@ function NightRow({ startsAt, code, children, end }: { startsAt: number | null; 
 }
 
 function Upcoming({ p }: { p: Page }) {
-  if (!p.upcoming) {
-    if (p.upcomingCount === 0) return null;
-    const unfinished = p.viewer === "unfinished";
-    return (
-      <Section title="Upcoming nights">
-        <div className="rounded-3xl border border-line bg-white p-5">
-          <p className="text-[17px] text-ink">
-            {p.name} is signed up for {plural(p.upcomingCount, "night")}. {unfinished ? "Finish your profile" : "Sign in"} to see {p.upcomingCount === 1 ? "it" : "them"}.
-          </p>
-          <Link to={`${unfinished ? "/activate" : "/login"}?next=${encodeURIComponent(p.path)}`} className="mt-4 block">
-            <Button variant="outline" size="lg" className="w-full">
-              {unfinished ? "Finish my profile" : "Sign in"}
-            </Button>
-          </Link>
-        </div>
-      </Section>
-    );
-  }
   return (
     <Section title="Upcoming nights">
       {p.upcoming.length === 0 ? (

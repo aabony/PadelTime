@@ -17,6 +17,7 @@ export type IconName =
   | "edit"
   | "globe"
   | "info"
+  | "instagram"
   | "levels"
   | "members"
   | "mexicano"

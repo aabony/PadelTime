@@ -81,6 +81,13 @@ const SHAPES: Record<IconName, ReactNode> = {
       <path d="M12 11v5.5M12 7.5h.01" />
     </>
   ),
+  instagram: (
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M16.8 7.2h.01" />
+    </>
+  ),
   levels: <path d="M4 20v-4M9.3 20v-8M14.6 20V8M20 20V4" />,
   members: (
     <>

@@ -1,15 +1,25 @@
 import { Hono } from "hono";
-import { loadPlayerPage, pagePathFor, replacePageCode } from "../lib/playerPage";
+import { pageCodeFrom } from "../../shared/playerPage";
+import { isProfileComplete } from "../../shared/profile";
+import { loadPlayerPage, pagePathFor } from "../lib/playerPage";
 import type { ApiCtx } from "./context";
 
-// Players' own pages (src/shared/playerPage.ts).
+// Players' profiles (src/shared/playerPage.ts).
 
 export const playerRoutes = new Hono<ApiCtx>();
 
-/** Opens without signing in: loadPlayerPage decides what each viewer gets. */
+/** Private to the app: for signed-in players who filled in who they are themselves. Everyone can open their own. */
 playerRoutes.get("/players/:slug", async (c) => {
-  const page = await loadPlayerPage(c.get("db"), c.req.param("slug"), c.get("user"));
-  if (!page) return c.json({ error: "That player page doesn't exist" }, 404);
+  const u = c.get("user");
+  // Said before looking, so a signed-out visitor can't tell a real link from a made-up one.
+  if (!u) return c.json({ error: "Sign in to see this profile" }, 401);
+  const slug = c.req.param("slug");
+  if (!u.isAdmin && !isProfileComplete(u)) {
+    const own = await pagePathFor(c.get("db"), u.id);
+    if (!own || pageCodeFrom(own) !== pageCodeFrom(slug)) return c.json({ error: "Finish your own profile first to see other players" }, 403);
+  }
+  const page = await loadPlayerPage(c.get("db"), slug, u);
+  if (!page) return c.json({ error: "That player's profile doesn't exist" }, 404);
   return c.json(page, 200, { "cache-control": "no-store" });
 });
 
@@ -17,11 +27,4 @@ playerRoutes.get("/me/page", async (c) => {
   const u = c.get("user");
   if (!u) return c.json({ error: "Sign in required" }, 401);
   return c.json({ path: await pagePathFor(c.get("db"), u.id) }, 200, { "cache-control": "no-store" });
-});
-
-/** A new link for my page. The one I shared before stops working. */
-playerRoutes.post("/me/page/new-link", async (c) => {
-  const u = c.get("user");
-  if (!u) return c.json({ error: "Sign in required" }, 401);
-  return c.json({ path: await replacePageCode(c.get("db"), u.id) });
 });

@@ -337,7 +337,7 @@ publicRoutes.get("/results/:code", async (c) => {
     format: session.format as ResultsData["format"],
     pointsPerMatch: session.pointsPerMatch,
     courtLabels: fitCourtLabels(parseCourtLabels(session.courtLabels ?? ""), session.courts),
-    players: players.map((p) => ({ id: p.id, name: p.name })),
+    players: players.map((p) => ({ id: p.id, name: p.name, ...(c.get("user") && { page: p.page }) })),
     rounds,
     // People who never made it onto a court don't belong on the TV.
     standings: (tables ? tables.ladder : computeStandings(players, rounds)).filter(onBoard),
