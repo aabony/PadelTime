@@ -13,7 +13,9 @@ import { genderMeta } from "../../shared/genders";
 import { LEVELS, levelMeta } from "../../shared/levels";
 import { MEMBER_SORTS, filterMembers, membersCsv, pointsPerGame, record, sortMembers, winRate } from "../../shared/members";
 import type { MemberRow, MemberSort } from "../../shared/members";
-import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, finishProfileMessage, listWords, missingProfileFields, namesFromLegacy, validateProfilePatch } from "../../shared/profile";
+import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, listWords, namesFromLegacy, stillMissing, validateProfilePatch } from "../../shared/profile";
+import type { ProfileReminders } from "../../shared/whatsapp";
+import { AskOnWhatsApp, ProfileReminder } from "../components/ProfileReminder";
 import { tennisLabel } from "../../shared/profileExtras";
 
 // Admin only: everyone who has registered — who they are, how to reach them,
@@ -48,6 +50,7 @@ function download(filename: string, text: string) {
 
 export function MembersPage() {
   const { data, error, loading, reload } = useLoad(() => Api.members(), []);
+  const reminders = useLoad(() => Api.profileReminders(), []);
   // Deleting is two taps: the button on a card, then a confirmation that names the person.
   const [deleting, setDeleting] = useState<MemberRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -154,6 +157,7 @@ export function MembersPage() {
             {unfinished} incomplete profile{unfinished === 1 ? "" : "s"}
           </button>
         )}
+        {unfinished > 0 && <ProfileReminder data={reminders.data} reload={reminders.reload} />}
       </div>
 
       {shown.length === 0 ? (
@@ -167,6 +171,8 @@ export function MembersPage() {
             <li key={m.id}>
               <MemberCard
                 m={m}
+                reminders={reminders.data}
+                onAsked={reminders.reload}
                 onEdit={() => {
                   setNotice(null);
                   setEditing(m);
@@ -243,13 +249,19 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-/** What an incomplete profile lacks — not counting a name we already have from before the profile form. */
-function stillMissing(m: MemberRow): string[] {
-  const known = namesFromLegacy(m.name, m.email);
-  return missingProfileFields({ ...m, firstName: m.firstName ?? (known.firstName || null), lastName: m.lastName ?? (known.lastName || null) });
-}
-
-function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void; onDelete: () => void }) {
+function MemberCard({
+  m,
+  reminders,
+  onAsked,
+  onEdit,
+  onDelete,
+}: {
+  m: MemberRow;
+  reminders: ProfileReminders | null;
+  onAsked: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   const level = levelMeta(m.level);
   const gender = genderMeta(m.gender);
   const dob = fmtDob(m.dob);
@@ -299,17 +311,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
       {!m.profileComplete && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-soft px-3 py-2 text-xs text-amber-dark">
           <p className="min-w-0 flex-1 basis-40">Missing {listWords(stillMissing(m))}. They're asked for it the next time they open the app.</p>
-          {m.phone && (
-            // Opens the organizer's own WhatsApp with the message written; they press send.
-            <a
-              href={`https://wa.me/${normalizePhone(m.phone).replace(/\D/g, "")}?text=${encodeURIComponent(finishProfileMessage(m.firstName ?? namesFromLegacy(m.name, m.email).firstName, window.location.origin))}`}
-              target="_blank"
-              rel="noreferrer"
-              className="shrink-0 rounded-full bg-white px-3 py-1.5 font-bold text-navy"
-            >
-              Ask on WhatsApp
-            </a>
-          )}
+          {m.phone && <AskOnWhatsApp m={m} data={reminders} reload={onAsked} />}
         </div>
       )}
 
