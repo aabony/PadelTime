@@ -24,14 +24,14 @@ function byDate(now: number) {
 }
 
 /**
- * The home screen's lists. An organizer gets every night under "up next"; a player gets the ones they're in,
- * and separately the ones they could still join.
+ * The home screen's lists. "Up next" is the nights they're in and the ones they run
+ * (an admin runs them all); the ones they could still join come separately.
  */
-export function homeNights<T extends HomeNight>(nights: T[], admin: boolean, now: number) {
+export function homeNights<T extends HomeNight>(nights: T[], runs: (n: T) => boolean, now: number) {
   const coming = nights.filter((n) => n.status !== "complete" && n.status !== "cancelled").sort(byDate(now));
   return {
-    upNext: admin ? coming : coming.filter(isIn),
-    canJoin: admin ? [] : coming.filter((n) => !isIn(n) && n.status !== "draft" && notOver(n, now)),
+    upNext: coming.filter((n) => isIn(n) || runs(n)),
+    canJoin: coming.filter((n) => !isIn(n) && !runs(n) && n.status !== "draft" && notOver(n, now)),
     past: nights.filter((n) => n.status === "complete").sort((a, b) => (b.startsAt ?? 0) - (a.startsAt ?? 0)),
   };
 }

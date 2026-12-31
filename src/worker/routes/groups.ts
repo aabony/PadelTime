@@ -3,7 +3,9 @@ import { Hono } from "hono";
 import { parseCourtLabels } from "../../shared/courts";
 import { FORGOTTEN_AFTER_MS } from "../../shared/homeNights";
 import { getFormat } from "../../shared/formats/registry";
-import { computeTeamStandings, minGamesToRank, pointsPerGame } from "../../shared/standings";
+import { teamTable } from "../lib/finals";
+import { normalizeTeamFinals } from "../../shared/teamNight";
+import { minGamesToRank, pointsPerGame } from "../../shared/standings";
 import type { GroupRole, MeResponse, PlayerStatus, SessionStatus, SessionSummary, UserInfo } from "../../shared/types";
 import { displayName, isProfileComplete, validateProfile, validateProfileAnswers } from "../../shared/profile";
 import { readExtras } from "../../shared/profileExtras";
@@ -14,7 +16,7 @@ import { normalizeNewbieCap } from "../../shared/newbieCap";
 import { normalizePrices } from "../../shared/payments";
 import { gameSessions, groupMembers, groups, matches, playerResults, rounds, sessionPlayers, user } from "../db/schema";
 import type { DB } from "../lib/detail";
-import { isGroupOrganizer, loadPlayersFor, loadRoundsFor } from "../lib/detail";
+import { isGroupOrganizer, loadPlayersFor, loadTracksFor } from "../lib/detail";
 import { PHONE_TAKEN, phoneTakenByAnother } from "../lib/phoneOwner";
 import { asInt, inviteCode, newId, now, trimmed } from "../lib/util";
 import type { ApiCtx, AuthedUser } from "./context";
@@ -38,15 +40,17 @@ async function confirmedCounts(db: DB, sessionIds: string[]): Promise<Map<string
 
 async function winnersFor(
   db: DB,
-  sessions: { id: string; fixedTeams: boolean; beginnerCourt: boolean; beginnerCourtNo: number; courts: number }[],
+  sessions: { id: string; fixedTeams: boolean; teamFinals: number; beginnerCourt: boolean; beginnerCourtNo: number; courts: number }[],
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   // Keep teams together: the winner is the top team of the same table as the podium.
-  const teamNights = sessions.filter((s) => s.fixedTeams).map((s) => s.id);
+  const teamSessions = sessions.filter((s) => s.fixedTeams);
+  const teamNights = teamSessions.map((s) => s.id);
   if (teamNights.length > 0) {
-    const [rosters, played] = await Promise.all([loadPlayersFor(db, teamNights), loadRoundsFor(db, teamNights)]);
-    for (const id of teamNights) {
-      const top = computeTeamStandings(rosters.get(id) ?? [], played.get(id) ?? []).find((r) => r.ranked);
+    const [rosters, played] = await Promise.all([loadPlayersFor(db, teamNights), loadTracksFor(db, teamNights)]);
+    for (const s of teamSessions) {
+      const id = s.id;
+      const top = teamTable(s, rosters.get(id) ?? [], played.get(id) ?? { main: [], finals: [] }).rows.find((r) => r.ranked);
       if (top) out.set(id, top.name);
     }
   }
@@ -130,6 +134,9 @@ function toSummary(
     courtLabels: s.courtLabels,
     beginnerCourt: s.beginnerCourt,
     competitiveSitouts: s.competitiveSitouts,
+    fixedTeams: s.fixedTeams,
+    groupByLevel: s.groupByLevel,
+    teamFinals: normalizeTeamFinals(s.teamFinals),
     inviteCode: s.inviteCode,
     confirmedCount,
     winnerName,
@@ -193,6 +200,7 @@ async function createSession(
         mixedPairs: body.mixedPairs === true,
         groupByLevel: body.groupByLevel === true,
         fixedTeams: body.fixedTeams === true,
+        teamFinals: body.fixedTeams === true ? normalizeTeamFinals(body.teamFinals) : 0,
         beginnerCourt: body.beginnerCourt === true && body.fixedTeams !== true,
         beginnerCourtNo: beginnerCourtOf({ beginnerCourtNo: asInt(body.beginnerCourtNo), courts }),
         beginnerCourtCoached: body.beginnerCourtCoached === true,
@@ -222,6 +230,7 @@ function toUserInfo(u: AuthedUser): UserInfo {
     emailVerified: u.emailVerified,
     phoneVerified: u.phoneVerified,
     photo: u.photo,
+    isOrganizer: u.isOrganizer,
     isAdmin: u.isAdmin,
     profileComplete: isProfileComplete(u),
     firstName: u.firstName,
@@ -383,13 +392,13 @@ groupRoutes.get("/me", async (c) => {
   return c.json(res);
 });
 
-const ADMINS_ONLY = "Only admins can create tournaments";
+const ORGANIZERS_ONLY = "Only organizers can create nights";
 
 // Session-first: create without choosing a crew (lands in the personal one).
 groupRoutes.post("/sessions", async (c) => {
   const u = c.get("user");
   if (!u) return c.json({ error: "Sign in required" }, 401);
-  if (!u.isAdmin) return c.json({ error: ADMINS_ONLY }, 403);
+  if (!u.isOrganizer) return c.json({ error: ORGANIZERS_ONLY }, 403);
   const db = c.get("db");
   const body = await c.req.json().catch(() => ({}));
   const groupId = await personalGroupFor(db, u);
@@ -439,7 +448,7 @@ groupRoutes.post("/sessions", async (c) => {
 groupRoutes.post("/groups", async (c) => {
   const u = c.get("user");
   if (!u) return c.json({ error: "Sign in required" }, 401);
-  if (!u.isAdmin) return c.json({ error: ADMINS_ONLY }, 403);
+  if (!u.isOrganizer) return c.json({ error: ORGANIZERS_ONLY }, 403);
   const db = c.get("db");
   const body = await c.req.json().catch(() => ({}));
   const name = trimmed(body.name, 60);
@@ -510,7 +519,7 @@ groupRoutes.post("/groups/:id/sessions", async (c) => {
   if (!u) return c.json({ error: "Sign in required" }, 401);
   const db = c.get("db");
   const groupId = c.req.param("id");
-  if (!u.isAdmin) return c.json({ error: ADMINS_ONLY }, 403);
+  if (!u.isOrganizer) return c.json({ error: ORGANIZERS_ONLY }, 403);
   if (!(await isGroupOrganizer(db, groupId, u.id))) {
     return c.json({ error: "Only crew organizers can create sessions" }, 403);
   }
@@ -526,7 +535,7 @@ groupRoutes.patch("/groups/:id/members/:userId", async (c) => {
   const db = c.get("db");
   const groupId = c.req.param("id");
   const targetId = c.req.param("userId");
-  if (!(await isGroupOrganizer(db, groupId, u.id))) {
+  if (!u.isOrganizer || !(await isGroupOrganizer(db, groupId, u.id))) {
     return c.json({ error: "Only organizers can change roles" }, 403);
   }
   const [g] = await db.select().from(groups).where(eq(groups.id, groupId)).limit(1);
@@ -548,7 +557,7 @@ groupRoutes.delete("/groups/:id/members/:userId", async (c) => {
   const groupId = c.req.param("id");
   const targetId = c.req.param("userId");
   const self = targetId === u.id;
-  if (!self && !(await isGroupOrganizer(db, groupId, u.id))) {
+  if (!self && !(u.isOrganizer && (await isGroupOrganizer(db, groupId, u.id)))) {
     return c.json({ error: "Only organizers can remove members" }, 403);
   }
   const [g] = await db.select().from(groups).where(eq(groups.id, groupId)).limit(1);

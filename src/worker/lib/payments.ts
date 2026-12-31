@@ -9,8 +9,8 @@ import { inviteCode, newId, now } from "./util";
 
 export type PaymentRecord = typeof payments.$inferSelect;
 
-/** Only players with a place owe anything; the waitlist pays once they're in. */
-export const owes = (p: Pick<PlayerRow, "status">): boolean => p.status === "confirmed" || p.status === "checked_in";
+/** Only players with a place owe anything; the waitlist pays once they're in, a team night's sub once they play. */
+export const owes = (p: Pick<PlayerRow, "status" | "sub">): boolean => (p.status === "confirmed" || p.status === "checked_in") && !p.sub;
 
 const D1_ROWS_PER_INSERT = 9; // 11 bound parameters a row, 100 a statement
 
@@ -69,6 +69,22 @@ export async function ensurePayments(db: DB, session: SessionRow, roster: Player
       await db.insert(payments).values(values.slice(i, i + D1_ROWS_PER_INSERT)).onConflictDoNothing();
     }
   }
+}
+
+/** Who on the roster still owes for the night, for the organizer's lists. Nobody on a free night. */
+export async function stillOwes(db: DB, session: SessionRow, players: PlayerRow[]): Promise<Set<string>> {
+  if (!session.priceCents) return new Set();
+  const byPlayer = new Map((await loadPayments(db, session.id)).map((r) => [r.playerId, r]));
+  return new Set(
+    players
+      .filter((p) => {
+        if (!owes(p)) return false;
+        const row = byPlayer.get(p.id);
+        // Nothing on record yet: they owe the night's price, unless it's the organizer's own night.
+        return row ? viewOf(session, row, p).status === "unpaid" : p.userId !== session.createdBy && !!priceFor(session, p.gender);
+      })
+      .map((p) => p.id),
+  );
 }
 
 export const storedStatus = (r: PaymentRecord): StoredPaymentStatus =>

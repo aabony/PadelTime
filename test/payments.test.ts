@@ -9,6 +9,7 @@ import {
   priceFor,
   validatePayout,
   venmoLink,
+  zelleLink,
 } from "../src/shared/payments";
 
 const night = { priceCents: 2500, priceWomenCents: 2000 };
@@ -66,6 +67,20 @@ describe("payment links", () => {
   });
 });
 
+describe("zelleLink", () => {
+  const payout = { venmo: null, zelleEmail: "sam@example.com", zellePhone: "+15125550100", zelleName: "Sam Test" };
+  const inside = (link: string | null) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(new URL(link!).searchParams.get("data")!), (c) => c.charCodeAt(0))));
+  it("holds what a bank's own Zelle code holds", () => {
+    expect(zelleLink(payout)).toMatch(/^https:\/\/enroll\.zellepay\.com\/qr-codes\?data=/);
+    expect(inside(zelleLink(payout))).toEqual({ action: "payment", token: "5125550100", name: "Sam Test" });
+  });
+  it("uses the email without a US number, and survives accents", () => {
+    expect(inside(zelleLink({ ...payout, zellePhone: null, zelleName: "José Peña ÿ" }))).toEqual({ action: "payment", token: "sam@example.com", name: "José Peña ÿ" });
+    expect(inside(zelleLink({ ...payout, zellePhone: "+34600000000" })).token).toBe("sam@example.com");
+    expect(zelleLink({ ...payout, zelleEmail: null, zellePhone: null })).toBeNull();
+  });
+});
+
 describe("validatePayout", () => {
   it("accepts names and pasted links", () => {
     expect(validatePayout({ venmo: "https://venmo.com/u/some-name", zelleEmail: "sam@example.com", zellePhone: "(512) 555-0100", zelleName: " Sam Test " })).toEqual({
@@ -75,7 +90,7 @@ describe("validatePayout", () => {
     expect(validatePayout({})).toEqual({ ok: true, payout: { venmo: null, zelleEmail: null, zellePhone: null, zelleName: null } });
   });
   it("refuses what the links couldn't use", () => {
-    for (const bad of [{ venmo: "a b" }, { zelleEmail: "someone@" }, { zelleEmail: "5125550100" }, { zellePhone: "12" }]) expect(validatePayout(bad).ok).toBe(false);
+    for (const bad of [{ venmo: "a b" }, { zelleEmail: "someone@" }, { zelleEmail: "5125550100" }, { zellePhone: "12" }, { zellePhone: "+34600000000" }]) expect(validatePayout(bad).ok).toBe(false);
   });
 });
 

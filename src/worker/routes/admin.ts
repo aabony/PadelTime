@@ -5,10 +5,13 @@ import { parseGender } from "../../shared/genders";
 import { normalizeLevel } from "../../shared/levels";
 import { NO_STATS, deleteBlock, deleteBlockReason, guestNameFor } from "../../shared/members";
 import type { MemberRow, MemberStats, MembersResponse } from "../../shared/members";
+import { pageNames, pagePath } from "../../shared/playerPage";
 import { ownPhoto } from "../../shared/photo";
 import { isProfileComplete, validateProfilePatch } from "../../shared/profile";
 import { gameSessions, groups, playerResults, sessionPlayers, user } from "../db/schema";
+import { ROLE_LOCK_REASON, flagsOf, parseRole, roleLock } from "../../shared/roles";
 import { isAdminEmail } from "./admins";
+import { PAGE_CODES } from "../lib/ensureSchema";
 import { PHONE_TAKEN, phoneTakenByAnother } from "../lib/phoneOwner";
 import type { ApiCtx } from "./context";
 
@@ -23,6 +26,8 @@ adminRoutes.get("/admin/members", async (c) => {
   if (!u.isAdmin) return c.json({ error: "Admins only" }, 403);
   const db = c.get("db");
 
+  // Accounts made since the last look get their page's link, so every player here has one.
+  await c.env.DB.prepare(PAGE_CODES[0]).run();
   const users = await db.select().from(user).orderBy(desc(user.createdAt));
 
   // Games: one row per player per scored game, tied to an account through the roster entry.
@@ -76,13 +81,17 @@ adminRoutes.get("/admin/members", async (c) => {
       level: normalizeLevel(row.level),
       playtomicLevel: row.playtomicLevel,
     };
-    const isAdmin = row.isAdmin || isAdminEmail(c.env.ADMIN_EMAILS, row.email);
+    const inAdminEmails = isAdminEmail(c.env.ADMIN_EMAILS, row.email);
+    const isAdmin = row.isAdmin || inAdminEmails;
     return {
       id: row.id,
       name: row.name,
       email: row.email,
       photo: ownPhoto(row.image),
+      isOrganizer: isAdmin || row.isOrganizer,
       isAdmin,
+      roleLockedBy: roleLock({ isSelf: row.id === u.id, inAdminEmails }),
+      page: row.pageCode ? pagePath(pageNames(row).first, row.pageCode) : null,
       deleteBlockedBy: deleteBlock({ isSelf: row.id === u.id, isAdmin, organized: organized.get(row.id) ?? 0 }),
       profileComplete: isProfileComplete(profile),
       registeredAt: row.createdAt.getTime(),
@@ -150,7 +159,7 @@ adminRoutes.delete("/admin/members/:id", async (c) => {
   return c.json({ ok: true, name });
 });
 
-// Edit a member's profile: the details the organizer knows (a phone, a level)
+// Edit a member: their role, and the details the organizer knows (a phone, a level)
 // without waiting for the player. Anything left empty stays empty and the
 // player is still asked for it on their next sign-in. The email is the sign-in
 // identity and isn't edited here.
@@ -162,16 +171,24 @@ adminRoutes.put("/admin/members/:id", async (c) => {
   const [target] = await db.select().from(user).where(eq(user.id, c.req.param("id"))).limit(1);
   if (!target) return c.json({ error: "That member no longer exists" }, 404);
 
-  const result = validateProfilePatch(await c.req.json().catch(() => ({})));
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const result = validateProfilePatch(body);
   if (!result.ok) return c.json({ error: result.error }, 400);
   const p = result.profile;
+  // Player, organizer or admin: sent only when it's being changed.
+  const role = parseRole(body.role);
+  if (body.role !== undefined && !role) return c.json({ error: "Pick player, organizer or admin" }, 400);
+  if (role) {
+    const lock = roleLock({ isSelf: target.id === u.id, inAdminEmails: isAdminEmail(c.env.ADMIN_EMAILS, target.email) });
+    if (lock) return c.json({ error: ROLE_LOCK_REASON[lock] }, 400);
+  }
   // The name shown on court follows the first and last name; with neither given, the one already there stays.
   const name = [p.firstName, p.lastName].filter(Boolean).join(" ") || target.name;
   const phoneChanged = p.phone !== target.phone;
   if (phoneChanged && (await phoneTakenByAnother(db, p.phone, target.id))) return c.json({ error: PHONE_TAKEN }, 400);
   await db
     .update(user)
-    .set({ ...p, ...(phoneChanged ? { phoneVerified: false } : {}), name, updatedAt: new Date() })
+    .set({ ...p, ...(phoneChanged ? { phoneVerified: false } : {}), ...(role ? flagsOf(role) : {}), name, updatedAt: new Date() })
     .where(eq(user.id, target.id));
   return c.json({ ok: true, name, profileComplete: isProfileComplete(p) });
 });

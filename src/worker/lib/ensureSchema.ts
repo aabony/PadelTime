@@ -15,7 +15,7 @@ import type { Env } from "../env";
 // complete; only that boolean is shared.
 let upToDate = false;
 
-const TABLES = ["session_players", "game_sessions", "user", "rounds"] as const;
+const TABLES = ["session_players", "game_sessions", "user", "rounds", "matches"] as const;
 
 interface Column {
   migration: string;
@@ -33,6 +33,12 @@ interface Column {
 export const NORMALIZE_US_PHONES = [
   "UPDATE user SET phone = '+1' || phone WHERE phone GLOB '[2-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'",
   "UPDATE user SET phone = '+' || phone WHERE phone GLOB '1[2-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'",
+];
+
+/** Every player's own page gets its link (same statements as 0026_player_pages.sql). */
+export const PAGE_CODES = [
+  "UPDATE user SET page_code = lower(hex(randomblob(6))) WHERE page_code IS NULL",
+  "CREATE UNIQUE INDEX IF NOT EXISTS uq_user_page_code ON user (page_code)",
 ];
 
 const NN0 = "integer NOT NULL DEFAULT 0";
@@ -74,6 +80,20 @@ export const COLUMNS: Column[] = [
   { migration: "0025_profile_extras.sql", table: "user", column: "instagram", type: "text" },
   { migration: "0025_profile_extras.sql", table: "user", column: "heard_from", type: "text" },
   { migration: "0025_profile_extras.sql", table: "user", column: "profile_asked", type: "text" },
+  { migration: "0026_player_pages.sql", table: "user", column: "page_code", type: "text", after: PAGE_CODES },
+  { migration: "0027_away_round.sql", table: "session_players", column: "away_round", type: "integer" },
+  { migration: "0028_team_nights.sql", table: "game_sessions", column: "team_finals", type: NN0 },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "asked_id", type: "text" },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "partner_news", type: "text" },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "partner_code", type: "text" },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "match_me", type: NN0 },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "solo_ok", type: NN0 },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "sub", type: NN0 },
+  { migration: "0028_team_nights.sql", table: "session_players", column: "team_key", type: "text" },
+  { migration: "0028_team_nights.sql", table: "matches", column: "team_a", type: "text" },
+  { migration: "0028_team_nights.sql", table: "matches", column: "team_b", type: "text" },
+  { migration: "0028_team_nights.sql", table: "matches", column: "fill_in", type: "text" },
+  { migration: "0029_organizers.sql", table: "user", column: "is_organizer", type: NN0 },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */

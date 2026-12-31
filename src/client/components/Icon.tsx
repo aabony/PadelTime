@@ -95,6 +95,7 @@ const SHAPES: Record<IconName, ReactNode> = {
       <circle cx="15" cy="12" r="6" />
     </>
   ),
+  pay: <path d="M3 5.5h18v13H3zM3 10h18M6.5 15h4" />,
   phone: <path d="M5 3.5h4l1.8 5-2.5 1.7a12 12 0 0 0 5.5 5.5l1.7-2.5 5 1.8v4c0 .8-.7 1.5-1.5 1.5C10.5 20.5 3.5 13.5 3.5 5c0-.8.7-1.5 1.5-1.5z" />,
   pin: (
     <>

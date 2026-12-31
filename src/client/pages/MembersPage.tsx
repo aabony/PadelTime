@@ -13,7 +13,11 @@ import { genderMeta } from "../../shared/genders";
 import { LEVELS, levelMeta } from "../../shared/levels";
 import { MEMBER_SORTS, filterMembers, membersCsv, pointsPerGame, record, sortMembers, winRate } from "../../shared/members";
 import type { MemberRow, MemberSort } from "../../shared/members";
-import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, finishProfileMessage, listWords, missingProfileFields, namesFromLegacy, validateProfilePatch } from "../../shared/profile";
+import { ROLES, ROLE_LOCK_REASON, roleOf } from "../../shared/roles";
+import type { Role } from "../../shared/roles";
+import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, listWords, namesFromLegacy, stillMissing, validateProfilePatch } from "../../shared/profile";
+import type { ProfileReminders } from "../../shared/whatsapp";
+import { AskOnWhatsApp, ProfileReminder } from "../components/ProfileReminder";
 import { tennisLabel } from "../../shared/profileExtras";
 
 // Admin only: everyone who has registered — who they are, how to reach them,
@@ -48,6 +52,7 @@ function download(filename: string, text: string) {
 
 export function MembersPage() {
   const { data, error, loading, reload } = useLoad(() => Api.members(), []);
+  const reminders = useLoad(() => Api.profileReminders(), []);
   // Deleting is two taps: the button on a card, then a confirmation that names the person.
   const [deleting, setDeleting] = useState<MemberRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -154,6 +159,7 @@ export function MembersPage() {
             {unfinished} incomplete profile{unfinished === 1 ? "" : "s"}
           </button>
         )}
+        {unfinished > 0 && <ProfileReminder data={reminders.data} reload={reminders.reload} />}
       </div>
 
       {shown.length === 0 ? (
@@ -167,6 +173,8 @@ export function MembersPage() {
             <li key={m.id}>
               <MemberCard
                 m={m}
+                reminders={reminders.data}
+                onAsked={reminders.reload}
                 onEdit={() => {
                   setNotice(null);
                   setEditing(m);
@@ -243,13 +251,19 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-/** What an incomplete profile lacks — not counting a name we already have from before the profile form. */
-function stillMissing(m: MemberRow): string[] {
-  const known = namesFromLegacy(m.name, m.email);
-  return missingProfileFields({ ...m, firstName: m.firstName ?? (known.firstName || null), lastName: m.lastName ?? (known.lastName || null) });
-}
-
-function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void; onDelete: () => void }) {
+function MemberCard({
+  m,
+  reminders,
+  onAsked,
+  onEdit,
+  onDelete,
+}: {
+  m: MemberRow;
+  reminders: ProfileReminders | null;
+  onAsked: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   const level = levelMeta(m.level);
   const gender = genderMeta(m.gender);
   const dob = fmtDob(m.dob);
@@ -272,7 +286,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
         )}
         {m.playtomicLevel != null && <Badge tone="zinc">Playtomic {m.playtomicLevel.toFixed(1)}</Badge>}
         {m.playsTennis && <Badge tone="zinc">{tennisLabel(m)}</Badge>}
-        {m.isAdmin && <Badge tone="lime">Admin</Badge>}
+        {m.isAdmin ? <Badge tone="lime">Admin</Badge> : m.isOrganizer && <Badge tone="emerald">Organizer</Badge>}
         {!m.profileComplete && <Badge tone="amber">Profile incomplete</Badge>}
       </div>
 
@@ -299,17 +313,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
       {!m.profileComplete && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-soft px-3 py-2 text-xs text-amber-dark">
           <p className="min-w-0 flex-1 basis-40">Missing {listWords(stillMissing(m))}. They're asked for it the next time they open the app.</p>
-          {m.phone && (
-            // Opens the organizer's own WhatsApp with the message written; they press send.
-            <a
-              href={`https://wa.me/${normalizePhone(m.phone).replace(/\D/g, "")}?text=${encodeURIComponent(finishProfileMessage(m.firstName ?? namesFromLegacy(m.name, m.email).firstName, window.location.origin))}`}
-              target="_blank"
-              rel="noreferrer"
-              className="shrink-0 rounded-full bg-white px-3 py-1.5 font-bold text-navy"
-            >
-              Ask on WhatsApp
-            </a>
-          )}
+          {m.phone && <AskOnWhatsApp m={m} data={reminders} reload={onAsked} />}
         </div>
       )}
 
@@ -328,6 +332,11 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
           {m.stats.lastPlayedAt ? ` · last played ${fmtDate(m.stats.lastPlayedAt)}` : " · no games yet"}
         </p>
         <div className="flex shrink-0 items-center gap-1">
+          {m.page && (
+            <Link to={m.page} aria-label={`Player page of ${m.name.trim() || realEmail(m.email) || formatPhone(m.phone)}`} className="rounded-full px-2.5 py-1 text-xs font-semibold text-royal hover:bg-royal-soft">
+              <Icon name="trophy" /> Page
+            </Link>
+          )}
           <button
             type="button"
             onClick={onEdit}
@@ -380,6 +389,7 @@ function MemberEditForm({
     level: m.level,
     playtomicLevel: m.playtomicLevel == null ? "" : String(m.playtomicLevel),
   });
+  const [role, setRole] = useState<Role>(roleOf(m));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
@@ -409,7 +419,7 @@ function MemberEditForm({
     }
     setBusy(true);
     try {
-      const res = await Api.updateMember(m.id, form);
+      const res = await Api.updateMember(m.id, role === roleOf(m) ? form : { ...form, role });
       onSaved(res.name, res.profileComplete);
     } catch (e2) {
       setError((e2 as Error).message);
@@ -468,6 +478,28 @@ function MemberEditForm({
           placeholder="e.g. 3.5"
         />
       </Field>
+      <FieldGroup label="Role" hint={m.roleLockedBy ? ROLE_LOCK_REASON[m.roleLockedBy] : ROLES.find((r) => r.value === role)!.can}>
+        <div className="grid grid-cols-3 gap-2">
+          {ROLES.map((r) => (
+            <button
+              key={r.value}
+              type="button"
+              aria-pressed={role === r.value}
+              disabled={!!m.roleLockedBy}
+              onClick={() => {
+                setError(null);
+                setRole(r.value);
+              }}
+              className={cls(
+                "h-11 rounded-2xl border text-sm font-bold disabled:opacity-60",
+                role === r.value ? "border-royal bg-royal text-white" : "border-line bg-white text-navy",
+              )}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+      </FieldGroup>
       <ErrorNote message={error} />
       <div className="flex gap-2">
         <Button type="button" variant="ghost" className="flex-1" disabled={busy} onClick={onCancel}>

@@ -20,7 +20,9 @@ import { timeZoneOf } from "./whatsapp";
 // that one player. They only go to an address its owner confirmed with a code,
 // and a failed email is logged, never shown: the change it's about is saved.
 
-export type NightEmailKind = "signed_up" | "waitlisted" | "off_waitlist" | "payment_confirmed";
+export type NightEmailKind = "signed_up" | "waitlisted" | "off_waitlist" | "payment_confirmed" | PartnerEmailKind;
+/** Team nights: news about who they play with. */
+export type PartnerEmailKind = "partner_asked" | "partner_yes" | "partner_no" | "partner_left" | "partner_matched" | "first_sub";
 
 export interface NightEmailFacts {
   /** What to call them. */
@@ -37,6 +39,8 @@ export interface NightEmailFacts {
   /** What they still have to pay. */
   due?: { amountCents: number; memo: string } | null;
   paid?: { amountCents: number; method: PayMethod | null };
+  /** Team nights: the partner it's about, "Dana L." */
+  partner?: string;
   /** The night has already started. */
   past?: boolean;
 }
@@ -47,6 +51,8 @@ export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailConte
   const due = f.due ?? null;
   const giveUp = "Can't make it? Give up your spot in the app so someone else can play.";
   const pay = due ? `Pay ${money(due.amountCents)}` : "See the night";
+  const who = f.partner || "Your partner";
+  const oneOnly = "You can say yes to one person. If you don't answer, we match you before the night.";
   const copy = {
     signed_up: {
       subject: `You're in for ${day}`,
@@ -75,6 +81,48 @@ export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailConte
       intro: f.past ? `Thanks, ${f.first}.` : `Thanks, ${f.first}. You're all set for the night.`,
       action: "See the night",
       note: f.past ? "Thanks for playing with us." : "See you on court.",
+    },
+    partner_asked: {
+      subject: `${who} wants to play with you on ${day}`,
+      title: `${who} wants to play with you`,
+      intro: "Partners for the whole night. Say yes or no in the app.",
+      action: "Answer",
+      note: oneOnly,
+    },
+    partner_yes: {
+      subject: `You and ${who} are a team for ${day}`,
+      title: `You and ${who} are a team`,
+      intro: "You play every game together. See you on court.",
+      action: pay,
+      note: giveUp,
+    },
+    partner_no: {
+      subject: `${who} can't team up for ${day}`,
+      title: `${who} can't team up this time`,
+      intro: "You still have your spot. Ask someone else, bring a friend, or let us match you.",
+      action: "Find a partner",
+      note: "Still alone before the night? We match you with someone.",
+    },
+    partner_left: {
+      subject: `${who} can't make it on ${day}`,
+      title: `${who} can't make it`,
+      intro: "You still have your spot, and anything you paid stands. Ask someone else, bring a friend, or let us match you.",
+      action: "Find a partner",
+      note: "Still alone before the night? We match you with someone.",
+    },
+    partner_matched: {
+      subject: `You play with ${who} on ${day}`,
+      title: `You play with ${who}`,
+      intro: "We matched you up. You play every game of the night together.",
+      action: pay,
+      note: giveUp,
+    },
+    first_sub: {
+      subject: `You're first sub for ${day}`,
+      title: "You're first sub",
+      intro: "An odd number signed up, and you joined last. Come ready to play: you step in if anyone is missing. Bring a friend and you're a team.",
+      action: "Bring a friend",
+      note: "You pay only if you play.",
     },
   }[kind];
 
@@ -107,7 +155,7 @@ const dueOf = (p: MyPayment | null) => (p?.status === "unpaid" && p.amountCents 
  * to waitUntil): nothing here throws. A player who has moved on since (left, or
  * got a spot already) is skipped, and so is a sign-up night, which isn't a game.
  */
-export async function emailAboutNight(env: Env, db: DB, sessionId: string, kind: NightEmailKind, playerIds: string[], fetcher: typeof fetch = fetch): Promise<void> {
+export async function emailAboutNight(env: Env, db: DB, sessionId: string, kind: NightEmailKind, playerIds: string[], fetcher: typeof fetch = fetch, partners: Map<string, string> = new Map()): Promise<void> {
   if (playerIds.length === 0) return;
   try {
     const [night] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId)).limit(1);
@@ -115,7 +163,7 @@ export async function emailAboutNight(env: Env, db: DB, sessionId: string, kind:
     const roster = await loadPlayers(db, sessionId);
     const targets = roster.filter((p) => playerIds.includes(p.id) && fits(kind, p.status));
     for (let i = 0; i < targets.length; i += PARALLEL) {
-      await Promise.all(targets.slice(i, i + PARALLEL).map((p) => emailPlayer(env, db, night, roster, p, kind, fetcher)));
+      await Promise.all(targets.slice(i, i + PARALLEL).map((p) => emailPlayer(env, db, night, roster, p, kind, fetcher, partners.get(p.id))));
     }
   } catch (e) {
     console.error(`Night email (${kind}) failed:`, e);
@@ -123,7 +171,7 @@ export async function emailAboutNight(env: Env, db: DB, sessionId: string, kind:
 }
 
 const fits = (kind: NightEmailKind, status: string): boolean =>
-  kind === "payment_confirmed" || (kind === "waitlisted" ? status === "waitlist" : status === "confirmed" || status === "checked_in");
+  kind === "payment_confirmed" || (kind.startsWith("partner_") && status === "waitlist") || (kind === "waitlisted" ? status === "waitlist" : status === "confirmed" || status === "checked_in");
 
 async function emailPlayer(
   env: Env,
@@ -133,6 +181,7 @@ async function emailPlayer(
   player: Awaited<ReturnType<typeof loadPlayers>>[number],
   kind: NightEmailKind,
   fetcher: typeof fetch,
+  partner?: string,
 ): Promise<void> {
   if (!player.userId) return; // a guest has no account to write to
   try {
@@ -153,6 +202,7 @@ async function emailPlayer(
       place: kind === "waitlisted" ? standbyOf(roster, player.id).findIndex((r) => r.me) + 1 : undefined,
       due: dueOf(payment),
       paid: kind === "payment_confirmed" && payment ? { amountCents: payment.amountCents, method: payment.method } : undefined,
+      partner,
       past: night.startsAt != null && night.startsAt < now(),
     });
     await deliver(env, to, content, fetcher);

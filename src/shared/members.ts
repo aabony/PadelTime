@@ -8,6 +8,8 @@ import { ageAt } from "./profile";
 import type { StoredProfile } from "./profile";
 import { tennisLabel } from "./profileExtras";
 import type { ProfileExtras } from "./profileExtras";
+import { roleLabel, roleOf } from "./roles";
+import type { RoleLock } from "./roles";
 
 export interface MemberStats {
   /** Tournaments joined (not counting ones they dropped out of). */
@@ -29,7 +31,12 @@ export interface MemberRow extends StoredProfile, ProfileExtras {
   email: string;
   /** Address of their profile photo, or null. */
   photo: string | null;
+  isOrganizer: boolean;
   isAdmin: boolean;
+  /** Why their role can't be changed from the list, or null when it can. */
+  roleLockedBy: RoleLock | null;
+  /** Address of their own page (src/shared/playerPage.ts). */
+  page: string | null;
   /** Finished the registration form (name, phone, date of birth, gender, level). */
   profileComplete: boolean;
   /** When the account was created (epoch ms). */
@@ -54,7 +61,7 @@ export function deleteBlockReason(block: DeleteBlock, name: string, organized = 
     case "self":
       return "You can't delete your own account.";
     case "admin":
-      return `${name} is an admin — take their email off the admin list first.`;
+      return `${name} is an admin. Change their role first.`;
     default:
       return `${name} set up ${organized || "some"} tournament${organized === 1 ? "" : "s"} — delete ${organized === 1 ? "it" : "those"} first.`;
   }
@@ -199,6 +206,7 @@ export const CSV_HEADER = [
   "Points against",
   "Points per game",
   "Last played",
+  "Role",
 ];
 
 /** The whole list as a spreadsheet-ready CSV (one line per member, header first). */
@@ -226,6 +234,7 @@ export function membersCsv(members: MemberRow[], today = new Date()): string {
     m.stats.pointsAgainst,
     pointsPerGame(m.stats) ?? "",
     isoDate(m.stats.lastPlayedAt),
+    roleLabel(roleOf(m)),
   ]);
   return [CSV_HEADER, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }

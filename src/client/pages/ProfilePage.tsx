@@ -45,6 +45,7 @@ export function ProfilePage() {
 
 function ProfileScreen({ next }: { next: string | null }) {
   const { data, error, loading } = useLoad(() => Api.profile(), []);
+  const { data: page } = useLoad(() => Api.myPage(), []);
   if (loading) return <PageSpinner />;
   if (error || !data) return <ErrorNote message={error ?? "Couldn't load your profile"} />;
   return (
@@ -58,6 +59,11 @@ function ProfileScreen({ next }: { next: string | null }) {
           </div>
         )}
         <ProfileForm user={data.user} next={next} />
+        {data.user.profileComplete && page && (
+          <Link to={page.path} className="mt-4 flex min-h-11 items-center justify-center gap-1.5 font-bold text-royal hover:text-royal-dark">
+            <Icon name="trophy" /> See and share my player page
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -183,7 +189,7 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
         </BigField>
         <BigFieldGroup
           label="My level"
-          hint="Only you and the organizer see it. You can change it later."
+          hint="The organizer uses it for the draw. It's also on your player page, for people you share that link with."
         >
           <LevelToggle layout="big" value={form.level} onChange={(level) => set("level", level)} />
         </BigFieldGroup>

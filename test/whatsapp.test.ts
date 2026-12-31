@@ -1,16 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+  autoReminderText,
   cleanParam,
+  dueAutoReminder,
   dueForAutoReminder,
+  parseClock,
+  zonedInstant,
   greetingName,
+  mayAskAgain,
   nextStatus,
+  profileReminderTargets,
+  profileReminderText,
   reminderTargets,
   templateMessage,
   waRecipient,
   whenText,
   type WaCandidate,
 } from "../src/shared/whatsapp";
-import { autoRemindHours, registerNumber, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
+import { autoReminderTimes, autoRemindHours, registerNumber, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
 import type { Env } from "../src/worker/env";
 
 const env = { WHATSAPP_TOKEN: "tok", WHATSAPP_PHONE_NUMBER_ID: "123" } as Env;
@@ -77,6 +84,34 @@ describe("who gets a reminder", () => {
 
   it("one message per number even on two roster rows", () => {
     expect(reminderTargets([p("a", "+15550000001"), p("b", "+15550000001")], new Set()).send).toHaveLength(1);
+  });
+});
+
+describe("the profile reminder", () => {
+  const full = { firstName: "Dana", lastName: "Levi", phone: "+13055550001", dob: "1990-05-04", gender: "woman" as const, level: 2, playtomicLevel: null };
+  const account = (id: string, over = {}) => ({ ...full, id, name: "Dana Levi", email: `${id}@example.com`, ...over });
+
+  it("goes to unfinished profiles with a phone, never twice", () => {
+    const accounts = [account("done"), account("a", { dob: null, level: null }), account("nophone", { phone: null }), account("sent", { dob: null, phone: "+13055550002" }), account("same", { dob: null })];
+    expect(profileReminderTargets(accounts, new Set(["sent"]))).toEqual([{ userId: "a", name: "Dana Levi", first: "Dana", missing: "date of birth and level", to: "13055550001" }]);
+  });
+  it("skips a number that was messaged under another account", () => {
+    expect(profileReminderTargets([account("b", { dob: null })], new Set(["a", "13055550001"]))).toEqual([]);
+  });
+  it("never lists a name we already have, and never leaves the list empty", () => {
+    const [t] = profileReminderTargets([account("old", { firstName: null, lastName: null })], new Set());
+    expect(t).toMatchObject({ first: "Dana", missing: "first and last name" });
+  });
+  it("can ask the same person again only a week later", () => {
+    const day = 24 * 3600_000;
+    expect(mayAskAgain(0, 6 * day)).toBe(false);
+    expect(mayAskAgain(0, 7 * day)).toBe(true);
+  });
+  it("reads as one message and sends its two values", () => {
+    expect(profileReminderText("Dana", "level")).toBe(
+      "Hi Dana, your BH Padel player profile is missing some details: level. We use them to put you on the right court on game night. You can add them with the button below.",
+    );
+    expect(templateMessage("13055550001", "finish_profile", ["Dana", "level"]).template.components[0].parameters).toHaveLength(2);
   });
 });
 
@@ -203,5 +238,101 @@ describe("template language", () => {
   it("reports Meta's error when neither language has the template", async () => {
     const fetcher = (async () => new Response(JSON.stringify({ error: { code: 132001, error_data: { details: "template name (payment_reminder) does not exist in en" } } }), { status: 404 })) as unknown as typeof fetch;
     expect(await sendTemplate(env, "15550000001", "payment_reminder", ["A", "B", "C", "D"], fetcher)).toEqual({ ok: false, error: "132001: template name (payment_reminder) does not exist in en" });
+  });
+});
+
+describe("day-before and morning-of reminders", () => {
+  const tz = "America/New_York";
+  const times = { dayBefore: 18 * 60, morning: 9 * 60, timeZone: tz };
+  const at = (iso: string) => Date.parse(iso);
+  // Thu Jan 7 2027, 7 PM in New York (EST, UTC-5).
+  const night = { startsAt: at("2027-01-08T00:00:00Z"), status: "open" };
+
+  it("turns a local time into the right instant, daylight saving included", () => {
+    expect(zonedInstant(2027, 1, 6, 18 * 60, tz)).toBe(at("2027-01-06T23:00:00Z"));
+    expect(zonedInstant(2027, 7, 8, 9 * 60, tz)).toBe(at("2027-07-08T13:00:00Z"));
+    // The morning clocks go forward (Mar 14 2027), and the evening before.
+    expect(zonedInstant(2027, 3, 14, 9 * 60, tz)).toBe(at("2027-03-14T13:00:00Z"));
+    expect(zonedInstant(2027, 3, 13, 18 * 60, tz)).toBe(at("2027-03-13T23:00:00Z"));
+  });
+
+  it("sends the day-before one from 6 PM until 10 PM the evening before", () => {
+    expect(dueAutoReminder(night, at("2027-01-06T22:45:00Z"), times)).toBeNull(); // 5:45 PM Wed
+    expect(dueAutoReminder(night, at("2027-01-06T23:00:00Z"), times)).toEqual({
+      kind: "reminder_day_before",
+      since: at("2027-01-06T23:00:00Z"),
+    });
+    // Signed up at 9:30 PM: still gets it.
+    expect(dueAutoReminder(night, at("2027-01-07T02:30:00Z"), times)?.kind).toBe("reminder_day_before");
+    // After 10 PM nothing goes out overnight.
+    expect(dueAutoReminder(night, at("2027-01-07T03:00:00Z"), times)).toBeNull();
+    expect(dueAutoReminder(night, at("2027-01-07T08:00:00Z"), times)).toBeNull(); // 3 AM
+  });
+
+  it("sends the morning one from 9 AM until an hour before the start", () => {
+    expect(dueAutoReminder(night, at("2027-01-07T13:45:00Z"), times)).toBeNull(); // 8:45 AM
+    expect(dueAutoReminder(night, at("2027-01-07T14:00:00Z"), times)).toEqual({
+      kind: "reminder_morning",
+      since: at("2027-01-07T14:00:00Z"),
+    });
+    // Signed up at 4 PM on the day: gets the morning one then.
+    expect(dueAutoReminder(night, at("2027-01-07T21:00:00Z"), times)?.kind).toBe("reminder_morning");
+    expect(dueAutoReminder(night, at("2027-01-07T23:00:00Z"), times)).toBeNull(); // 6 PM: too late
+    expect(dueAutoReminder(night, at("2027-01-08T00:30:00Z"), times)).toBeNull(); // started
+  });
+
+  it("works across a month end and in summer time", () => {
+    // Mon Mar 1 2027, 7 PM EST: the evening before is Feb 28.
+    const march = { startsAt: at("2027-03-02T00:00:00Z"), status: "open" };
+    expect(dueAutoReminder(march, at("2027-02-28T23:10:00Z"), times)?.kind).toBe("reminder_day_before");
+    // Thu Jul 8 2027, 7 PM EDT: 9 AM is 13:00 UTC.
+    const july = { startsAt: at("2027-07-08T23:00:00Z"), status: "checkin" };
+    expect(dueAutoReminder(july, at("2027-07-08T12:50:00Z"), times)).toBeNull();
+    expect(dueAutoReminder(july, at("2027-07-08T13:00:00Z"), times)?.kind).toBe("reminder_morning");
+  });
+
+  it("an early game skips the morning one once it's within the hour", () => {
+    // 10:30 AM game: the morning one goes at 9 AM, but not at 9:30.
+    const early = { startsAt: at("2027-01-07T15:30:00Z"), status: "open" };
+    expect(dueAutoReminder(early, at("2027-01-07T14:00:00Z"), times)?.kind).toBe("reminder_morning");
+    expect(dueAutoReminder(early, at("2027-01-07T14:30:00Z"), times)).toBeNull();
+    // 9:30 AM game: no morning one at all.
+    const earlier = { startsAt: at("2027-01-07T14:30:00Z"), status: "open" };
+    expect(dueAutoReminder(earlier, at("2027-01-07T14:00:00Z"), times)).toBeNull();
+  });
+
+  it("never for sign-up nights, cancelled or finished nights, or nights with no time", () => {
+    const t = at("2027-01-06T23:30:00Z");
+    expect(dueAutoReminder({ ...night, profileNight: true }, t, times)).toBeNull();
+    expect(dueAutoReminder({ ...night, status: "cancelled" }, t, times)).toBeNull();
+    expect(dueAutoReminder({ ...night, status: "complete" }, t, times)).toBeNull();
+    expect(dueAutoReminder({ ...night, status: "active" }, t, times)).toBeNull();
+    expect(dueAutoReminder({ ...night, startsAt: null }, t, times)).toBeNull();
+  });
+
+  it("each one can be switched off", () => {
+    expect(dueAutoReminder(night, at("2027-01-06T23:30:00Z"), { ...times, dayBefore: null })).toBeNull();
+    expect(dueAutoReminder(night, at("2027-01-07T14:30:00Z"), { ...times, morning: null })).toBeNull();
+  });
+
+  it("reads the times from the settings", () => {
+    expect(parseClock("18:00")).toBe(1080);
+    expect(parseClock("9:30")).toBe(570);
+    expect(parseClock("off")).toBeNull();
+    expect(parseClock("")).toBeNull();
+    expect(parseClock("25:00")).toBeNull();
+    expect(autoReminderTimes({ ...env, WHATSAPP_REMIND_DAY_BEFORE: "18:00", WHATSAPP_REMIND_MORNING: "off" } as Env)).toEqual({
+      dayBefore: 1080,
+      morning: null,
+      timeZone: tz,
+    });
+    expect(autoReminderTimes(env)).toEqual({ dayBefore: null, morning: null, timeZone: tz });
+  });
+
+  it("tells the organizer when they go out", () => {
+    expect(autoReminderText(times)).toBe("at 6 PM the day before and at 9 AM on the day");
+    expect(autoReminderText({ ...times, morning: 9 * 60 + 30, dayBefore: null })).toBe("at 9:30 AM on the day");
+    expect(autoReminderText({ ...times, dayBefore: null, morning: null }, 4)).toBe("4 hours before the start");
+    expect(autoReminderText({ ...times, dayBefore: null, morning: null })).toBeNull();
   });
 });
