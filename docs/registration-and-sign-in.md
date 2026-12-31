@@ -2,6 +2,8 @@
 
 > **Roles today** (`src/shared/roles.ts`): everyone starts as a **Player**. An admin can make them an **Organizer** (creates nights, runs their own, has their own Venmo/Zelle) or an **Admin** (runs every night, manages members and roles) from Members → Edit. Accounts in `ADMIN_EMAILS` are always admins. The rest of this page is the original plan.
 
+> **Sign-in today** (`src/client/components/SignInSteps.tsx`): one box takes a phone number or an email. One with an account gets its code straight away ("Welcome back"); a new one sees "Create new account" first. That check (`src/worker/lib/signInCheck.ts`) says only yes or no, never a name, and stops answering after 20 an hour or 60 a day per visitor. Sign-in then carries on without it.
+
 Status: proposal, November 2026. Part 1 describes what the app does today. Part 2 describes where we want it to go. Part 3 is the build plan and the decisions still open.
 
 Vocabulary: the code calls a padel night a **session** and a recurring group a **crew**. Andrew calls a session a **tournament**. This doc uses *session* when talking about the code and *tournament* when talking about the product.

@@ -60,43 +60,14 @@ export function PhoneField({
   return (
     <div>
       <div className="flex gap-2">
-        {/* Closed, the box shows just the flag and code (the browser would cut "+1 USA" short); the list has the country names. */}
-        <div className="relative shrink-0">
-          <select
-            aria-label="Country code"
-            className={cls(big ? bigBoxCls : boxCls, "w-[6.5rem] appearance-none px-3! font-semibold text-transparent! [&>option]:text-ink")}
-            value={code}
-            onChange={(e) => {
-              setCode(e.target.value);
-              emit(e.target.value, text);
-            }}
-          >
-            {COUNTRIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.flag} +{c.code} {c.name}
-              </option>
-            ))}
-            <option value="">Other</option>
-          </select>
-          <span
-            aria-hidden="true"
-            className={cls(
-              "pointer-events-none absolute inset-x-3 inset-y-0 flex items-center justify-between whitespace-nowrap font-semibold text-ink",
-              big ? "text-[17px]" : "text-sm",
-            )}
-          >
-            {code ? (
-                `${COUNTRIES.find((c) => c.code === code)?.flag ?? ""} +${code}`
-              ) : (
-                <span>
-                  <Icon name="globe" /> Other
-                </span>
-              )}
-            <svg viewBox="0 0 12 8" className="ml-1 w-2.5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M1 1.5 6 6.5 11 1.5" />
-            </svg>
-          </span>
-        </div>
+        <CountryPicker
+          big={big}
+          code={code}
+          onChange={(picked) => {
+            setCode(picked);
+            emit(picked, text);
+          }}
+        />
         <input
           aria-label="Phone"
           type="tel"
@@ -112,6 +83,45 @@ export function PhoneField({
       </div>
       <span className={cls("mt-1 block", big ? "text-sm text-help" : "text-xs text-help")}>
         {us ? "10 digits, area code first. Not in the USA? Change the country." : code ? "Your number without the country code." : "Type the whole number, starting with + and the country code."}
+      </span>
+    </div>
+  );
+}
+
+/** Closed, the box shows just the flag and code (the browser would cut "+1 USA" short); the list has the country names. */
+export function CountryPicker({ code, onChange, big = false }: { code: string; onChange: (code: string) => void; big?: boolean }) {
+  return (
+    <div className="relative shrink-0">
+      <select
+        aria-label="Country code"
+        className={cls(big ? bigBoxCls : boxCls, "w-[6.5rem] appearance-none px-3! font-semibold text-transparent! [&>option]:text-ink")}
+        value={code}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {COUNTRIES.map((c) => (
+          <option key={c.code} value={c.code}>
+            {c.flag} +{c.code} {c.name}
+          </option>
+        ))}
+        <option value="">Other</option>
+      </select>
+      <span
+        aria-hidden="true"
+        className={cls(
+          "pointer-events-none absolute inset-x-3 inset-y-0 flex items-center justify-between whitespace-nowrap font-semibold text-ink",
+          big ? "text-[17px]" : "text-sm",
+        )}
+      >
+        {code ? (
+            `${COUNTRIES.find((c) => c.code === code)?.flag ?? ""} +${code}`
+          ) : (
+            <span>
+              <Icon name="globe" /> Other
+            </span>
+          )}
+        <svg viewBox="0 0 12 8" className="ml-1 w-2.5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M1 1.5 6 6.5 11 1.5" />
+        </svg>
       </span>
     </div>
   );
