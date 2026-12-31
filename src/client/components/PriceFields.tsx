@@ -57,7 +57,7 @@ export function PriceFields({ value, onChange }: { value: NightPrices; onChange:
           ))}
           <p className="py-2.5 text-xs text-muted">
             <Link to="/app/payout" target="_blank" className="font-bold text-royal">
-              How you get paid
+              Payment Settings
             </Link>
           </p>
         </div>

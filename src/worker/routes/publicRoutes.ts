@@ -23,7 +23,9 @@ import { keepBeginnerGame } from "../lib/engine";
 import { newbieSpotsLeft } from "../../shared/newbieCap";
 import { myPayment } from "../lib/payments";
 import { priceFor, pricesVary } from "../../shared/payments";
-import { newId, now } from "../lib/util";
+import { newId, now, trimmed } from "../lib/util";
+import { readContact } from "../../shared/contact";
+import { checkAccount } from "../lib/signInCheck";
 import { timeZoneOf } from "../lib/whatsapp";
 import { inBackground } from "./context";
 import type { ApiCtx } from "./context";
@@ -49,6 +51,15 @@ publicRoutes.get("/dev/otp", async (c) => {
     .limit(1);
   if (!row) return c.json({ error: "No code found" }, 404);
   return c.json({ identifier: row.identifier, value: row.value });
+});
+
+// The sign-in screen's one box: do we know this number or email? (See lib/signInCheck.ts for what limits it.)
+publicRoutes.post("/sign-in/check", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const read = readContact(trimmed(body.contact, 254) ?? "", "");
+  if ("problem" in read) return c.json({ error: read.problem }, 400);
+  const account = await checkAccount(c.env, c.get("db"), read.contact, c.req.header("cf-connecting-ip") ?? "");
+  return c.json({ account });
 });
 
 /** The gender a player last gave, so they don't answer every session. */

@@ -21,16 +21,19 @@ import { firstName } from "./lib/format";
 
 export function Logo({ to = "/app" }: { to?: string }) {
   return (
-    <Link to={to} className="flex shrink-0 items-center gap-2 font-black tracking-tight text-navy">
+    <Link to={to} className="flex shrink-0 items-center gap-2">
+      {/* The tennis ball is the icon; BH, the star racket and PADEL are the name, as one drawing so it looks the same on every phone. */}
       <img src="/icon.svg" alt="" className="size-8" />
-      {/* BH, the Star of David, Padel. The star is drawn: the emoji turns into a purple square on iPhones. */}
-      <span className="flex items-center gap-[3px] text-lg">
-        BH{" "}
-        <svg aria-hidden="true" className="size-[17px] text-royal" viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="10">
-          <path d="M50 10L84.64 70L15.36 70ZM50 90L15.36 30L84.64 30Z" />
-        </svg>
-        <span className="text-royal">Padel</span>
-      </span>
+      <img src="/logo.svg" alt="BH Padel" width={474} height={63} className="h-[17px] w-auto sm:h-[19px]" />
+    </Link>
+  );
+}
+
+/** The logo in white and lime, straight on the brand blue: no white box around it. */
+export function LogoOnBlue({ to = "/" }: { to?: string }) {
+  return (
+    <Link to={to} className="flex min-h-11 shrink-0 items-center">
+      <img src="/logo-on-blue.svg" alt="BH Padel" width={474} height={63} className="h-[25px] w-auto" />
     </Link>
   );
 }

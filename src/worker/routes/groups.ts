@@ -1,11 +1,12 @@
-import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, notInArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { parseCourtLabels } from "../../shared/courts";
+import { FORGOTTEN_AFTER_MS } from "../../shared/homeNights";
 import { getFormat } from "../../shared/formats/registry";
 import { teamTable } from "../lib/finals";
 import { normalizeTeamFinals } from "../../shared/teamNight";
 import { minGamesToRank, pointsPerGame } from "../../shared/standings";
-import type { GroupRole, MeResponse, SessionStatus, SessionSummary, UserInfo } from "../../shared/types";
+import type { GroupRole, MeResponse, PlayerStatus, SessionStatus, SessionSummary, UserInfo } from "../../shared/types";
 import { displayName, isProfileComplete, validateProfile, validateProfileAnswers } from "../../shared/profile";
 import { readExtras } from "../../shared/profileExtras";
 import { addAsked, parseAsked } from "../../shared/activate";
@@ -114,6 +115,7 @@ function toSummary(
   group: { name: string; isPersonal: boolean },
   confirmedCount: number,
   winnerName: string | null = null,
+  myStatus: PlayerStatus | null = null,
 ): SessionSummary {
   return {
     id: s.id,
@@ -138,6 +140,7 @@ function toSummary(
     inviteCode: s.inviteCode,
     confirmedCount,
     winnerName,
+    myStatus,
   };
 }
 
@@ -227,6 +230,7 @@ function toUserInfo(u: AuthedUser): UserInfo {
     emailVerified: u.emailVerified,
     phoneVerified: u.phoneVerified,
     photo: u.photo,
+    isOrganizer: u.isOrganizer,
     isAdmin: u.isAdmin,
     profileComplete: isProfileComplete(u),
     firstName: u.firstName,
@@ -339,32 +343,40 @@ groupRoutes.get("/me", async (c) => {
     for (const r of rows) memberCounts.set(r.groupId, Number(r.n));
   }
 
-  let sessions: SessionSummary[] = [];
   // An admin runs the club, whichever of the admin accounts set a tournament up: they see them all.
-  // Everyone else sees the tournaments of the crews they're in.
-  if (u.isAdmin || groupIds.length > 0) {
-    const notCancelled = notInArray(gameSessions.status, ["cancelled"]);
-    const rows = await db
+  // Everyone else sees the tournaments of the crews they're in, plus any night that's open for signup,
+  // so someone who signed up on their own has something to join.
+  const notCancelled = notInArray(gameSessions.status, ["cancelled"]);
+  const openToAll = and(eq(gameSessions.status, "open"), gte(gameSessions.startsAt, now() - FORGOTTEN_AFTER_MS));
+  const visible = groupIds.length > 0 ? or(inArray(gameSessions.groupId, groupIds), openToAll) : openToAll;
+  const [rows, spots] = await Promise.all([
+    db
       .select({ s: gameSessions, groupName: groups.name, groupIsPersonal: groups.isPersonal })
       .from(gameSessions)
       .innerJoin(groups, eq(gameSessions.groupId, groups.id))
-      .where(u.isAdmin ? notCancelled : and(inArray(gameSessions.groupId, groupIds), notCancelled))
+      .where(u.isAdmin ? notCancelled : and(visible, notCancelled))
       .orderBy(desc(gameSessions.createdAt))
-      .limit(u.isAdmin ? 80 : 40);
-    const counts = await confirmedCounts(db, rows.map((r) => r.s.id));
-    const winners = await winnersFor(
-      db,
-      rows.filter((r) => r.s.status === "complete").map((r) => r.s),
-    );
-    sessions = rows.map((r) =>
-      toSummary(
-        r.s,
-        { name: r.groupName, isPersonal: r.groupIsPersonal },
-        counts.get(r.s.id) ?? 0,
-        winners.get(r.s.id) ?? null,
-      ),
-    );
-  }
+      .limit(u.isAdmin ? 80 : 40),
+    db
+      .select({ sessionId: sessionPlayers.sessionId, status: sessionPlayers.status })
+      .from(sessionPlayers)
+      .where(eq(sessionPlayers.userId, u.id)),
+  ]);
+  const myStatus = new Map(spots.map((p) => [p.sessionId, p.status as PlayerStatus]));
+  const counts = await confirmedCounts(db, rows.map((r) => r.s.id));
+  const winners = await winnersFor(
+    db,
+    rows.filter((r) => r.s.status === "complete").map((r) => r.s),
+  );
+  const sessions = rows.map((r) =>
+    toSummary(
+      r.s,
+      { name: r.groupName, isPersonal: r.groupIsPersonal },
+      counts.get(r.s.id) ?? 0,
+      winners.get(r.s.id) ?? null,
+      myStatus.get(r.s.id) ?? null,
+    ),
+  );
 
   const res: MeResponse = {
     user: toUserInfo(u),
@@ -380,13 +392,13 @@ groupRoutes.get("/me", async (c) => {
   return c.json(res);
 });
 
-const ADMINS_ONLY = "Only admins can create tournaments";
+const ORGANIZERS_ONLY = "Only organizers can create nights";
 
 // Session-first: create without choosing a crew (lands in the personal one).
 groupRoutes.post("/sessions", async (c) => {
   const u = c.get("user");
   if (!u) return c.json({ error: "Sign in required" }, 401);
-  if (!u.isAdmin) return c.json({ error: ADMINS_ONLY }, 403);
+  if (!u.isOrganizer) return c.json({ error: ORGANIZERS_ONLY }, 403);
   const db = c.get("db");
   const body = await c.req.json().catch(() => ({}));
   const groupId = await personalGroupFor(db, u);
@@ -436,7 +448,7 @@ groupRoutes.post("/sessions", async (c) => {
 groupRoutes.post("/groups", async (c) => {
   const u = c.get("user");
   if (!u) return c.json({ error: "Sign in required" }, 401);
-  if (!u.isAdmin) return c.json({ error: ADMINS_ONLY }, 403);
+  if (!u.isOrganizer) return c.json({ error: ORGANIZERS_ONLY }, 403);
   const db = c.get("db");
   const body = await c.req.json().catch(() => ({}));
   const name = trimmed(body.name, 60);
@@ -507,7 +519,7 @@ groupRoutes.post("/groups/:id/sessions", async (c) => {
   if (!u) return c.json({ error: "Sign in required" }, 401);
   const db = c.get("db");
   const groupId = c.req.param("id");
-  if (!u.isAdmin) return c.json({ error: ADMINS_ONLY }, 403);
+  if (!u.isOrganizer) return c.json({ error: ORGANIZERS_ONLY }, 403);
   if (!(await isGroupOrganizer(db, groupId, u.id))) {
     return c.json({ error: "Only crew organizers can create sessions" }, 403);
   }
@@ -523,7 +535,7 @@ groupRoutes.patch("/groups/:id/members/:userId", async (c) => {
   const db = c.get("db");
   const groupId = c.req.param("id");
   const targetId = c.req.param("userId");
-  if (!(await isGroupOrganizer(db, groupId, u.id))) {
+  if (!u.isOrganizer || !(await isGroupOrganizer(db, groupId, u.id))) {
     return c.json({ error: "Only organizers can change roles" }, 403);
   }
   const [g] = await db.select().from(groups).where(eq(groups.id, groupId)).limit(1);
@@ -545,7 +557,7 @@ groupRoutes.delete("/groups/:id/members/:userId", async (c) => {
   const groupId = c.req.param("id");
   const targetId = c.req.param("userId");
   const self = targetId === u.id;
-  if (!self && !(await isGroupOrganizer(db, groupId, u.id))) {
+  if (!self && !(u.isOrganizer && (await isGroupOrganizer(db, groupId, u.id)))) {
     return c.json({ error: "Only organizers can remove members" }, 403);
   }
   const [g] = await db.select().from(groups).where(eq(groups.id, groupId)).limit(1);

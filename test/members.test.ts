@@ -21,7 +21,9 @@ const member = (over: Partial<MemberRow> & { id: string }): MemberRow => ({
   name: "Ana Ruiz",
   email: "ana@example.com",
   photo: null,
+  isOrganizer: false,
   isAdmin: false,
+  roleLockedBy: null,
   profileComplete: true,
   registeredAt: Date.UTC(2026, 9, 1),
   firstName: "Ana",
@@ -94,8 +96,8 @@ describe("membersCsv", () => {
     const lines = membersCsv([ana, cy], today).trim().split("\r\n");
     expect(lines).toHaveLength(3);
     expect(lines[0]).toBe(CSV_HEADER.map((h) => `"${h}"`).join(","));
-    expect(lines[1]).toBe('"Ana","Ruiz","ana@example.com","+34600111222","1990-05-04","36","Woman","Intermediate","3.5","Tennis 3.5","ana.ruiz","Ben","2026-10-01","3","10","7","2","1","152","98","15.2","2026-11-08"');
-    expect(lines[2]).toBe('"","","cy@example.com","","","","","","","","","","2026-11-05","0","0","0","0","0","0","0","",""');
+    expect(lines[1]).toBe('"Ana","Ruiz","ana@example.com","+34600111222","1990-05-04","36","Woman","Intermediate","3.5","Tennis 3.5","ana.ruiz","Ben","2026-10-01","3","10","7","2","1","152","98","15.2","2026-11-08","Player"');
+    expect(lines[2]).toBe('"","","cy@example.com","","","","","","","","","","2026-11-05","0","0","0","0","0","0","0","","","Player"');
   });
   it("quotes are escaped and formulas defused, but phone numbers stay readable", () => {
     expect(csvCell('Say "hi"')).toBe('"Say ""hi"""');
@@ -118,7 +120,7 @@ describe("deleting a member", () => {
   });
   it("says why, by name", () => {
     expect(deleteBlockReason("self", "Andrew")).toMatch(/your own account/);
-    expect(deleteBlockReason("admin", "Vic")).toBe("Vic is an admin — take their email off the admin list first.");
+    expect(deleteBlockReason("admin", "Vic")).toBe("Vic is an admin. Change their role first.");
     expect(deleteBlockReason("organizer", "Dee", 1)).toBe("Dee set up 1 tournament — delete it first.");
     expect(deleteBlockReason("organizer", "Dee", 4)).toBe("Dee set up 4 tournaments — delete those first.");
   });

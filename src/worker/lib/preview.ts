@@ -20,7 +20,7 @@ export interface PageMeta {
 export const PROFILE_NIGHT_META: PageMeta = {
   title: "Sign up or update your profile",
   description: "New here? Sign up in a minute. Already a member? Check that your details and level are right.",
-  image: "/og-profile.png?v=1",
+  image: "/og-profile.png?v=2",
 };
 
 /** What someone needs to decide from a chat: when, where, what it's like, and whether to hurry. */

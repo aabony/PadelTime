@@ -93,6 +93,7 @@ export const COLUMNS: Column[] = [
   { migration: "0028_team_nights.sql", table: "matches", column: "team_a", type: "text" },
   { migration: "0028_team_nights.sql", table: "matches", column: "team_b", type: "text" },
   { migration: "0028_team_nights.sql", table: "matches", column: "fill_in", type: "text" },
+  { migration: "0029_organizers.sql", table: "user", column: "is_organizer", type: NN0 },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */
@@ -143,6 +144,11 @@ export const NEW_TABLES: { migration: string; table: string; statements: string[
       "CREATE TABLE IF NOT EXISTS session_photos (id text PRIMARY KEY NOT NULL, session_id text NOT NULL REFERENCES game_sessions(id) ON DELETE CASCADE, user_id text REFERENCES user(id) ON DELETE SET NULL, created_at integer NOT NULL)",
       "CREATE INDEX IF NOT EXISTS ix_session_photos ON session_photos (session_id, created_at)",
     ],
+  },
+  {
+    migration: "0030_sign_in_checks.sql",
+    table: "sign_in_checks",
+    statements: ["CREATE TABLE IF NOT EXISTS sign_in_checks (id text PRIMARY KEY NOT NULL, since integer NOT NULL, checks integer NOT NULL)"],
   },
 ];
 

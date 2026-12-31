@@ -60,7 +60,7 @@ export function TennisQuestion({ value, onChange }: { value: Tennis; onChange: (
 
 export function InstagramQuestion({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <BigField label="What's your Instagram? (optional)" hint="Only the organizer sees it. Other players don't.">
+    <BigField label="What's your Instagram? (optional)">
       <BigInput
         value={value}
         onChange={(e) => onChange(e.target.value)}
