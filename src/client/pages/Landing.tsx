@@ -111,7 +111,7 @@ export function Landing() {
             Paper score sheet
           </Link>
           <Link to="/admin" className="hover:text-royal">
-            Admin sign in
+            Organizer sign in
           </Link>
         </p>
         <LegalFooter className="mt-4" />

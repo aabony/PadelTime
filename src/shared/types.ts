@@ -23,7 +23,9 @@ export interface UserInfo extends StoredProfile, ProfileExtras {
   phoneVerified: boolean;
   /** Address of their profile photo, or null. */
   photo: string | null;
-  /** May create and run tournaments. */
+  /** May create nights and run their own (src/shared/roles.ts). Always true for an admin. */
+  isOrganizer: boolean;
+  /** Runs every night and manages members. */
   isAdmin: boolean;
   /** Every required profile field is filled in (src/shared/profile.ts). */
   profileComplete: boolean;

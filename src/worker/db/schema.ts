@@ -39,7 +39,9 @@ export const user = sqliteTable("user", {
   profileAsked: text("profile_asked"),
   /** The end of the address of their own page (src/shared/playerPage.ts). Unique; null until first asked for. */
   pageCode: text("page_code"),
-  /** Admins run tournaments; set from ADMIN_EMAILS on sign-in. */
+  /** May create nights and run their own (src/shared/roles.ts). Admins may too, whatever this says. */
+  isOrganizer: integer("is_organizer", { mode: "boolean" }).notNull().default(false),
+  /** Runs every night and manages members. Accounts in ADMIN_EMAILS are admins without it. */
   isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
 });
 

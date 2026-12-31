@@ -14,6 +14,8 @@ import { LEVELS, levelMeta } from "../../shared/levels";
 import { MEMBER_SORTS, filterMembers, membersCsv, pointsPerGame, record, sortMembers, winRate } from "../../shared/members";
 import type { MemberRow, MemberSort } from "../../shared/members";
 import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, finishProfileMessage, listWords, missingProfileFields, namesFromLegacy, validateProfilePatch } from "../../shared/profile";
+import { ROLES, ROLE_LOCK_REASON, roleOf } from "../../shared/roles";
+import type { Role } from "../../shared/roles";
 import { tennisLabel } from "../../shared/profileExtras";
 
 // Admin only: everyone who has registered — who they are, how to reach them,
@@ -272,7 +274,7 @@ function MemberCard({ m, onEdit, onDelete }: { m: MemberRow; onEdit: () => void;
         )}
         {m.playtomicLevel != null && <Badge tone="zinc">Playtomic {m.playtomicLevel.toFixed(1)}</Badge>}
         {m.playsTennis && <Badge tone="zinc">{tennisLabel(m)}</Badge>}
-        {m.isAdmin && <Badge tone="lime">Admin</Badge>}
+        {m.isAdmin ? <Badge tone="lime">Admin</Badge> : m.isOrganizer && <Badge tone="emerald">Organizer</Badge>}
         {!m.profileComplete && <Badge tone="amber">Profile incomplete</Badge>}
       </div>
 
@@ -385,6 +387,7 @@ function MemberEditForm({
     level: m.level,
     playtomicLevel: m.playtomicLevel == null ? "" : String(m.playtomicLevel),
   });
+  const [role, setRole] = useState<Role>(roleOf(m));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
@@ -414,7 +417,7 @@ function MemberEditForm({
     }
     setBusy(true);
     try {
-      const res = await Api.updateMember(m.id, form);
+      const res = await Api.updateMember(m.id, role === roleOf(m) ? form : { ...form, role });
       onSaved(res.name, res.profileComplete);
     } catch (e2) {
       setError((e2 as Error).message);
@@ -473,6 +476,28 @@ function MemberEditForm({
           placeholder="e.g. 3.5"
         />
       </Field>
+      <FieldGroup label="Role" hint={m.roleLockedBy ? ROLE_LOCK_REASON[m.roleLockedBy] : ROLES.find((r) => r.value === role)!.can}>
+        <div className="grid grid-cols-3 gap-2">
+          {ROLES.map((r) => (
+            <button
+              key={r.value}
+              type="button"
+              aria-pressed={role === r.value}
+              disabled={!!m.roleLockedBy}
+              onClick={() => {
+                setError(null);
+                setRole(r.value);
+              }}
+              className={cls(
+                "h-11 rounded-2xl border text-sm font-bold disabled:opacity-60",
+                role === r.value ? "border-royal bg-royal text-white" : "border-line bg-white text-navy",
+              )}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+      </FieldGroup>
       <ErrorNote message={error} />
       <div className="flex gap-2">
         <Button type="button" variant="ghost" className="flex-1" disabled={busy} onClick={onCancel}>

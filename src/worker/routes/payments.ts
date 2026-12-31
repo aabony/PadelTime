@@ -22,14 +22,14 @@ export const paymentRoutes = new Hono<ApiCtx>();
 paymentRoutes.get("/me/payout", async (c) => {
   const u = c.get("user");
   if (!u) return c.json({ error: "Sign in required" }, 401);
-  if (!u.isAdmin) return c.json({ error: "Organizers only" }, 403);
+  if (!u.isOrganizer) return c.json({ error: "Organizers only" }, 403);
   return c.json(await payoutOf(c.get("db"), u.id));
 });
 
 paymentRoutes.put("/me/payout", async (c) => {
   const u = c.get("user");
   if (!u) return c.json({ error: "Sign in required" }, 401);
-  if (!u.isAdmin) return c.json({ error: "Organizers only" }, 403);
+  if (!u.isOrganizer) return c.json({ error: "Organizers only" }, 403);
   const result = validatePayout(await c.req.json().catch(() => ({})));
   if (!result.ok) return c.json({ error: result.error }, 400);
   const values = { ...result.payout, updatedAt: now() };

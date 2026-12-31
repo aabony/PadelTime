@@ -101,8 +101,8 @@ export function Home() {
   // Registration isn't finished until the profile is: someone new gets the whole form, everyone else just the steps they lack.
   if (isNewcomer(data.user)) return <Navigate to="/profile?next=%2Fapp" replace />;
 
-  // Only admins run tournaments; players see the ones they've joined.
-  const admin = data.user.isAdmin;
+  // Organizers create nights; players see the ones they've joined. The members list is the admins'.
+  const { isOrganizer, isAdmin } = data.user;
   const upcoming = data.sessions.filter((s) => s.status !== "complete");
   const past = data.sessions.filter((s) => s.status === "complete");
 
@@ -117,14 +117,21 @@ export function Home() {
               <Icon name="trophy" /> See and share my player page
             </Link>
           )}
-        </div>
-        {admin && (
-          <div className="flex grow items-center gap-2 sm:grow-0">
-            <Link to="/app/members">
-              <Button variant="outline" className="whitespace-nowrap" aria-label="Members">
-                <Icon name="members" /><span className="hidden sm:inline">&nbsp;Members</span>
-              </Button>
+          {isOrganizer && (
+            <Link to="/app/payout?next=%2Fapp" className="flex min-h-11 items-center gap-1.5 font-bold text-royal hover:text-royal-dark">
+              <Icon name="pay" /> How you get paid
             </Link>
+          )}
+        </div>
+        {isOrganizer && (
+          <div className="flex grow items-center gap-2 sm:grow-0">
+            {isAdmin && (
+              <Link to="/app/members">
+                <Button variant="outline" className="whitespace-nowrap" aria-label="Members">
+                  <Icon name="members" /><span className="hidden sm:inline">&nbsp;Members</span>
+                </Button>
+              </Link>
+            )}
             <Button className="grow whitespace-nowrap sm:grow-0" aria-label="New session" onClick={() => setShowCreate(true)}>
               + New session
             </Button>
@@ -135,7 +142,7 @@ export function Home() {
       <section>
         <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted">Up next</h2>
         {upcoming.length === 0 ? (
-          admin ? (
+          isOrganizer ? (
             <EmptyState title="No sessions yet" hint="Set one up in 20 seconds — add names, share a link, or just start.">
               <Button onClick={() => setShowCreate(true)}>Create your first session</Button>
             </EmptyState>
@@ -166,7 +173,7 @@ export function Home() {
       )}
 
       <NewSessionModal
-        open={showCreate && admin}
+        open={showCreate && isOrganizer}
         onClose={() => {
           setShowCreate(false);
           if (params.get("new")) setParams({}, { replace: true });
