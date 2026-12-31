@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Api, useLoad } from "../lib/api";
-import { validatePayout, venmoLink } from "../../shared/payments";
+import { validatePayout, venmoLink, zelleLink } from "../../shared/payments";
 import type { PayoutDetails } from "../../shared/payments";
 import { formatPhone } from "../../shared/phone";
 import { Button, Card, ErrorNote, Field, Input, PageSpinner } from "../components/ui";
+import { ZelleCode } from "../components/ZelleCode";
 import { safeNext } from "./ProfilePage";
 
 /** Where the organizer is paid. Filled in once, used by every night they create. */
@@ -26,6 +27,7 @@ function PayoutForm({ initial }: { initial: PayoutDetails }) {
     zellePhone: initial.zellePhone ? formatPhone(initial.zellePhone) : "",
     zelleName: initial.zelleName ?? "",
   });
+  const zelle = zelleLink(saved);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -83,15 +85,28 @@ function PayoutForm({ initial }: { initial: PayoutDetails }) {
           </Button>
         </form>
       </Card>
-      {saved.venmo && (
+      {(saved.venmo || zelle) && (
         <Card>
-          <h2 className="text-lg font-black text-navy">Check the link</h2>
-          <p className="mt-1 text-sm text-muted">Opens Venmo with $1 filled in, so you can see it goes to you.</p>
+          <h2 className="text-lg font-black text-navy">Check that it goes to you</h2>
+          <p className="mt-1 text-sm text-muted">Open these on your phone. They're what players use, and nothing is sent unless you send it.</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <a className={test} href={venmoLink(saved.venmo, 100, "BH Padel test")} target="_blank" rel="noreferrer">
-              Test Venmo
-            </a>
+            {saved.venmo && (
+              <a className={test} href={venmoLink(saved.venmo, 100, "BH Padel test")} target="_blank" rel="noreferrer">
+                Test Venmo
+              </a>
+            )}
+            {zelle && (
+              <a className={test} href={zelle} target="_blank" rel="noreferrer">
+                Test Zelle
+              </a>
+            )}
           </div>
+          {zelle && (
+            <div className="mt-4 flex items-center gap-3 border-t border-line pt-4">
+              <ZelleCode link={zelle} className="size-44 shrink-0" />
+              <p className="text-sm text-muted">Your Zelle® code, for players on a computer. It does the same as the one in your bank's app.</p>
+            </div>
+          )}
         </Card>
       )}
       {done && next && (
