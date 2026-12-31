@@ -5,10 +5,12 @@ import { parseGender } from "../../shared/genders";
 import { normalizeLevel } from "../../shared/levels";
 import { NO_STATS, deleteBlock, deleteBlockReason, guestNameFor } from "../../shared/members";
 import type { MemberRow, MemberStats, MembersResponse } from "../../shared/members";
+import { pageNames, pagePath } from "../../shared/playerPage";
 import { ownPhoto } from "../../shared/photo";
 import { isProfileComplete, validateProfilePatch } from "../../shared/profile";
 import { gameSessions, groups, playerResults, sessionPlayers, user } from "../db/schema";
 import { isAdminEmail } from "./admins";
+import { PAGE_CODES } from "../lib/ensureSchema";
 import { PHONE_TAKEN, phoneTakenByAnother } from "../lib/phoneOwner";
 import type { ApiCtx } from "./context";
 
@@ -23,6 +25,8 @@ adminRoutes.get("/admin/members", async (c) => {
   if (!u.isAdmin) return c.json({ error: "Admins only" }, 403);
   const db = c.get("db");
 
+  // Accounts made since the last look get their page's link, so every player here has one.
+  await c.env.DB.prepare(PAGE_CODES[0]).run();
   const users = await db.select().from(user).orderBy(desc(user.createdAt));
 
   // Games: one row per player per scored game, tied to an account through the roster entry.
@@ -83,6 +87,7 @@ adminRoutes.get("/admin/members", async (c) => {
       email: row.email,
       photo: ownPhoto(row.image),
       isAdmin,
+      page: row.pageCode ? pagePath(pageNames(row).first, row.pageCode) : null,
       deleteBlockedBy: deleteBlock({ isSelf: row.id === u.id, isAdmin, organized: organized.get(row.id) ?? 0 }),
       profileComplete: isProfileComplete(profile),
       registeredAt: row.createdAt.getTime(),

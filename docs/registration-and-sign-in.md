@@ -29,7 +29,7 @@ Technical facts worth knowing:
 | Auth library | Better Auth 1.3, email-OTP plugin | `src/worker/auth.ts` |
 | Code length / lifetime | 6 digits, valid 10 minutes, 5 wrong attempts allowed | `src/worker/auth.ts` |
 | Resend cooldown in the UI | 30 seconds | `src/client/pages/AuthPage.tsx` |
-| Email sender | Nightmail, from `login@bhpadel.app`; Resend as backup, from `login@padeltime.andrewabony.com` | `wrangler.jsonc`, `src/worker/lib/email.ts` |
+| Email sender | Nightmail, from `login@bhpadel.app`; Resend as backup, from `login@padeltime.andrewabony.com` | `wrangler.jsonc`, `src/worker/lib/email.ts`; the design is in `src/worker/lib/emailLayout.ts` |
 | Account tables | `user`, `session`, `account`, `verification` in D1 | `migrations/0001_init.sql` |
 | Local testing | `DEV_MODE=1` exposes the last code at `/api/dev/otp` so the smoke test can sign in without an inbox. Never set in production. | `src/worker/routes/publicRoutes.ts` |
 

@@ -2,7 +2,7 @@ import { Icon } from "./Icon";
 import { useState } from "react";
 import { Api, useLoad } from "../lib/api";
 import type { SessionDetail } from "../../shared/types";
-import { WA_TEMPLATES, type WhatsAppSummary } from "../../shared/whatsapp";
+import { REMINDER_KINDS, waKindLabel, type WhatsAppSummary } from "../../shared/whatsapp";
 import { Badge, Button, Card, ErrorNote, SectionHeader } from "./ui";
 
 /**
@@ -67,20 +67,18 @@ function Body({
   confirmAgain: boolean;
   setConfirmAgain: (v: boolean) => void;
 }) {
-  const reminders = data.messages.filter((m) => m.kind === "game_reminder");
+  const reminders = data.messages.filter((m) => REMINDER_KINDS.includes(m.kind));
   // The latest message per player counts (a resend replaces the earlier one).
   const latest = new Map<string, (typeof reminders)[number]>();
   for (const m of reminders) if (!latest.has(m.playerId ?? m.name)) latest.set(m.playerId ?? m.name, m);
   const count = (s: string) => [...latest.values()].filter((m) => m.status === s).length;
   const failed = [...latest.values()].filter((m) => m.status === "failed");
-  const others = data.messages.filter((m) => m.kind !== "game_reminder");
+  const others = data.messages.filter((m) => !REMINDER_KINDS.includes(m.kind));
 
   return (
     <div className="space-y-3">
-      {data.autoRemindHours > 0 && d.startsAt != null && (
-        <p className="text-sm text-muted">
-          Everyone signed up gets a reminder automatically {data.autoRemindHours} hour{data.autoRemindHours === 1 ? "" : "s"} before the start.
-        </p>
+      {data.autoText && d.startsAt != null && (
+        <p className="text-sm text-muted">Everyone who's in gets a WhatsApp reminder automatically {data.autoText}.</p>
       )}
       {latest.size > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -125,7 +123,7 @@ function Body({
       )}
       {others.length > 0 && (
         <p className="text-xs text-help">
-          Also sent: {others.map((m) => `${WA_TEMPLATES[m.kind]?.label ?? m.kind} to ${m.name} (${m.status})`).join(" · ")}
+          Also sent: {others.map((m) => `${waKindLabel(m.kind)} to ${m.name} (${m.status})`).join(" · ")}
         </p>
       )}
     </div>

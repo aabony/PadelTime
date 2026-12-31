@@ -5,6 +5,7 @@ import { loadSession, type DB } from "../lib/detail";
 import {
   alreadySent,
   applyStatuses,
+  autoReminderTimes,
   autoRemindHours,
   candidatesFor,
   registerNumber,
@@ -16,7 +17,19 @@ import {
   whatsappConfigured,
 } from "../lib/whatsapp";
 import { parseGender } from "../../shared/genders";
-import { greetingName, profileReminderTargets, reminderTargets, waRecipient, type ProfileReminders, type WaKind, type WaStatus, type WhatsAppSummary } from "../../shared/whatsapp";
+import {
+  autoReminderText,
+  greetingName,
+  mayAskAgain,
+  profileReminderTargets,
+  REMINDER_KINDS,
+  reminderTargets,
+  waRecipient,
+  type ProfileReminders,
+  type WaLogKind,
+  type WaStatus,
+  type WhatsAppSummary,
+} from "../../shared/whatsapp";
 import type { ApiCtx } from "./context";
 import { canManage } from "./sessions";
 
@@ -70,7 +83,7 @@ whatsappRoutes.get("/sessions/:id/whatsapp", async (c) => {
   const sessionId = loaded.session.id;
 
   const players = await candidatesFor(db, sessionId);
-  const targets = reminderTargets(players, await alreadySent(db, sessionId, "game_reminder"));
+  const targets = reminderTargets(players, await alreadySent(db, sessionId, REMINDER_KINDS));
   const names = new Map(players.map((p) => [p.playerId, p.name]));
   const rows = await db
     .select()
@@ -80,13 +93,13 @@ whatsappRoutes.get("/sessions/:id/whatsapp", async (c) => {
     .limit(300);
   const summary: WhatsAppSummary = {
     configured: whatsappConfigured(c.env),
-    autoRemindHours: autoRemindHours(c.env),
+    autoText: loaded.session.profileNight ? null : autoReminderText(autoReminderTimes(c.env), autoRemindHours(c.env)),
     toRemind: targets.send.length,
     noPhone: targets.noPhone.map((p) => p.name),
     messages: rows.map((r) => ({
       playerId: r.playerId,
       name: (r.playerId && names.get(r.playerId)) || `+${r.phone}`,
-      kind: r.kind as WaKind,
+      kind: r.kind as WaLogKind,
       status: r.status as WaStatus,
       error: r.error,
       at: r.createdAt,
@@ -108,7 +121,7 @@ whatsappRoutes.post("/sessions/:id/whatsapp/remind", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { again?: boolean };
 
   const players = await candidatesFor(db, session.id);
-  const { send, noPhone, alreadySent: skipped } = reminderTargets(players, await alreadySent(db, session.id, "game_reminder"), body.again === true);
+  const { send, noPhone, alreadySent: skipped } = reminderTargets(players, await alreadySent(db, session.id, REMINDER_KINDS), body.again === true);
   const result = await sendToPlayers(c.env, db, session, "game_reminder", send, new URL(c.req.url).origin);
   return c.json({ ...result, noPhone: noPhone.map((p) => p.name), alreadySent: skipped.length });
 });
@@ -120,10 +133,10 @@ whatsappRoutes.post("/sessions/:id/whatsapp/remind", async (c) => {
 const PROFILE_BATCH = 40;
 
 async function profileReminders(db: DB) {
-  const accounts = await db.select().from(user).orderBy(user.name);
+  const accounts = (await db.select().from(user).orderBy(user.name)).map((a) => ({ ...a, gender: parseGender(a.gender) }));
   const log = await db.select().from(waMessages).where(eq(waMessages.kind, "finish_profile")).orderBy(desc(waMessages.updatedAt));
   const sentTo = new Set(log.filter((m) => m.status !== "failed").flatMap((m) => [m.userId ?? "", m.phone]));
-  return { accounts, log, targets: profileReminderTargets(accounts.map((a) => ({ ...a, gender: parseGender(a.gender) })), sentTo) };
+  return { accounts, log, targets: profileReminderTargets(accounts, sentTo) };
 }
 
 whatsappRoutes.get("/admin/whatsapp/profile", async (c) => {
@@ -135,7 +148,7 @@ whatsappRoutes.get("/admin/whatsapp/profile", async (c) => {
   const res: ProfileReminders = {
     configured: whatsappConfigured(c.env),
     targets: targets.map(({ name, first, missing }) => ({ name, first, missing })),
-    messages: log.map((m) => ({ name: names.get(m.userId ?? "") ?? `+${m.phone}`, status: m.status as WaStatus, error: m.error })),
+    messages: log.map((m) => ({ userId: m.userId, at: m.createdAt, name: names.get(m.userId ?? "") ?? `+${m.phone}`, status: m.status as WaStatus, error: m.error })),
   };
   return c.json(res);
 });
@@ -145,7 +158,7 @@ whatsappRoutes.post("/admin/whatsapp/profile", async (c) => {
   if (!u) return c.json({ error: "Sign in required" }, 401);
   if (!u.isAdmin) return c.json({ error: "Admins only" }, 403);
   if (!whatsappConfigured(c.env)) return c.json({ error: "WhatsApp isn't connected yet" }, 400);
-  const body = (await c.req.json().catch(() => ({}))) as { test?: unknown; count?: unknown };
+  const body = (await c.req.json().catch(() => ({}))) as { test?: unknown; count?: unknown; userId?: unknown };
   if (body.test === true) {
     // To the admin's own phone, and not in the log: it isn't their reminder.
     const to = waRecipient(u.phone);
@@ -153,7 +166,16 @@ whatsappRoutes.post("/admin/whatsapp/profile", async (c) => {
     const r = await sendTemplate(c.env, to, "finish_profile", [greetingName(u.firstName, u.name), "date of birth, gender and level"]);
     return r.ok ? c.json({ sent: 1, failed: [] }) : c.json({ error: r.error }, 400);
   }
-  const { targets } = await profileReminders(c.get("db"));
+  const { accounts, log, targets } = await profileReminders(c.get("db"));
+  if (typeof body.userId === "string") {
+    // One person, from their card. Someone asked a while ago may be asked again, on purpose.
+    const [one] = profileReminderTargets(accounts.filter((a) => a.id === body.userId), new Set());
+    if (!one) return c.json({ error: "Their profile is finished, or there's no phone number to message" }, 400);
+    const last = log.find((m) => m.status !== "failed" && (m.userId === one.userId || m.phone === one.to));
+    if (last && !mayAskAgain(last.createdAt, Date.now())) return c.json({ error: "They've already been asked this week" }, 409);
+    const r = await sendProfileReminders(c.env, c.get("db"), [one], { again: true });
+    return r.failed[0] ? c.json({ error: r.failed[0].error }, 400) : c.json(r);
+  }
   // Messages can't be taken back: only send to the number of people the admin was shown.
   if (body.count !== targets.length) return c.json({ error: "The list has changed. Check it and send again." }, 409);
   return c.json(await sendProfileReminders(c.env, c.get("db"), targets.slice(0, PROFILE_BATCH)));

@@ -1,3 +1,4 @@
+import type { Context } from "hono";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type * as schema from "../db/schema";
 import type { ActivateQuestion } from "../../shared/activate";
@@ -19,6 +20,15 @@ export interface AuthedUser extends StoredProfile, ProfileExtras {
   isAdmin: boolean;
   /** Profile questions they have been shown already (src/shared/activate.ts). */
   asked: ActivateQuestion[];
+}
+
+/** Let work finish after the response: messages never hold up the person who caused them. */
+export function inBackground(c: Context<ApiCtx>, work: Promise<unknown>): void {
+  try {
+    c.executionCtx.waitUntil(work);
+  } catch {
+    // No execution context (tests): let it run on its own.
+  }
 }
 
 export type ApiCtx = {

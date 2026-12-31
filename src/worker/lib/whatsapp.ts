@@ -1,19 +1,24 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { gameSessions, sessionPlayers, user, waMessages } from "../db/schema";
 import type { Env } from "../env";
 import type { DB } from "./detail";
 import { newId, now } from "./util";
 import {
+  ASK_AGAIN_MS,
+  dueAutoReminder,
   dueForAutoReminder,
+  parseClock,
   greetingName,
   nextStatus,
   reminderTargets,
   templateMessage,
   WA_LANGUAGES,
   whenText,
+  type AutoReminderTimes,
   type WaCandidate,
   type ProfileReminderTarget,
   type WaKind,
+  type WaLogKind,
 } from "../../shared/whatsapp";
 
 // Sends WhatsApp template messages through Meta's Cloud API and keeps a log in
@@ -32,6 +37,13 @@ export const autoRemindHours = (env: Env): number => {
   const h = Number(env.WHATSAPP_AUTO_REMIND_HOURS);
   return Number.isFinite(h) && h > 0 ? Math.min(h, 72) : 0;
 };
+
+/** The day-before and morning-of send times (WHATSAPP_REMIND_DAY_BEFORE / WHATSAPP_REMIND_MORNING, "HH:MM" local; unset or "off" = not sent). */
+export const autoReminderTimes = (env: Env): AutoReminderTimes => ({
+  dayBefore: parseClock(env.WHATSAPP_REMIND_DAY_BEFORE),
+  morning: parseClock(env.WHATSAPP_REMIND_MORNING),
+  timeZone: timeZoneOf(env),
+});
 
 export type SendResult = { ok: true; waId: string } | { ok: false; error: string };
 
@@ -157,11 +169,24 @@ export async function candidatesFor(db: DB, sessionId: string, playerIds?: strin
  * Players who've already been sent this kind of message for this night. A failed send doesn't count, so
  * the organizer's button tries them again; the automatic check passes `countFailed` so it tries once.
  */
-export async function alreadySent(db: DB, sessionId: string, kind: WaKind, countFailed = false): Promise<Set<string>> {
+export async function alreadySent(
+  db: DB,
+  sessionId: string,
+  kind: WaLogKind | WaLogKind[],
+  countFailed = false,
+  since?: number,
+): Promise<Set<string>> {
+  const kinds = Array.isArray(kind) ? kind : [kind];
   const rows = await db
     .select({ playerId: waMessages.playerId, status: waMessages.status })
     .from(waMessages)
-    .where(and(eq(waMessages.sessionId, sessionId), eq(waMessages.kind, kind)));
+    .where(
+      and(
+        eq(waMessages.sessionId, sessionId),
+        inArray(waMessages.kind, kinds),
+        since != null ? gte(waMessages.createdAt, since) : undefined,
+      ),
+    );
   return new Set(rows.filter((r) => r.playerId && (countFailed || r.status !== "failed")).map((r) => r.playerId as string));
 }
 
@@ -176,6 +201,8 @@ export async function sendToPlayers(
   targets: (WaCandidate & { to: string })[],
   appUrl: string,
   fetcher: typeof fetch = fetch,
+  /** Log the messages under this kind instead (the automatic reminders send game_reminder). */
+  logKind: WaLogKind = kind,
 ): Promise<{ sent: number; failed: { name: string; error: string }[] }> {
   const when = whenText(night.startsAt, timeZoneOf(env));
   const link = `${appUrl.replace(/\/$/, "")}/join/${night.inviteCode}`;
@@ -191,7 +218,7 @@ export async function sendToPlayers(
           sessionId: night.id,
           playerId: p.playerId,
           userId: p.userId,
-          kind,
+          kind: logKind,
           phone: p.to,
           status: result.ok ? "sent" : "failed",
           waId: result.ok ? result.waId : null,
@@ -212,13 +239,14 @@ const profileReminderId = (userId: string) => `finish_profile:${userId}`;
 
 /**
  * Ask these people to finish their profile. Each message is claimed in the log before it goes
- * to Meta: someone already claimed is skipped, unless their last one failed.
+ * to Meta: someone already claimed is skipped, unless their last one failed or, with `again`,
+ * it was long enough ago.
  */
 export async function sendProfileReminders(
   env: Env,
   db: DB,
   targets: ProfileReminderTarget[],
-  fetcher: typeof fetch = fetch,
+  { again = false, fetcher = fetch }: { again?: boolean; fetcher?: typeof fetch } = {},
 ): Promise<{ sent: number; failed: { name: string; error: string }[] }> {
   let sent = 0;
   const failed: { name: string; error: string }[] = [];
@@ -228,7 +256,11 @@ export async function sendProfileReminders(
     const claimed = await db
       .insert(waMessages)
       .values({ id, userId: p.userId, kind: "finish_profile", phone: p.to, status: "queued", createdAt: t, updatedAt: t })
-      .onConflictDoUpdate({ target: waMessages.id, set: { status: "queued", phone: p.to, waId: null, error: null, updatedAt: t }, setWhere: eq(waMessages.status, "failed") })
+      .onConflictDoUpdate({
+        target: waMessages.id,
+        set: { status: "queued", phone: p.to, waId: null, error: null, createdAt: t, updatedAt: t },
+        setWhere: again ? or(eq(waMessages.status, "failed"), lte(waMessages.createdAt, t - ASK_AGAIN_MS)) : eq(waMessages.status, "failed"),
+      })
       .returning({ id: waMessages.id });
     if (claimed.length === 0) return;
     const result = await sendTemplate(env, p.to, "finish_profile", [p.first, p.missing], fetcher);
@@ -260,21 +292,35 @@ export async function notifyOffWaitlist(env: Env, db: DB, sessionId: string, pla
   }
 }
 
-/** The scheduled check: game reminders for every night starting within WHATSAPP_AUTO_REMIND_HOURS. */
-export async function sendDueReminders(env: Env, db: DB, at = now()): Promise<number> {
+/**
+ * The scheduled check (every 15 minutes): the day-before and morning-of reminders,
+ * plus the older "N hours before" one if WHATSAPP_AUTO_REMIND_HOURS is set.
+ * Each automatic send fails at most once per player: a failure isn't retried.
+ */
+export async function sendDueReminders(env: Env, db: DB, at = now(), fetcher: typeof fetch = fetch): Promise<number> {
+  if (!whatsappConfigured(env)) return 0;
   const hours = autoRemindHours(env);
-  if (!whatsappConfigured(env) || hours === 0) return 0;
-  const soon = await db
+  const times = autoReminderTimes(env);
+  if (hours === 0 && times.dayBefore == null && times.morning == null) return 0;
+  const nights = await db
     .select()
     .from(gameSessions)
     .where(inArray(gameSessions.status, ["open", "checkin"]));
+  const appUrl = env.APP_URL || "https://bhpadel.app";
   let total = 0;
-  for (const night of soon.filter((s) => dueForAutoReminder(s, at, hours))) {
+  for (const night of nights) {
+    const due: { logKind: WaLogKind; since?: number }[] = [];
+    const scheduled = dueAutoReminder(night, at, times);
+    if (scheduled) due.push({ logKind: scheduled.kind, since: scheduled.since });
+    if (dueForAutoReminder(night, at, hours)) due.push({ logKind: "game_reminder" });
+    if (due.length === 0) continue;
     const players = await candidatesFor(db, night.id);
-    const { send } = reminderTargets(players, await alreadySent(db, night.id, "game_reminder", true));
-    if (send.length === 0) continue;
-    const { sent } = await sendToPlayers(env, db, night, "game_reminder", send, env.APP_URL || "https://bhpadel.app");
-    total += sent;
+    for (const d of due) {
+      const { send } = reminderTargets(players, await alreadySent(db, night.id, d.logKind, true, d.since));
+      if (send.length === 0) continue;
+      const { sent } = await sendToPlayers(env, db, night, "game_reminder", send, appUrl, fetcher, d.logKind);
+      total += sent;
+    }
   }
   return total;
 }

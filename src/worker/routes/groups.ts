@@ -2,7 +2,9 @@ import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { parseCourtLabels } from "../../shared/courts";
 import { getFormat } from "../../shared/formats/registry";
-import { computeTeamStandings, minGamesToRank, pointsPerGame } from "../../shared/standings";
+import { teamTable } from "../lib/finals";
+import { normalizeTeamFinals } from "../../shared/teamNight";
+import { minGamesToRank, pointsPerGame } from "../../shared/standings";
 import type { GroupRole, MeResponse, SessionStatus, SessionSummary, UserInfo } from "../../shared/types";
 import { displayName, isProfileComplete, validateProfile, validateProfileAnswers } from "../../shared/profile";
 import { readExtras } from "../../shared/profileExtras";
@@ -13,7 +15,7 @@ import { normalizeNewbieCap } from "../../shared/newbieCap";
 import { normalizePrices } from "../../shared/payments";
 import { gameSessions, groupMembers, groups, matches, playerResults, rounds, sessionPlayers, user } from "../db/schema";
 import type { DB } from "../lib/detail";
-import { isGroupOrganizer, loadPlayersFor, loadRoundsFor } from "../lib/detail";
+import { isGroupOrganizer, loadPlayersFor, loadTracksFor } from "../lib/detail";
 import { PHONE_TAKEN, phoneTakenByAnother } from "../lib/phoneOwner";
 import { asInt, inviteCode, newId, now, trimmed } from "../lib/util";
 import type { ApiCtx, AuthedUser } from "./context";
@@ -37,15 +39,17 @@ async function confirmedCounts(db: DB, sessionIds: string[]): Promise<Map<string
 
 async function winnersFor(
   db: DB,
-  sessions: { id: string; fixedTeams: boolean; beginnerCourt: boolean; beginnerCourtNo: number; courts: number }[],
+  sessions: { id: string; fixedTeams: boolean; teamFinals: number; beginnerCourt: boolean; beginnerCourtNo: number; courts: number }[],
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   // Keep teams together: the winner is the top team of the same table as the podium.
-  const teamNights = sessions.filter((s) => s.fixedTeams).map((s) => s.id);
+  const teamSessions = sessions.filter((s) => s.fixedTeams);
+  const teamNights = teamSessions.map((s) => s.id);
   if (teamNights.length > 0) {
-    const [rosters, played] = await Promise.all([loadPlayersFor(db, teamNights), loadRoundsFor(db, teamNights)]);
-    for (const id of teamNights) {
-      const top = computeTeamStandings(rosters.get(id) ?? [], played.get(id) ?? []).find((r) => r.ranked);
+    const [rosters, played] = await Promise.all([loadPlayersFor(db, teamNights), loadTracksFor(db, teamNights)]);
+    for (const s of teamSessions) {
+      const id = s.id;
+      const top = teamTable(s, rosters.get(id) ?? [], played.get(id) ?? { main: [], finals: [] }).rows.find((r) => r.ranked);
       if (top) out.set(id, top.name);
     }
   }
@@ -128,6 +132,9 @@ function toSummary(
     courtLabels: s.courtLabels,
     beginnerCourt: s.beginnerCourt,
     competitiveSitouts: s.competitiveSitouts,
+    fixedTeams: s.fixedTeams,
+    groupByLevel: s.groupByLevel,
+    teamFinals: normalizeTeamFinals(s.teamFinals),
     inviteCode: s.inviteCode,
     confirmedCount,
     winnerName,
@@ -190,6 +197,7 @@ async function createSession(
         mixedPairs: body.mixedPairs === true,
         groupByLevel: body.groupByLevel === true,
         fixedTeams: body.fixedTeams === true,
+        teamFinals: body.fixedTeams === true ? normalizeTeamFinals(body.teamFinals) : 0,
         beginnerCourt: body.beginnerCourt === true && body.fixedTeams !== true,
         beginnerCourtNo: beginnerCourtOf({ beginnerCourtNo: asInt(body.beginnerCourtNo), courts }),
         beginnerCourtCoached: body.beginnerCourtCoached === true,

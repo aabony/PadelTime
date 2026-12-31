@@ -4,7 +4,12 @@ import { fitCourtLabels, parseCourtLabels } from "../../shared/courts";
 import { and, desc, eq, isNotNull, like } from "drizzle-orm";
 import { Hono } from "hono";
 import type { ResultsData, JoinInfo, PlayerStatus, SessionStatus } from "../../shared/types";
-import { computeStandings, computeTeamStandings } from "../../shared/standings";
+import { teamTable } from "../lib/finals";
+import { teamInfoFor } from "../lib/teamInfo";
+import { inviterOf, teamUp } from "./partners";
+import { loadRoster } from "../lib/teams";
+import { normalizeTeamFinals, partnerIn } from "../../shared/teamNight";
+import { computeStandings } from "../../shared/standings";
 import { groupMembers, sessionPlayers, verification } from "../db/schema";
 import type { DB } from "../lib/detail";
 import { beginnerTable, isCoached, loadPlayers, loadRounds, loadSessionByCode, loadTracks, poolStandings, splitTables } from "../lib/detail";
@@ -20,7 +25,9 @@ import { myPayment } from "../lib/payments";
 import { priceFor, pricesVary } from "../../shared/payments";
 import { newId, now } from "../lib/util";
 import { timeZoneOf } from "../lib/whatsapp";
+import { inBackground } from "./context";
 import type { ApiCtx } from "./context";
+import { emailAboutNight } from "../lib/nightEmails";
 
 export const publicRoutes = new Hono<ApiCtx>();
 
@@ -105,7 +112,8 @@ publicRoutes.get("/join/:code", async (c) => {
   // This night's answer, else the profile, else whatever they last said.
   const myGender = parseGender(mine?.gender) ?? u?.gender ?? (u ? await rememberedGender(db, u.id) : null);
   const myLevel = normalizeLevel(mine?.level) ?? u?.level ?? (u ? await rememberedLevel(db, u.id) : null);
-  const roster = mine ? await loadPlayers(db, session.id) : [];
+  const roster = mine || session.fixedTeams ? await loadPlayers(db, session.id) : [];
+  const team = await teamInfoFor(db, session, roster, players, mine, c.req.query("with"), timeZoneOf(c.env));
   const payment = mine ? await myPayment(db, session, roster.find((p) => p.id === mine.id), timeZoneOf(c.env)) : null;
   // Not in yet: the price for the gender picked on the page, so it's right before they tap Join.
   const quoted =
@@ -139,6 +147,7 @@ publicRoutes.get("/join/:code", async (c) => {
     mixedPairs: session.mixedPairs,
     groupByLevel: session.groupByLevel,
     fixedTeams: session.fixedTeams,
+    team,
     beginnerCourt: session.beginnerCourt,
     newbieSpotsLeft: newbieSpotsLeft(session, players),
     competitiveSitouts: session.competitiveSitouts,
@@ -198,6 +207,18 @@ publicRoutes.post("/join/:code", async (c) => {
   const requestedGender = parseGender(body.gender);
   const requestedLevel = parseLevel(body.level);
   const existing = players.find((p) => p.userId === u.id);
+  // "You're in", or their place in line. Someone joining a game that's on is at the courts already.
+  const emailThem = (playerId: string, status: string) => {
+    if (!playing) inBackground(c, emailAboutNight(c.env, db, session.id, status === "waitlist" ? "waitlisted" : "signed_up", [playerId]));
+  };
+  // Signed up with a friend's partner link: tapping it is their yes, sending it was the friend's.
+  const pairUp = async (playerId: string) => {
+    if (!session.fixedTeams || session.status !== "open") return;
+    const roster = await loadRoster(db, session.id);
+    const from = inviterOf(roster, body.with);
+    const me = roster.find((p) => p.id === playerId);
+    if (from && me && from.id !== me.id && !partnerIn(roster, from) && !partnerIn(roster, me)) await teamUp(c, session, roster, from.id, me.id, [from.id]);
+  };
   // The profile is the default for every night; the join page can still override for this one.
   const gender = requestedGender ?? u.gender ?? (await rememberedGender(db, u.id));
   const level = requestedLevel ?? normalizeLevel(existing?.level) ?? u.level ?? (await rememberedLevel(db, u.id));
@@ -218,6 +239,8 @@ publicRoutes.post("/join/:code", async (c) => {
     if (Object.keys(changes).length > 0) {
       await db.update(sessionPlayers).set(changes).where(eq(sessionPlayers.id, existing.id));
     }
+    await pairUp(existing.id);
+    if (changes.status) emailThem(existing.id, changes.status);
     return c.json({ status: changes.status ?? existing.status });
   }
 
@@ -239,11 +262,14 @@ publicRoutes.post("/join/:code", async (c) => {
         newbie: guest.newbie || isNewbie(normalizeLevel(guest.level) ?? level),
       })
       .where(eq(sessionPlayers.id, guest.id));
+    await pairUp(guest.id);
+    emailThem(guest.id, status);
     return c.json({ status });
   }
 
+  const playerId = newId();
   await db.insert(sessionPlayers).values({
-    id: newId(),
+    id: playerId,
     sessionId: session.id,
     userId: u.id,
     guestName: null,
@@ -273,6 +299,8 @@ publicRoutes.post("/join/:code", async (c) => {
       createdAt: now(),
     });
   }
+  await pairUp(playerId);
+  emailThem(playerId, target);
   return c.json({ status: target });
 });
 
@@ -283,7 +311,9 @@ publicRoutes.get("/results/:code", async (c) => {
   if (!loaded) return c.json({ error: "Session not found" }, 404);
   const { session, groupName } = loaded;
   const players = await loadPlayers(db, session.id);
-  const { main: rounds, beginner: beginnerGames } = await loadTracks(db, session.id);
+  const tracks = await loadTracks(db, session.id);
+  const { main: rounds, beginner: beginnerGames } = tracks;
+  const teams = session.fixedTeams ? teamTable(session, players, tracks) : null;
   const tables = splitTables(session, players) ? poolStandings(players, [...rounds, ...beginnerGames], beginnerCourtOf(session)) : null;
   const onBoard = (s: { playerId: string; played: number }) => {
     const p = players.find((x) => x.id === s.playerId);
@@ -300,7 +330,10 @@ publicRoutes.get("/results/:code", async (c) => {
     rounds,
     // People who never made it onto a court don't belong on the TV.
     standings: (tables ? tables.ladder : computeStandings(players, rounds)).filter(onBoard),
-    teamStandings: session.fixedTeams ? computeTeamStandings(players, rounds) : undefined,
+    teamStandings: teams?.rows,
+    teamFinals: normalizeTeamFinals(session.teamFinals),
+    finalsRounds: tracks.finals,
+    finalPlaces: teams?.places ?? null,
     beginnerStandings: beginnerTable(isCoached(session), tables?.beginner)?.filter(onBoard),
   };
   return c.json(board);

@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { PROFILE_REMINDER_BUTTON, profileReminderText } from "../../shared/whatsapp";
+import { finishProfileMessage, namesFromLegacy } from "../../shared/profile";
+import type { MemberRow } from "../../shared/members";
+import { normalizePhone } from "../../shared/phone";
+import { PROFILE_REMINDER_BUTTON, mayAskAgain, profileReminderText } from "../../shared/whatsapp";
 import type { ProfileReminders } from "../../shared/whatsapp";
-import { Api, useLoad } from "../lib/api";
+import { Api } from "../lib/api";
 import { Badge, Button, ErrorNote, Modal } from "./ui";
 
 /** Meta's reason, in words, for the ones an organizer can do something about. */
@@ -12,8 +15,7 @@ function reason(error: string | null): string {
 }
 
 /** Admins only, on the members page: one WhatsApp message to everyone whose profile isn't finished. */
-export function ProfileReminder() {
-  const { data, reload } = useLoad(() => Api.profileReminders(), []);
+export function ProfileReminder({ data, reload }: { data: ProfileReminders | null; reload: () => void }) {
   const [open, setOpen] = useState(false);
   if (!data?.configured || (data.targets.length === 0 && data.messages.length === 0)) return null;
   return (
@@ -108,5 +110,66 @@ function Body({ data, reload }: { data: ProfileReminders; reload: () => void }) 
         </div>
       )}
     </div>
+  );
+}
+
+const pill = "rounded-full bg-white px-3 py-1.5 font-bold text-navy";
+const WORD: Record<string, string> = { queued: "sent", sent: "sent", delivered: "delivered", read: "read" };
+
+/**
+ * On one member's card: the same message from the BH Padel number, to just them. The organizer's
+ * own WhatsApp stays as the way out while BH Padel can't send.
+ */
+export function AskOnWhatsApp({ m, data, reload }: { m: MemberRow; data: ProfileReminders | null; reload: () => void }) {
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!data) return null;
+  const last = data.messages.find((x) => x.userId === m.id);
+  const asked = last && last.status !== "failed" ? last : null;
+  const problem = error ?? (last?.status === "failed" ? last.error : null);
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await Api.sendProfileReminders({ userId: m.id });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+      setSure(false);
+      reload();
+    }
+  };
+  const own = (
+    <a
+      href={`https://wa.me/${normalizePhone(m.phone).replace(/\D/g, "")}?text=${encodeURIComponent(finishProfileMessage(m.firstName ?? namesFromLegacy(m.name, m.email).firstName, window.location.origin))}`}
+      target="_blank"
+      rel="noreferrer"
+      className={pill}
+    >
+      Use my WhatsApp
+    </a>
+  );
+  if (!data.configured) return own;
+  return (
+    <>
+      {asked && (
+        <span className="shrink-0 font-semibold">
+          Asked {new Date(asked.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}, {WORD[asked.status]}
+        </span>
+      )}
+      {(!asked || mayAskAgain(asked.at, Date.now())) && (
+        <button type="button" disabled={busy} onClick={() => (sure ? void send() : setSure(true))} className={sure ? "rounded-full bg-amber-dark px-3 py-1.5 font-bold text-white disabled:opacity-60" : pill}>
+          {busy ? "Sending…" : sure ? "Tap again to send" : asked ? "Ask again" : "Ask on WhatsApp"}
+        </button>
+      )}
+      {problem && (
+        <>
+          <p className="basis-full">Not sent. {reason(problem)}</p>
+          {own}
+        </>
+      )}
+    </>
   );
 }

@@ -37,10 +37,10 @@ export function computeStandings(
       ranked: false,
     });
   }
-  const credit = (ids: [string, string], scoreFor: number, scoreAgainst: number) => {
+  const credit = (ids: [string, string], scoreFor: number, scoreAgainst: number, fillIns: string[] = []) => {
     for (const id of ids) {
       const row = byId.get(id);
-      if (!row) continue;
+      if (!row || fillIns.includes(id)) continue; // filling in counts for the team only
       row.points += scoreFor;
       row.against += scoreAgainst;
       row.played += 1;
@@ -56,8 +56,8 @@ export function computeStandings(
     }
     for (const m of round.matches) {
       if (m.status !== "confirmed" || m.scoreA == null || m.scoreB == null) continue;
-      credit(m.a, m.scoreA, m.scoreB);
-      credit(m.b, m.scoreB, m.scoreA);
+      credit(m.a, m.scoreA, m.scoreB, m.fillIns);
+      credit(m.b, m.scoreB, m.scoreA, m.fillIns);
     }
   }
   return rankRows([...byId.values()]);
@@ -85,21 +85,31 @@ function rankRows(rows: StandingRow[]): StandingRow[] {
  * that has played (keyed by pairKey, named "Ana & Ben"), plus current pairs
  * who are both checked in but haven't played yet. A player who was re-paired
  * mid-night appears in each team
- * they played in, with that team's results.
+ * they played in, with that team's results. When a player is replaced (a sub),
+ * the team keeps its row: games and players carry its key (teamA/teamB, teamKey).
+ *
+ * `perGame` ranks by points a game instead of total points: on a night with
+ * finals, a team that has had one game fewer isn't behind for it.
  */
 export function computeTeamStandings(
-  players: { id: string; name: string; partnerId?: string | null; status?: string }[],
+  players: { id: string; name: string; partnerId?: string | null; status?: string; teamKey?: string | null }[],
   rounds: RoundRow[],
+  opts: { perGame?: boolean } = {},
 ): StandingRow[] {
   const order = new Map(players.map((p, i) => [p.id, i]));
   const nameOf = new Map(players.map((p) => [p.id, p.name]));
   const byKey = new Map<string, StandingRow>();
-  const team = (x: string, y: string): StandingRow => {
-    const key = pairKey(x, y);
+  const team = (key: string): StandingRow => {
     let row = byKey.get(key);
     if (!row) {
-      // Roster order (who joined first) decides which name comes first.
-      const members = [x, y].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+      const original = key.split("|");
+      const now = players.filter((p) => p.teamKey === key && players.some((q) => q.id === p.partnerId && q.partnerId === p.id && q.teamKey === key)).map((p) => p.id);
+      const current = now.length === 2 ? now : original;
+      // Whoever was there from the start first, then roster order (who joined first).
+      const members = [...current].sort((a, b) => Number(original.includes(b)) - Number(original.includes(a)) || (order.get(a) ?? 0) - (order.get(b) ?? 0));
+      const out = original.filter((id) => !current.includes(id));
+      const inn = current.filter((id) => !original.includes(id));
+      const first = (id: string) => (nameOf.get(id) ?? "?").split(" ")[0];
       row = {
         playerId: key,
         name: members.map((m) => nameOf.get(m) ?? "?").join(" & "),
@@ -113,6 +123,7 @@ export function computeTeamStandings(
         byes: 0,
         ranked: false,
         members,
+        ...(out.length === 1 ? { subNote: `${first(out[0])}'s sub: ${first(inn[0])}` } : {}),
       };
       byKey.set(key, row);
     }
@@ -123,20 +134,20 @@ export function computeTeamStandings(
   const here = (p: { status?: string }) => (p.status ?? "checked_in") === "checked_in";
   for (const p of players) {
     const partner = p.partnerId ? players.find((q) => q.id === p.partnerId) : undefined;
-    if (partner && partner.partnerId === p.id && here(p) && here(partner)) team(p.id, partner.id);
+    if (partner && partner.partnerId === p.id && here(p) && here(partner)) team(teamKeyOf(p, partner));
   }
   // Every team that has played, before counting, so early sit-outs land on teams first seen later.
-  for (const round of rounds) for (const m of round.matches) if (m.status === "confirmed") team(m.a[0], m.a[1]), team(m.b[0], m.b[1]);
+  for (const round of rounds) for (const m of round.matches) if (m.status === "confirmed") team(m.teamA ?? pairKey(...m.a)), team(m.teamB ?? pairKey(...m.b));
   for (const round of rounds) {
     const sat = new Set(round.byes);
     for (const row of byKey.values()) if (row.members!.every((m) => sat.has(m))) row.byes += 1;
     for (const m of round.matches) {
       if (m.status !== "confirmed" || m.scoreA == null || m.scoreB == null) continue;
-      for (const [ids, sf, sa] of [
-        [m.a, m.scoreA, m.scoreB],
-        [m.b, m.scoreB, m.scoreA],
+      for (const [key, sf, sa] of [
+        [m.teamA ?? pairKey(...m.a), m.scoreA, m.scoreB],
+        [m.teamB ?? pairKey(...m.b), m.scoreB, m.scoreA],
       ] as const) {
-        const row = team(ids[0], ids[1]);
+        const row = team(key);
         row.points += sf;
         row.against += sa;
         row.played += 1;
@@ -146,7 +157,14 @@ export function computeTeamStandings(
       }
     }
   }
-  return rankRows([...byKey.values()]);
+  const rows = rankRows([...byKey.values()]);
+  if (!opts.perGame) return rows;
+  return [...rankForCourts(rows.filter((r) => r.ranked)), ...rankForCourts(rows.filter((r) => !r.ranked))];
+}
+
+/** The team two partners play for: the one they carry on after someone was replaced, or simply the two of them. */
+export function teamKeyOf(p: { id: string; teamKey?: string | null }, q: { id: string; teamKey?: string | null }): string {
+  return p.teamKey && p.teamKey === q.teamKey ? p.teamKey : pairKey(p.id, q.id);
 }
 
 /**

@@ -266,7 +266,7 @@ if ((await org.getByRole("button", { name: /score, Court [12]$/ }).count()) !== 
 if ((await org.getByRole("button", { name: "Next round →" }).count()) !== 0) fail("no Next round button: round 2 is already up next");
 // Each court card carries its next game underneath; nothing else: no status badges, no sitting list.
 if ((await nextCard.count()) !== 2) fail("each of the two courts should show the game dealt to follow it");
-if ((await nextCard.getByRole("button", { name: /Swap a player, next game, Court/ }).count()) !== 2) fail("the next game on each court should be swappable");
+if ((await nextCard.getByRole("button", { name: /Switch players, next game, Court/ }).count()) !== 2) fail("the next game on each court should be swappable");
 if ((await nowCard.getByText(/FILLING|READY|of 4 here|Waits for|Sitting round/i).count()) !== 0) fail("the board shouldn't carry status badges or a sitting list");
 // Just started: both courts are telling their four to walk on.
 if ((await nowCard.locator('[data-testid="court"][data-state="go"]').count()) !== 2) fail("right after Start both courts should say Go now");
@@ -368,13 +368,15 @@ const sitter = r2.byes[0];
 const court3 = r2.matches.find((m) => m.court === 1);
 const goingOff = court3.a[0];
 const nameIn = (id) => lateView.players.find((p) => p.id === id).name;
-await org.getByTestId("court-board").getByRole("button", { name: "Swap a player, next game, Court 3" }).click();
-// A bottom sheet: step 1 is who's going off, as big tiles in their teams.
-await org.locator(".fixed").getByText(/Step 1 · Who's going off\?/).waitFor({ timeout: 5000 });
+await org.getByTestId("court-board").getByRole("button", { name: "Switch players, next game, Court 3" }).click();
+// A bottom sheet: first who's missing, as big tiles in their teams.
+await org.locator(".fixed").getByText("Who's not playing this one?").waitFor({ timeout: 5000 });
 await org.locator(".fixed").getByRole("button", { name: nameIn(goingOff), exact: true }).click();
-await org.locator(".fixed").getByText(/Step 2 · Who's coming on\?/).waitFor({ timeout: 5000 });
+// Then the app says who comes on: the one player sitting, taken with one tap.
+const comesOn = org.getByTestId("suggested");
+await comesOn.getByText(nameIn(sitter)).waitFor({ timeout: 5000 });
 await shot(org, "08d-swap-sheet");
-await org.locator(".fixed").getByRole("button", { name: new RegExp(`^${nameIn(sitter)}\\s*(\\d+ games?|playing on|just arrived)`) }).click();
+await comesOn.getByRole("button", { name: /^Put .* on$/ }).click();
 await org.locator(".fixed").waitFor({ state: "detached", timeout: 10000 });
 const swapped = (await orgApi("GET", `/sessions/${sessionId}`)).rounds.at(-1);
 const c3 = swapped.matches.find((m) => m.id === court3.id);
@@ -382,6 +384,20 @@ if (!c3.a.includes(sitter) || c3.a.includes(goingOff)) fail(`swap should put ${n
 if (!swapped.byes.includes(goingOff) || swapped.byes.includes(sitter)) fail("the player going off should sit the round");
 log(`swap: ${nameIn(sitter)} came on for ${nameIn(goingOff)} on Court 3 up next, who now sits round 3`);
 await shot(org, "08d-swapped");
+// They're listed under the courts, with a way back.
+const sittingStrip = org.getByTestId("sitting-out");
+await sittingStrip.getByText(nameIn(goingOff)).waitFor({ timeout: 5000 });
+const awayNow = (await orgApi("GET", `/sessions/${sessionId}`)).players.find((p) => p.id === goingOff).awayRound;
+if (awayNow !== 3) fail(`${nameIn(goingOff)} should be sitting out round 3, got ${awayNow}`);
+const playerSees = await (await late.request.get(`${BASE}/api/sessions/${sessionId}`)).json();
+if (playerSees.players.some((p) => p.awayRound != null)) fail("who's taking a round off is for the organizer only");
+// "Back" before the game starts gives them their place again; whoever came on sits.
+await sittingStrip.getByRole("button", { name: `${nameIn(goingOff)} is back` }).click();
+await sittingStrip.waitFor({ state: "detached", timeout: 10000 });
+const returned = (await orgApi("GET", `/sessions/${sessionId}`)).rounds.at(-1);
+if (JSON.stringify(returned.matches.find((m) => m.id === court3.id).a) !== JSON.stringify(court3.a) || !returned.byes.includes(sitter)) fail("Back should undo the switch while the game waits");
+await orgApi("POST", `/sessions/${sessionId}/rounds/${returned.id}/swap`, { out: goingOff, in: sitter });
+log("Back: the player who stepped away gets their place again while the game waits; then switched off once more");
 
 // --- Rounds 2 and 3 scored, then finish ----------------------------------------
 const half = lateView.pointsPerMatch / 2;
@@ -654,10 +670,10 @@ await org.getByRole("button", { name: "Close" }).click();
 // Keep teams together: the sitting team comes on as a team.
 const tm = td.rounds[1].matches[0];
 const tnName = (id) => td.players.find((p) => p.id === id).name;
-await org.getByTestId("court-board").getByRole("button", { name: "Swap a team, next game, Court 1" }).click();
+await org.getByTestId("court-board").getByRole("button", { name: "Switch players, next game, Court 1" }).click();
 await org.locator(".fixed").getByRole("button", { name: `${tnName(tm.a[0])} + ${tnName(tm.a[1])}`, exact: true }).click();
 await shot(org, "16c-team-swap");
-await org.locator(".fixed").getByRole("button", { name: /sitting out/ }).click();
+await org.getByTestId("suggested").getByRole("button", { name: /^Put .* on$/ }).click();
 await org.locator(".fixed").waitFor({ state: "detached", timeout: 10000 });
 td = await api("GET", `/sessions/${tn.id}`);
 const satBefore = [...tm.a].sort().join("|");
@@ -1312,9 +1328,10 @@ const comingOff = liveCourt.a[0];
 const comingOn = liveRound.byes[0];
 const dryName = (id) => dryRun.players.find((p) => p.id === id).name;
 await org.goto(`${BASE}/app/sessions/${dry.id}`);
-await org.getByTestId("court-board").getByRole("button", { name: "Swap a player, Court 1" }).click();
+await org.getByTestId("court-board").getByRole("button", { name: "Switch players, Court 1" }).click();
 await org.locator(".fixed").getByRole("button", { name: dryName(comingOff), exact: true }).click();
-await org.locator(".fixed").getByRole("button", { name: new RegExp(`^${dryName(comingOn)}\\s*(\\d+ games?|playing on|just arrived)`) }).click();
+await org.getByTestId("suggested").getByText(dryName(comingOn)).waitFor({ timeout: 5000 });
+await org.getByTestId("suggested").getByRole("button", { name: /^Put .* on$/ }).click();
 await org.locator(".fixed").waitFor({ state: "detached", timeout: 10000 });
 const afterSwap = await api("GET", `/sessions/${dry.id}`);
 const liveAfter = afterSwap.rounds[0];

@@ -26,6 +26,8 @@ export interface SwapChoice {
   late: boolean;
   /** Mixed pairs: the same gender as the player going off, so the teams stay mixed. Null when not relevant. */
   sameGender: boolean | null;
+  /** Sitting this round out by choice (a break): never suggested, still there to pick. */
+  away: boolean;
 }
 
 const four = (m: MatchRow) => [...m.a, ...m.b];
@@ -78,6 +80,8 @@ export function swapChoices(o: {
   allowed?: (id: string) => boolean;
   genders?: Record<string, string | null | undefined>;
   mixedPairs?: boolean;
+  /** Taking this round off. */
+  away?: Set<string>;
   now: number;
 }): SwapChoice[] {
   const ok = o.allowed ?? (() => true);
@@ -97,6 +101,7 @@ export function swapChoices(o: {
     team: null,
     sameGender: same(id),
     upNextOn: upNextOn(id),
+    away: !!o.away?.has(id),
   });
   const off: SwapChoice[] = [
     ...o.round.byes.filter(ok).map((id) => ({ ...base(id), late: false })),
@@ -109,7 +114,89 @@ export function swapChoices(o: {
   const rest = (c: SwapChoice) => (c.restMin == null ? (c.games === 0 ? Infinity : -1) : c.restMin);
   // Someone already dealt the next game goes after those who aren't.
   const order = (x: SwapChoice, y: SwapChoice) =>
+    Number(x.away) - Number(y.away) ||
     Number(x.upNextOn != null) - Number(y.upNextOn != null) ||
     Number(y.sameGender === true) - Number(x.sameGender === true) || x.games - y.games || rest(y) - rest(x);
   return [...off.filter((c) => c.group === "ready").sort(order), ...off.filter((c) => c.group === "busy").sort(order), ...trades];
+}
+
+/** Keep teams together: the same list, by whole team. `partners` maps each player to their partner. */
+export function teamSwapChoices(o: {
+  rounds: RoundRow[];
+  round: RoundRow;
+  game: MatchRow;
+  here: string[];
+  partners: Map<string, string>;
+  away?: Set<string>;
+  now: number;
+}): SwapChoice[] {
+  const singles = swapChoices({ ...o, out: "" });
+  const byId = new Map(singles.map((c) => [c.ids[0], c]));
+  const seen = new Set<string>();
+  const out: SwapChoice[] = [];
+  for (const c of singles) {
+    const id = c.ids[0];
+    if (seen.has(id)) continue;
+    // On another court the team is that side of the game; off court it's the two partners, both free.
+    const side = c.group === "trade" ? o.round.matches.flatMap((m) => [m.a, m.b]).find((s) => s.includes(id))?.find((x) => x !== id) : o.partners.get(id);
+    const mate = side ? byId.get(side) : undefined;
+    if (!mate || (mate.group === "trade") !== (c.group === "trade")) continue;
+    seen.add(id).add(mate.ids[0]);
+    out.push({
+      ...c,
+      ids: [id, mate.ids[0]],
+      group: c.group === "busy" || mate.group === "busy" ? "busy" : c.group,
+      onCourt: c.onCourt ?? mate.onCourt,
+      restMin: c.restMin == null || mate.restMin == null ? null : Math.min(c.restMin, mate.restMin),
+      upNextOn: c.upNextOn ?? mate.upNextOn,
+      late: c.late || mate.late,
+      away: c.away || mate.away,
+    });
+  }
+  const rank = { ready: 0, busy: 1, trade: 2 } as const;
+  return out.map((c, i) => ({ c, i })).sort((x, y) => rank[x.c.group] - rank[y.c.group] || Number(x.c.away) - Number(y.c.away) || x.i - y.i).map(({ c }) => c);
+}
+
+/** Minutes of rest that make no difference between two people: about one game. */
+const REST_STEP = 12;
+
+/**
+ * Who to put on for someone who's missing: free now, fewest games so far, then a
+ * full game's more rest, then a partner they haven't had yet, then the closest
+ * on the table to the player going off, so the game stays even. If nobody is
+ * free, whoever is about to come off a court. Null: only trades are left.
+ */
+export function suggestSwap(
+  choices: SwapChoice[],
+  o: {
+    /** The rest of their team: who has partnered them already tonight. */
+    mate?: string;
+    rounds: RoundRow[];
+    /** Points a game; -1 before a first game. */
+    perGame: (id: string) => number;
+    out: string;
+  },
+): SwapChoice | null {
+  const together = (id: string) =>
+    o.mate ? o.rounds.flatMap((r) => r.matches).filter((m) => [m.a, m.b].some((s) => s.includes(id) && s.includes(o.mate!))).length : 0;
+  const gap = (id: string) => (o.perGame(id) < 0 || o.perGame(o.out) < 0 ? 0 : Math.abs(o.perGame(id) - o.perGame(o.out)));
+  const key = (c: SwapChoice) => [
+    c.sameGender === false ? 1 : 0,
+    c.upNextOn != null ? 1 : 0,
+    c.games,
+    c.restMin == null ? (c.games === 0 ? -Infinity : 0) : -Math.floor(c.restMin / REST_STEP),
+    together(c.ids[0]),
+    gap(c.ids[0]),
+  ];
+  for (const group of ["ready", "busy"] as const) {
+    const best = choices
+      .filter((c) => c.group === group && !c.away)
+      .map((c, i) => ({ c, k: [...key(c), i] }))
+      .sort((x, y) => {
+        const at = x.k.findIndex((v, i) => v !== y.k[i]);
+        return at < 0 ? 0 : x.k[at] < y.k[at] ? -1 : 1;
+      })[0];
+    if (best) return best.c;
+  }
+  return null;
 }

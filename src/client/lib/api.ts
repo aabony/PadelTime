@@ -8,6 +8,8 @@ import type {
   SessionDetail,
   UserInfo,
 } from "../../shared/types";
+import type { TeamFinals } from "../../shared/teamNight";
+import type { PlayerPage } from "../../shared/playerPage";
 import type { ClaimInfo } from "../../shared/claim";
 import type { MembersResponse } from "../../shared/members";
 import type { ProfileReminders, WhatsAppSummary } from "../../shared/whatsapp";
@@ -71,6 +73,10 @@ export const Api = {
   deleteMember: (id: string) => req<{ ok: true; name: string }>(`/admin/members/${id}`, { method: "DELETE" }),
   /** Just my profile, without my tournaments. */
   profile: () => req<{ user: UserInfo }>("/me/profile"),
+  /** Someone's own page, by the last part of its address. */
+  playerPage: (slug: string) => req<PlayerPage>(`/players/${encodeURIComponent(slug)}`),
+  myPage: () => req<{ path: string }>("/me/page"),
+  newPageLink: () => req<{ path: string }>("/me/page/new-link", post({})),
   uploadPhoto: (jpeg: Blob) => req<{ photo: string }>("/me/photo", { method: "PUT", body: jpeg, headers: { "Content-Type": "image/jpeg" } }),
   removePhoto: () => req<{ ok: true }>("/me/photo", { method: "DELETE" }),
   removeMemberPhoto: (id: string) => req<{ ok: true }>(`/admin/members/${id}/photo`, { method: "DELETE" }),
@@ -100,6 +106,7 @@ export const Api = {
       mixedPairs?: boolean;
       groupByLevel?: boolean;
       fixedTeams?: boolean;
+      teamFinals?: TeamFinals;
       beginnerCourt?: boolean;
       beginnerCourtNo?: number;
       beginnerCourtCoached?: boolean;
@@ -123,8 +130,8 @@ export const Api = {
   deleteNightPhoto: (id: string, photoId: string) => req<{ ok: true }>(`/sessions/${id}/photos/${photoId}`, { method: "DELETE" }),
   whatsapp: (id: string) => req<WhatsAppSummary>(`/sessions/${id}/whatsapp`),
   profileReminders: () => req<ProfileReminders>("/admin/whatsapp/profile"),
-  /** To the admin's own phone, or once to each of the `count` people they were shown. */
-  sendProfileReminders: (body: { test: true } | { count: number }) =>
+  /** To the admin's own phone, once to each of the `count` people they were shown, or to one person. */
+  sendProfileReminders: (body: { test: true } | { count: number } | { userId: string }) =>
     req<{ sent: number; failed: { name: string; error: string }[] }>("/admin/whatsapp/profile", post(body)),
   registerWhatsApp: (pin: string) => req<{ ok: true }>("/whatsapp/register", post({ pin })),
   sendReminder: (id: string, again = false) =>
@@ -159,8 +166,23 @@ export const Api = {
   beginnerNext: (id: string) => req(`/sessions/${id}/rounds`, post({ beginner: true, next: true })),
   undoRound: (id: string, roundId: string) =>
     req(`/sessions/${id}/rounds/${roundId}`, { method: "DELETE" }),
+  /** Someone who was sitting a round out is back; `returned` says they got their place in the next game back. */
+  playerBack: (id: string, playerId: string) => req<{ returned: boolean }>(`/sessions/${id}/players/${playerId}/back`, post({})),
   swapPlayer: (id: string, roundId: string, out: string, inn: string) =>
     req(`/sessions/${id}/rounds/${roundId}/swap`, post({ out, in: inn })),
+
+  /** Team nights: ask someone to be my partner, answer them, or let the app match me. */
+  partner: (
+    id: string,
+    action: "ask" | "take_back" | "yes" | "no" | "match_me" | "solo_ok" | "leave_partner" | "accept_link",
+    extra: { playerId?: string; on?: boolean; code?: string } = {},
+  ) => req<{ ok: true }>(`/sessions/${id}/partner`, post({ action, ...extra })),
+  /** Everyone who's still alone gets a partner now. */
+  matchTeams: (id: string) => req<{ teams: number }>(`/sessions/${id}/teams/match`, post({})),
+  /** Someone plays in a missing player's place: this game only, or for the rest of the night. */
+  subPlayer: (id: string, roundId: string, out: string, inn: string, rest: boolean) => req<{ ok: true }>(`/sessions/${id}/sub`, post({ roundId, out, in: inn, rest })),
+  /** The next game for fun on a court the finals don't use. */
+  nextFunGame: (id: string, court: number) => req<{ ok: true }>(`/sessions/${id}/finals/next`, post({ court })),
 
   score: (matchId: string, scoreA: number, scoreB: number) =>
     req<{ status: string }>(`/matches/${matchId}/score`, post({ scoreA, scoreB })),
@@ -168,8 +190,12 @@ export const Api = {
   disputeScore: (matchId: string) => req(`/matches/${matchId}/dispute`, post({})),
 
   /** `gender`: the one picked on the page, which can decide the price. */
-  joinInfo: (code: string, gender?: string | null) => req<JoinInfo>(`/join/${code}${gender ? `?gender=${encodeURIComponent(gender)}` : ""}`),
-  join: (code: string, opts: { here?: boolean; gender?: "woman" | "man" | null; level?: number | null } = {}) =>
+  joinInfo: (code: string, gender?: string | null, partnerCode?: string | null) => {
+    const query = new URLSearchParams({ ...(gender ? { gender } : {}), ...(partnerCode ? { with: partnerCode } : {}) }).toString();
+    return req<JoinInfo>(`/join/${code}${query ? `?${query}` : ""}`);
+  },
+  /** `with`: a friend's partner code, which makes the two of them a team. */
+  join: (code: string, opts: { here?: boolean; gender?: "woman" | "man" | null; level?: number | null; with?: string } = {}) =>
     req<{ status: PlayerStatus }>(`/join/${code}`, post(opts)),
   claims: (code: string) => req<ClaimInfo>(`/join/${code}/claims`),
   saveClaimCard: (code: string, hash: string, png: Blob) =>

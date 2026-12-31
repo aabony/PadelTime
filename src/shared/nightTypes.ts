@@ -1,4 +1,5 @@
 import type { IconName } from "./icons";
+import type { TeamFinals } from "./teamNight";
 import type { FormatKey } from "./types";
 
 // Night types: what kind of night the organizer is running. Each one is a
@@ -9,12 +10,14 @@ import type { FormatKey } from "./types";
 
 // Each name leads with the padel format it runs on, so the organizer sees
 // "Americano" or "Mexicano" without opening Fine-tune.
-export type NightTypeKey = "social" | "open" | "tournament";
+export type NightTypeKey = "social" | "open" | "tournament" | "team";
 
 export interface NightTypeFlags {
   format: FormatKey;
   beginnerCourt: boolean;
   competitiveSitouts: boolean;
+  /** One partner all night. */
+  fixedTeams: boolean;
 }
 
 export interface NightType extends NightTypeFlags {
@@ -39,6 +42,7 @@ export const NIGHT_TYPES: Record<NightTypeKey, NightType> = {
     format: "americano",
     beginnerCourt: false,
     competitiveSitouts: false,
+    fixedTeams: false,
   },
   open: {
     key: "open",
@@ -50,6 +54,7 @@ export const NIGHT_TYPES: Record<NightTypeKey, NightType> = {
     format: "mexicano",
     beginnerCourt: true,
     competitiveSitouts: false,
+    fixedTeams: false,
   },
   tournament: {
     key: "tournament",
@@ -61,23 +66,57 @@ export const NIGHT_TYPES: Record<NightTypeKey, NightType> = {
     format: "mexicano",
     beginnerCourt: true,
     competitiveSitouts: true,
+    fixedTeams: false,
+  },
+  team: {
+    key: "team",
+    name: "Team Mexicano",
+    icon: "teams",
+    tagline: "Same partner all night",
+    blurb: "Players pick a partner or get matched. Winners play winners, then the top teams play finals.",
+    flyer: "One partner, all night. Bring one or find one here.",
+    format: "mexicano",
+    beginnerCourt: false,
+    competitiveSitouts: false,
+    fixedTeams: true,
   },
 };
 
-export const NIGHT_TYPE_KEYS: NightTypeKey[] = ["social", "open", "tournament"];
+/** What a team night starts from, besides its switches: first games by level, 16-point games, then four teams in the finals. */
+export const TEAM_NIGHT_SETUP = { groupByLevel: true, pointsPerMatch: 16, teamFinals: 4 } as const;
+
+interface Setup extends NightTypeFlags {
+  groupByLevel: boolean;
+  pointsPerMatch: number;
+  teamFinals: TeamFinals;
+}
+
+/**
+ * A form after its night type is picked: the type's switches, and on the way in
+ * or out of a team night the setup that goes with it. `points` is what the
+ * other types start from; null keeps the form's (they're locked once a score is in).
+ */
+export function pickNightType<T extends Setup>(form: T, key: NightTypeKey, points: number | null): T {
+  const next = { ...form, ...flagsOf(key) };
+  if (next.fixedTeams === form.fixedTeams) return next;
+  if (next.fixedTeams) return { ...next, ...TEAM_NIGHT_SETUP, pointsPerMatch: points == null ? form.pointsPerMatch : TEAM_NIGHT_SETUP.pointsPerMatch };
+  return { ...next, groupByLevel: false, teamFinals: 0, pointsPerMatch: points ?? form.pointsPerMatch };
+}
+
+export const NIGHT_TYPE_KEYS: NightTypeKey[] = ["social", "open", "tournament", "team"];
 
 /** The night type these switches amount to, or null when they match none ("Custom"). */
 export function nightTypeOf(flags: NightTypeFlags): NightTypeKey | null {
   return (
     NIGHT_TYPE_KEYS.find((k) => {
       const t = NIGHT_TYPES[k];
-      return t.format === flags.format && t.beginnerCourt === flags.beginnerCourt && t.competitiveSitouts === flags.competitiveSitouts;
+      return t.format === flags.format && t.beginnerCourt === flags.beginnerCourt && t.competitiveSitouts === flags.competitiveSitouts && t.fixedTeams === flags.fixedTeams;
     }) ?? null
   );
 }
 
 /** The switches a night type sets. */
 export function flagsOf(key: NightTypeKey): NightTypeFlags {
-  const { format, beginnerCourt, competitiveSitouts } = NIGHT_TYPES[key];
-  return { format, beginnerCourt, competitiveSitouts };
+  const { format, beginnerCourt, competitiveSitouts, fixedTeams } = NIGHT_TYPES[key];
+  return { format, beginnerCourt, competitiveSitouts, fixedTeams };
 }

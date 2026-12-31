@@ -42,7 +42,7 @@ export function Landing() {
         <div className="mx-auto grid w-full max-w-5xl items-center gap-12 px-5 pb-12 pt-10 md:grid-cols-[1.15fr_1fr] md:gap-16 md:pb-20 md:pt-16">
           <div>
             <h1 className="text-balance text-[42px] font-black leading-[1.05] tracking-tight sm:text-6xl">
-              Padel nights for Jewish young professionals in Miami
+              Padel nights for young professionals in Miami
             </h1>
             <p className="mt-5 max-w-md text-lg leading-relaxed">
               Get a good sweat in and meet new people every game. It's mostly singles, and couples are very welcome.
