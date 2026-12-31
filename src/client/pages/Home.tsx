@@ -131,7 +131,7 @@ export function Home() {
           )}
           {isOrganizer && (
             <Link to="/app/payout?next=%2Fapp" className="flex min-h-11 items-center gap-1.5 font-bold text-royal hover:text-royal-dark">
-              <Icon name="pay" /> How you get paid
+              <Icon name="pay" /> Payment Settings
             </Link>
           )}
         </div>

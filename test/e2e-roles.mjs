@@ -49,7 +49,7 @@ const sneaky = await otto.api("PATCH", "/me/profile", { isOrganizer: true, isAdm
 ok("nor through their own profile", !sneaky.body.user?.isOrganizer && !(await otto.api("GET", "/me")).body.user.isOrganizer, sneaky);
 await otto.page.goto(`${BASE}/app`);
 await otto.page.getByRole("heading", { name: /Hey/ }).waitFor();
-ok("a player's home has no organizer buttons", (await otto.page.getByText(/New session|How you get paid/).count()) === 0);
+ok("a player's home has no organizer buttons", (await otto.page.getByText(/New session|Payment Settings/).count()) === 0);
 
 // The admin upgrades them, on the Members page.
 const p = admin.page;
@@ -79,7 +79,7 @@ ok("admin runs the organizer's night", (await admin.api("GET", `/sessions/${mine
 await otto.page.goto(`${BASE}/app`);
 await otto.page.getByRole("button", { name: "New session" }).waitFor();
 await otto.page.addStyleTag({ content: ".fixed.inset-0{display:none!important}" }); // the "confirm your number" sheet, for the picture
-ok("sees New session and How you get paid, not Members", (await otto.page.getByText("How you get paid").count()) === 1 && (await otto.page.getByLabel("Members").count()) === 0);
+ok("sees New session and Payment Settings, not Members", (await otto.page.getByText("Payment Settings").count()) === 1 && (await otto.page.getByLabel("Members").count()) === 0);
 await shot(otto.page, "3-organizer-home");
 
 // Locks and bad values.
