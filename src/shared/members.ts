@@ -25,7 +25,7 @@ export interface MemberStats {
   lastPlayedAt: number | null;
 }
 
-export interface MemberRow extends StoredProfile, ProfileExtras {
+export interface MemberRow extends StoredProfile, Omit<ProfileExtras, "showBirthday" | "showInstagram"> {
   id: string;
   name: string;
   email: string;

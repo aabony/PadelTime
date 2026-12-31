@@ -1,11 +1,11 @@
-// A player's own page: their level, their numbers, the nights they played and the ones coming
-// up, on a link they can share (/p/andrew-3f9c0a71b2de). It opens without signing in, so what
-// it may show is decided here and in src/worker/routes/players.ts: a first name and last
-// initial, never a phone, email, birthday or Instagram. The photo and the upcoming nights
-// depend on who is looking.
+// A player's profile: their level, birthday, Instagram, numbers, the nights they played and the
+// ones coming up (/p/andrew-3f9c0a71b2de). Only signed-in players with a finished profile of
+// their own can open it. What it may show is decided in src/worker/lib/playerPage.ts: a first
+// name and last initial, never a phone, email or birth year. The birthday and Instagram are
+// there only when the player said so, and the photo depends on who is looking.
+import type { Birthday } from "./birthday";
 import { publicName } from "./claim";
 import type { Gender } from "./genders";
-import { levelMeta } from "./levels";
 import type { PlayerStatus } from "./types";
 
 export interface PageStats {
@@ -52,12 +52,16 @@ export interface PlayerPage {
   level: number | null;
   /** Only for people allowed to open it: themselves, admins and players from the same night. */
   photo: string | null;
+  /** Day, month and star sign. Null when others don't get to see it; on your own page it's there either way. */
+  birthday: Birthday | null;
+  /** Instagram handle without the @, on the same terms. */
+  instagram: string | null;
+  /** On your own page: what the others see of these two. Null on anyone else's. */
+  shows: { birthday: boolean; instagram: boolean } | null;
   stats: PageStats;
   past: PastNight[];
-  /** Null when the viewer can't see them: signed out, or their own profile isn't finished. */
-  upcoming: UpcomingNight[] | null;
-  upcomingCount: number;
-  viewer: "you" | "member" | "unfinished" | "signed-out";
+  upcoming: UpcomingNight[];
+  viewer: "you" | "member";
 }
 
 const CODE = /(?:^|-)([0-9a-f]{12})$/;
@@ -106,14 +110,7 @@ export function ordinal(n: number): string {
   return `${n}${teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 }
 
-const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-/** What chat apps show under the link. No upcoming nights: anyone in the chat can read it. */
-export function pageMeta(p: { name: string; level: number | null; stats: PageStats }): { title: string; description: string } {
-  const level = levelMeta(p.level)?.label;
-  const s = p.stats;
-  const numbers = s.games > 0 ? `${count(s.points, "point")} won, ${count(s.games, "game")} played, ${winPercent(s)}% wins` : "First game coming soon";
-  return { title: `${p.name} plays at BH Padel`, description: `${level ? `${level}. ` : ""}${numbers}.` };
-}
+/** What chat apps show under anyone's link: profiles are for signed-in players, so nothing about whose it is. */
+export const PRIVATE_PAGE = { title: "A player's profile", description: "Sign in to BH Padel to see it." };
 
 export const onNight = (status: PlayerStatus | string) => status !== "dropped";

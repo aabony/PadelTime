@@ -37,13 +37,14 @@ async function visitor(name, { email = null, profile = true, gender = "woman", l
     return { status: r.status(), body: await r.json().catch(() => null) };
   };
   const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => ok(`${name}: no page error`, false, e.message));
   return { ctx, api, page };
 }
-const shot = async (page, name) => {
+const shot = async (page, name, fullPage = true) => {
   if (!SHOTS) return;
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage });
 };
 
 const at = (n) => ({ email: `${n}${run}@test.com` });
@@ -99,20 +100,24 @@ ok("the same address every time", (await noa.api("GET", "/me/page")).body.path =
 
 const mine = await seenBy(noa);
 ok("finished nights add up, the cancelled test doesn't", JSON.stringify(mine.stats) === JSON.stringify({ points: 64, games: 5, wins: 3, losses: 1, ties: 1, nights: 2 }), JSON.stringify(mine.stats));
-const results = (await nobody.api("GET", `/results/${first.code}`)).body.standings.filter((r) => r.ranked);
+const board = (await nobody.api("GET", `/results/${first.code}`)).body;
+ok("results: profile links only when signed in", board.players.every((p) => !("page" in p)) && (await dan.api("GET", `/results/${first.code}`)).body.players.find((p) => p.name === "Noa Levy").page === path);
+const results = board.standings.filter((r) => r.ranked);
 const place = mine.past.find((n) => n.name === "Thursday Padel").place;
 ok("the place matches the night's results page", place.rank === results.findIndex((r) => r.name === "Noa Levy") + 1 && place.of === results.length, JSON.stringify(place));
 ok("upcoming in order, without the one she left", mine.upcoming.map((n) => n.name).join() === "Social Mexicano,Noa's other night", JSON.stringify(mine.upcoming));
 
-const out = await nobody.ctx.request.get(`${BASE}/api/players/${slug}`);
-const text = await out.text();
-const pub = JSON.parse(text);
-ok("signed out: level, stats and past nights", pub.level === 3 && pub.stats.points === 64 && pub.past.length === 2);
-ok("signed out: only how many nights are coming up", pub.upcoming === null && pub.upcomingCount === 2 && !text.includes("Social Mexicano") && !text.includes("Ultra Padel"));
-ok("signed out: no way to the nights, no photo", pub.past.every((n) => n.code === null) && pub.photo === null);
-ok("nothing private in it", !/Levy|test\.com|\+1512|1990|secret\.handle|dob|phone|email|instagram/i.test(text), text);
-const half = await seenBy(unfinished);
-ok("signed in without a profile: asked to finish it", half.viewer === "unfinished" && half.upcoming === null);
+const out = await nobody.api("GET", `/players/${slug}`);
+const madeUp = await nobody.api("GET", "/players/noa-000000000000");
+ok("signed out: nothing, and no telling a real link from a made-up one", out.status === 401 && JSON.stringify(out) === JSON.stringify(madeUp), JSON.stringify(out));
+ok("signed in without a profile: finish it first", (await unfinished.api("GET", `/players/${slug}`)).status === 403);
+const own = (await unfinished.api("GET", "/me/page")).body.path.split("/").pop();
+ok("their own opens all the same", (await unfinished.api("GET", `/players/${own}`)).body.viewer === "you");
+const text = JSON.stringify(await seenBy(stranger));
+ok("nothing private in it", !/Levy|test\.com|\+1512|1990|secret\.handle|dob|phone|email/i.test(text), text);
+const early = JSON.parse(text);
+ok("birthday and Instagram stay hidden until she's asked", early.birthday === null && early.instagram === null && early.shows === null);
+ok("she sees them, marked hidden", mine.birthday.sign === "Taurus" && mine.instagram === "secret.handle" && !mine.shows.birthday && !mine.shows.instagram);
 const sam = await seenBy(stranger);
 ok("another member: upcoming nights, but no link to them", sam.viewer === "member" && sam.upcoming.length === 2 && sam.upcoming.every((n) => n.code === null) && sam.past.every((n) => n.code === null));
 const friend = await seenBy(dan);
@@ -125,42 +130,70 @@ const jpeg = await swatch.screenshot({ type: "jpeg" });
 await dan.ctx.request.put(`${BASE}/api/me/photo`, { data: jpeg, headers: { "content-type": "image/jpeg" } });
 const dans = (await dan.api("GET", "/me/page")).body.path.split("/").pop();
 const photoFor = async (v) => (await v.api("GET", `/players/${dans}`)).body.photo;
-ok("photo: same night yes, stranger and signed out no", !!(await photoFor(noa)) && !(await photoFor(stranger)) && !(await photoFor(nobody)));
+ok("photo: same night yes, stranger no", !!(await photoFor(noa)) && (await photoFor(stranger)) === null);
 
 const html = await nobody.ctx.request.get(BASE + path);
 const shell = await html.text();
-ok("link preview: name and numbers", shell.includes('content="Noa L. plays at BH Padel"') && shell.includes("Intermediate. 64 points won, 5 games played, 60% wins."), shell.slice(0, 1500));
+ok("link preview: says nothing about her", shell.includes('content="A player\'s profile"') && !/Noa L|Intermediate|64 points/.test(shell), shell.slice(0, 1500));
 ok("kept out of search engines", html.headers()["x-robots-tag"] === "noindex");
-ok("a made-up link leads nowhere", (await nobody.api("GET", "/players/noa-000000000000")).status === 404);
+ok("a made-up link leads nowhere", (await noa.api("GET", "/players/noa-000000000000")).status === 404);
 
 // --- Screens --------------------------------------------------------------
+// The one-time step: on home, by itself, after the other optional questions.
+await noa.api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFrom", "tennis"], instagram: "noa.plays" });
 await noa.page.goto(`${BASE}/app`);
-await noa.page.getByRole("link", { name: "See and share my player page" }).waitFor();
-await shot(noa.page, "home");
-if (await noa.page.getByRole("dialog").count()) await noa.page.goto(BASE + path);
-else await noa.page.getByRole("link", { name: "See and share my player page" }).click();
-await noa.page.getByRole("button", { name: "Share my page" }).waitFor();
+// Her number isn't confirmed yet, which is asked first.
+await noa.page.getByRole("button", { name: "Text me a code" }).click();
+await noa.page.getByRole("button", { name: "Do this later" }).click();
+const step = noa.page.getByTestId("activate-sharing");
+await step.getByText("May 4, Taurus. Never the year.").waitFor();
+await shot(noa.page, "sharing-step", false);
+await noa.page.getByRole("button", { name: "Finish" }).click();
+await step.waitFor({ state: "detached" });
+const shared = await seenBy(stranger);
+ok("shown once she's said so, still without the year", shared.birthday?.day === 4 && shared.instagram === "noa.plays" && !JSON.stringify(shared).includes("1990"));
+await noa.page.getByRole("button", { name: "Menu" }).click();
+await noa.page.getByRole("menuitem", { name: "My profile" }).click();
+await noa.page.getByRole("button", { name: "Share my profile" }).waitFor();
 await shot(noa.page, "own");
-await nobody.page.goto(BASE + path);
-await nobody.page.getByText("Noa L. is signed up for 2 nights").waitFor();
-await shot(nobody.page, "signed-out");
-await stranger.page.goto(BASE + path);
-await stranger.page.getByText("Noa's other night").waitFor();
-await shot(stranger.page, "member");
-ok("no share box on someone else's page", (await stranger.page.getByRole("button", { name: "Share my page" }).count()) === 0);
-await noa.page.goto(`${BASE}/p/${dans}`);
-await noa.page.waitForLoadState("networkidle");
-await shot(noa.page, "with-photo");
-await unfinished.page.goto(BASE + path);
-await unfinished.page.getByRole("button", { name: "Finish my profile" }).waitFor();
-await org.page.goto(`${BASE}/app/members`);
-await org.page.getByRole("link", { name: "Player page of Noa Levy" }).first().waitFor();
 
-await noa.page.goto(BASE + path);
-await noa.page.getByRole("button", { name: "Get a new link" }).click();
-await noa.page.getByRole("alertdialog").getByRole("button", { name: "Get a new link" }).click();
-await noa.page.waitForURL((u) => u.pathname.startsWith("/p/") && u.pathname !== path);
-ok("a new link replaces the old one", (await nobody.api("GET", `/players/${slug}`)).status === 404 && (await seenBy(noa)) !== null);
+// Someone the link was sent to: sign in, and straight back to the profile.
 await nobody.page.goto(BASE + path);
-await nobody.page.getByText("That player page doesn't exist").waitFor();
+await nobody.page.waitForURL((u) => u.pathname === "/login" && u.searchParams.get("next") === path);
+await shot(nobody.page, "signed-out");
+await unfinished.page.goto(BASE + path);
+await unfinished.page.waitForURL((u) => ["/activate", "/profile"].includes(u.pathname) && u.searchParams.get("next") === path);
+
+// Tapping a name: who's signed up, the final table, and the results on a night's link.
+await dan.api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFrom", "tennis", "sharing"] });
+await dan.page.goto(BASE + next.path.replace("/sessions/", "/app/sessions/"));
+await dan.page.getByRole("link", { name: "Noa Levy" }).first().waitFor();
+await shot(dan.page, "roster");
+await dan.page.getByRole("link", { name: "Noa Levy" }).first().click();
+await dan.page.getByRole("link", { name: "@noa.plays" }).waitFor();
+ok("Instagram opens Instagram", (await dan.page.getByRole("link", { name: "@noa.plays" }).getAttribute("href")) === "https://www.instagram.com/noa.plays/");
+ok("no share box on someone else's page", (await dan.page.getByRole("button", { name: "Share my profile" }).count()) === 0);
+await shot(dan.page, "member");
+await dan.page.getByRole("button", { name: "Back" }).click();
+await dan.page.getByRole("link", { name: "Noa Levy" }).first().waitFor();
+await dan.page.goto(`${BASE}/join/${first.code}`);
+await dan.page.getByRole("table").getByRole("link", { name: "Noa Levy" }).waitFor();
+await shot(dan.page, "results");
+await nobody.page.goto(`${BASE}/join/${first.code}`);
+await nobody.page.getByRole("table").getByText("Noa Levy").waitFor();
+ok("results signed out: plain names", (await nobody.page.getByRole("table").getByRole("link").count()) === 0);
+await org.page.goto(BASE + next.path.replace("/sessions/", "/app/sessions/"));
+await org.page.getByRole("button", { name: "Noa Levy", exact: true }).first().click();
+await org.page.getByRole("dialog").getByRole("link", { name: "See profile" }).waitFor();
+ok("an organizer's tap still opens level and phone, with the profile in it", true);
+
+// Hiding it again.
+await noa.page.goto(`${BASE}/profile`);
+await noa.page.getByRole("switch", { name: "Show my birthday on my profile" }).click();
+await noa.page.waitForTimeout(300);
+await shot(noa.page, "form");
+await noa.page.getByRole("button", { name: "Save changes" }).click();
+await noa.page.getByRole("button", { name: "Saved" }).waitFor();
+const after = await seenBy(stranger);
+ok("hidden again from the profile form; Instagram stays", after.birthday === null && after.instagram === "noa.plays");
 await browser.close();

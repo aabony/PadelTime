@@ -1,6 +1,7 @@
 // The optional questions on the profile: tennis, Instagram, who sent them.
-// Nothing here is needed to play, and only the player and admins ever see the
-// answers (they are never part of a night's roster).
+// Nothing here is needed to play. Tennis and who sent them are only seen by the
+// player and admins; Instagram and the birthday are on their profile once they
+// said so (showInstagram, showBirthday).
 
 export interface ProfileExtras {
   /** null: hasn't said. */
@@ -11,9 +12,13 @@ export interface ProfileExtras {
   instagram: string | null;
   /** Who invited them, or how they heard about us, in their words. */
   heardFrom: string | null;
+  /** Other signed-in players see the birthday (never the year) and star sign. null: never asked, so they don't. */
+  showBirthday: boolean | null;
+  /** The same for Instagram. */
+  showInstagram: boolean | null;
 }
 
-export const EMPTY_EXTRAS: ProfileExtras = { playsTennis: null, ntrp: null, instagram: null, heardFrom: null };
+export const EMPTY_EXTRAS: ProfileExtras = { playsTennis: null, ntrp: null, instagram: null, heardFrom: null, showBirthday: null, showInstagram: null };
 
 /** The ratings to pick from; the ends stand for everything beyond them. */
 export const NTRP_LEVELS: { value: number; label: string }[] = [
@@ -70,6 +75,11 @@ export function readExtras(input: Record<string, unknown>): ExtrasResult {
   if ("heardFrom" in input) {
     const heard = typeof input.heardFrom === "string" ? input.heardFrom.trim().replace(/\s+/g, " ").slice(0, HEARD_MAX) : "";
     extras.heardFrom = heard || null;
+  }
+  for (const key of ["showBirthday", "showInstagram"] as const) {
+    if (!(key in input)) continue;
+    if (typeof input[key] !== "boolean") return { ok: false, error: "Say whether other players can see it" };
+    extras[key] = input[key];
   }
   return { ok: true, extras };
 }

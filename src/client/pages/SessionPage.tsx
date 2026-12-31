@@ -29,6 +29,7 @@ import {
   cls,
 } from "../components/ui";
 import { ScoreEntry } from "../components/ScoreEntry";
+import { PlayerLink } from "../components/PlayerLink";
 import { StandingsTable, perGame, rankStyle } from "../components/StandingsTable";
 import { statusTone } from "./Home";
 import { StylePicker } from "../components/StylePicker";
@@ -988,7 +989,7 @@ function MyStatusCard({ d, run, busyKey }: { d: SessionDetail; run: Run; busyKey
       )}
       <div className="mt-3 border-t border-line/60 pt-3">
         <p className="text-sm font-semibold text-navy">Your level</p>
-        <p className="mb-2 text-xs text-muted">Only you and the organizer see it.</p>
+        <p className="mb-2 text-xs text-muted">The organizer uses it for the draw.</p>
         <LevelToggle layout="grid" value={me.level} busy={busyKey === "mylevel"} onChange={(level) => run("mylevel", () => Api.setMyLevel(d.id, level))} />
       </div>
     </Card>
@@ -1144,7 +1145,7 @@ function CheckinView({ d, isOrganizer, run, busyKey }: ViewProps) {
               </span>
             }
           />
-          <StandingsTable standings={d.teamStandings ?? d.standings} highlightId={d.myPlayerId} compact perGameFirst={d.teamFinals > 0} />
+          <StandingsTable players={d.players} standings={d.teamStandings ?? d.standings} highlightId={d.myPlayerId} compact perGameFirst={d.teamFinals > 0} />
         </Card>
       )}
       <InviteCard d={d} />
@@ -2438,7 +2439,7 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
       {d.finalPlaces && (
         <Card>
           <h2 className="text-xl font-black tracking-tight text-navy">Final places</h2>
-          <FinalPlaces places={d.finalPlaces} table={table} />
+          <FinalPlaces places={d.finalPlaces} table={table} players={d.players} />
         </Card>
       )}
       {d.fixedTeams && mine && (
@@ -2452,12 +2453,12 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
       <NightPhotos sessionId={d.id} />
       <Card>
         <SectionHeader title={d.beginnerStandings ? "Ladder" : "Standings"} />
-        <StandingsTable standings={table.filter((s) => s.played > 0)} highlightId={d.myPlayerId} perGameFirst={d.teamFinals > 0} />
+        <StandingsTable players={d.players} standings={table.filter((s) => s.played > 0)} highlightId={d.myPlayerId} perGameFirst={d.teamFinals > 0} />
       </Card>
       {d.beginnerStandings && d.beginnerStandings.some((s) => s.played > 0) && (
         <Card>
           <SectionHeader title={`Beginner court · Court ${courtLabel(d.courtLabels, d.beginnerCourtNo)}`} />
-          <StandingsTable standings={d.beginnerStandings.filter((s) => s.played > 0)} highlightId={d.myPlayerId} />
+          <StandingsTable players={d.players} standings={d.beginnerStandings.filter((s) => s.played > 0)} highlightId={d.myPlayerId} />
         </Card>
       )}
       <RoundHistory rounds={d.rounds} finals={d.finalsRounds} nameOf={nameOf} />
@@ -2473,9 +2474,9 @@ function CompleteView({ d, isOrganizer, run, busyKey }: ViewProps) {
 /** A player's level in a word, for the organizer. Only shown to them; changing it is behind the name. */
 const levelText = (p: PlayerRow): string | undefined => levelMeta(p.newbie ? NEWBIE : p.level)?.label;
 
-/** On the organizer's list, a player's name opens their gender, level and phone. */
+/** A player's name opens their profile. On the organizer's list it opens their gender, level and phone, with the profile a tap further. */
 function PlayerName({ p, onEdit }: { p: PlayerRow; onEdit?: () => void }) {
-  if (!onEdit) return <span className="min-w-0 truncate">{p.name}</span>;
+  if (!onEdit) return <PlayerLink page={p.page} className="min-w-0 truncate py-1">{p.name}</PlayerLink>;
   return (
     <button type="button" className="min-w-0 truncate py-1 text-left hover:text-royal" title="Gender, level and phone" onClick={onEdit}>
       {p.name}

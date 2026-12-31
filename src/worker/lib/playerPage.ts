@@ -1,10 +1,10 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { birthdayOf } from "../../shared/birthday";
 import { parseGender } from "../../shared/genders";
 import { normalizeLevel } from "../../shared/levels";
 import { ownPhoto } from "../../shared/photo";
 import { addUp, isUpcoming, onNight, pageCodeFrom, pageNames, pagePath } from "../../shared/playerPage";
 import type { PastNight, PlayerPage, UpcomingNight } from "../../shared/playerPage";
-import { isProfileComplete } from "../../shared/profile";
 import { beginnerCourtOf } from "../../shared/formats/pools";
 import { teamTable } from "./finals";
 import { computeStandings } from "../../shared/standings";
@@ -32,12 +32,6 @@ export async function pagePathFor(db: DB, userId: string): Promise<string | null
   return row?.pageCode ? pagePath(pageNames(row).first, row.pageCode) : null;
 }
 
-/** A new address; the old one stops working. */
-export async function replacePageCode(db: DB, userId: string): Promise<string | null> {
-  await db.update(user).set({ pageCode: newPageCode() }).where(eq(user.id, userId));
-  return pagePathFor(db, userId);
-}
-
 /** Their place in the table the night's results show them in. */
 function placeOf(session: SessionRow, players: PlayerRow[], tracks: Tracks, playerId: string): PastNight["place"] {
   const all = [...tracks.main, ...tracks.beginner];
@@ -58,14 +52,14 @@ function placeOf(session: SessionRow, players: PlayerRow[], tracks: Tracks, play
   return best ? { rank: best.rank, of: best.of, table: best.table } : null;
 }
 
-/** Everything a player's page shows this viewer, or null when the link leads nowhere. */
-export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser | null): Promise<PlayerPage | null> {
+/** Everything a player's profile shows this viewer, or null when the link leads nowhere. Who may ask at all is up to the route. */
+export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser): Promise<PlayerPage | null> {
   const code = pageCodeFrom(slug);
   if (!code) return null;
   const [person] = await db.select().from(user).where(eq(user.pageCode, code)).limit(1);
   if (!person) return null;
 
-  const you = viewer?.id === person.id;
+  const you = viewer.id === person.id;
   const entries = await db
     .select({ session: gameSessions, playerId: sessionPlayers.id, status: sessionPlayers.status })
     .from(sessionPlayers)
@@ -73,11 +67,9 @@ export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser | 
     .where(eq(sessionPlayers.userId, person.id));
 
   // Nights the viewer was on as well: those can link to the night itself, and open the photo.
-  const theirs = viewer
-    ? await db.select({ sessionId: sessionPlayers.sessionId, status: sessionPlayers.status }).from(sessionPlayers).where(eq(sessionPlayers.userId, viewer.id))
-    : [];
+  const theirs = await db.select({ sessionId: sessionPlayers.sessionId, status: sessionPlayers.status }).from(sessionPlayers).where(eq(sessionPlayers.userId, viewer.id));
   const viewerOn = new Set(theirs.filter((r) => onNight(r.status)).map((r) => r.sessionId));
-  const linkTo = (s: SessionRow) => (viewer?.isAdmin || viewerOn.has(s.id) ? s.inviteCode : null);
+  const linkTo = (s: SessionRow) => (viewer.isAdmin || viewerOn.has(s.id) ? s.inviteCode : null);
 
   // Finished nights only, as on the claim list: tests are cancelled nights, and a night in play isn't settled.
   const sums = await db
@@ -117,26 +109,22 @@ export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser | 
 
   // A sign-up night (profileNight) isn't a game.
   const at = now();
-  const next = entries.filter((e) => onNight(e.status) && !e.session.profileNight && isUpcoming(e.session, at));
-  // Where somebody will be, and when, is for people we know: signed in, with a finished profile.
-  const mayKnow = you || (!!viewer && (viewer.isAdmin || isProfileComplete(viewer)));
-  const upcoming: UpcomingNight[] | null = mayKnow
-    ? next
-        .map(({ session, status }) => ({
-          id: session.id,
-          name: session.name,
-          startsAt: session.startsAt,
-          durationMin: session.durationMin,
-          venue: session.venue,
-          live: session.status === "active",
-          waitlist: status === "waitlist",
-          code: linkTo(session),
-        }))
-        .sort((a, b) => (a.startsAt ?? Infinity) - (b.startsAt ?? Infinity))
-    : null;
+  const upcoming: UpcomingNight[] = entries
+    .filter((e) => onNight(e.status) && !e.session.profileNight && isUpcoming(e.session, at))
+    .map(({ session, status }) => ({
+      id: session.id,
+      name: session.name,
+      startsAt: session.startsAt,
+      durationMin: session.durationMin,
+      venue: session.venue,
+      live: session.status === "active",
+      waitlist: status === "waitlist",
+      code: linkTo(session),
+    }))
+    .sort((a, b) => (a.startsAt ?? Infinity) - (b.startsAt ?? Infinity));
 
   // The same rule as GET /photos/:id, which would refuse anyone else.
-  const mayOpenPhoto = you || !!viewer?.isAdmin || entries.some((e) => onNight(e.status) && viewerOn.has(e.session.id));
+  const mayOpenPhoto = you || viewer.isAdmin || entries.some((e) => onNight(e.status) && viewerOn.has(e.session.id));
   const { first, name } = pageNames(person);
   return {
     name,
@@ -144,10 +132,12 @@ export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser | 
     gender: parseGender(person.gender),
     level: normalizeLevel(person.level),
     photo: mayOpenPhoto ? ownPhoto(person.image) : null,
+    birthday: you || person.showBirthday ? birthdayOf(person.dob) : null,
+    instagram: you || person.showInstagram ? person.instagram : null,
+    shows: you ? { birthday: !!person.showBirthday, instagram: !!person.showInstagram } : null,
     stats: addUp(past),
     past,
     upcoming,
-    upcomingCount: next.length,
-    viewer: you ? "you" : mayKnow ? "member" : viewer ? "unfinished" : "signed-out",
+    viewer: you ? "you" : "member",
   };
 }

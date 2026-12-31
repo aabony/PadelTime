@@ -58,6 +58,8 @@ api.use("*", async (c, next) => {
         ntrp: row.ntrp,
         instagram: row.instagram,
         heardFrom: row.heardFrom,
+        showBirthday: row.showBirthday,
+        showInstagram: row.showInstagram,
         asked: parseAsked(row.profileAsked),
       };
     }

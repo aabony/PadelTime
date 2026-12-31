@@ -134,12 +134,12 @@ export function PrivacyPage() {
 
       <H>Who can see it</H>
       <ul>
-        <li><b>Other players</b> see your name and your games, scores and standings on nights you play.</li>
-        <li><b>Your player page</b> has its own link. Anyone you give it to sees your first name and last initial, your playing level, a drawing of a woman or a man, and your points, games and past nights. The nights you're signed up for only show to people who are signed in with a finished profile. You can replace the link any time, and the old one stops working.</li>
+        <li><b>Other players</b> see your name and your games, scores and standings on nights you play, and can open your profile.</li>
+        <li><b>Your profile</b> can only be opened by people who are signed in with a finished profile of their own, by tapping your name or with its link. It shows your first name and last initial, your playing level, a drawing of a woman or a man, your points, games and past nights, and the nights you're signed up for. Your birthday (day and month, with your zodiac sign) and your Instagram name are on it only if you choose to show them, and you can hide them again any time.</li>
         <li><b>Your photo</b>, if you add one, is only shown to signed-in players on the same nights as you and to organizers. It is never public.</li>
         <li><b>Photos from a night</b> are only shown to signed-in people who had a place in that night and to organizers, with the first name of whoever added them. They are never public.</li>
         <li><b>Organizers</b> of a night you join also see your level, gender and phone number, to run the night and contact you.</li>
-        <li>Your date of birth, email and phone number are never shown to other players.</li>
+        <li>Your birth year, email and phone number are never shown to other players.</li>
       </ul>
 
       <H>Services we use</H>
@@ -159,7 +159,7 @@ export function PrivacyPage() {
 
       <H>Your choices</H>
       <ul>
-        <li>Edit your profile, or change or remove your photo, any time from your name at the top of the app.</li>
+        <li>Edit your profile, choose whether other players see your birthday and Instagram, or change or remove your photo, any time from your name at the top of the app.</li>
         <li>Delete a photo you added to a night any time by opening it. To take down a photo of you that someone else added, ask the organizer or email us.</li>
         <li>Stop texts by replying STOP. Stop WhatsApp messages by emailing us.</li>
         <li>Ask for a copy of your data, a correction or deletion by emailing <Mail />. We'll respond within 30 days.</li>

@@ -19,7 +19,8 @@ const user = (over: Partial<UserInfo> = {}): UserInfo => ({
   asked: [],
   ...over,
 });
-const full = { firstName: "Ana", lastName: "Ruiz", phone: "+13055550123", dob: "1990-05-04", gender: "woman" as const, level: 3 };
+// Answered what others see, so only what a test is about gets asked.
+const full = { showBirthday: true, showInstagram: true, firstName: "Ana", lastName: "Ruiz", phone: "+13055550123", dob: "1990-05-04", gender: "woman" as const, level: 3 };
 const asks = (u: UserInfo, requiredOnly = false) => activateSteps(u, requiredOnly).map((s) => `${s.id}: ${s.questions.join(" ")}`);
 
 describe("activateSteps", () => {
@@ -41,6 +42,15 @@ describe("activateSteps", () => {
   it("a question added later is asked on its own", () => {
     expect(asks(user({ ...full, asked: ["photo", "instagram", "heardFrom"] }))).toEqual(["game: tennis"]);
   });
+});
+
+it("asks what other players see once, and again only for an Instagram nobody asked about", () => {
+  const seen = { ...full, asked: parseAsked("photo,instagram,heardFrom,tennis") };
+  expect(asks(user({ ...seen, showBirthday: null, showInstagram: null }))).toEqual(["sharing: sharing"]);
+  expect(asks(user({ ...seen, showInstagram: null }))).toEqual([]);
+  expect(asks(user({ ...seen, instagram: "ana", showInstagram: null }))).toEqual(["sharing: sharing"]);
+  expect(asks(user({ ...seen, showBirthday: null, asked: [...seen.asked, "sharing"] }))).toEqual([]);
+  expect(asks(user({ ...seen, showBirthday: null }), true)).toEqual([]);
 });
 
 describe("contactToConfirm", () => {

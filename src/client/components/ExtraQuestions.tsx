@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { birthdayOf, birthdayText } from "../../shared/birthday";
 import { NTRP_LEVELS } from "../../shared/profileExtras";
 import type { ProfileExtras } from "../../shared/profileExtras";
 import { BigField, BigFieldGroup, BigInput, Help, bigBoxCls } from "./bigForm";
@@ -80,4 +82,32 @@ export function HeardFromQuestion({ value, onChange }: { value: string; onChange
       <BigInput value={value} onChange={(e) => onChange(e.target.value)} placeholder="A friend's name, Instagram..." maxLength={120} autoComplete="off" />
     </BigField>
   );
+}
+
+/** One thing other players may see on your profile, with a switch. */
+export function ShowSwitch({ label, detail, on, onChange }: { label: string; detail?: ReactNode; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+      className="flex w-full items-center gap-3 rounded-2xl border border-line-strong bg-white px-4 py-3 text-left"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold text-navy">{label}</span>
+        {detail && <span className="block break-words text-sm text-help">{detail}</span>}
+      </span>
+      <span aria-hidden="true" className={cls("flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-colors", on ? "justify-end bg-royal" : "justify-start bg-line-strong")}>
+        <span className="size-6 rounded-full bg-white shadow-sm" />
+      </span>
+    </button>
+  );
+}
+
+/** "May 4, Taurus. Never the year." */
+export function birthdayDetail(dob: string): string {
+  const b = birthdayOf(dob);
+  return b ? `${birthdayText(b)}, ${b.sign}. Never the year.` : "The day and month, never the year.";
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addUp, isUpcoming, ordinal, pageCodeFrom, pageMeta, pageNames, pagePath, winPercent } from "../src/shared/playerPage";
+import { birthdayOf, birthdayText } from "../src/shared/birthday";
+import { addUp, isUpcoming, ordinal, pageCodeFrom, pageNames, pagePath, winPercent } from "../src/shared/playerPage";
 
 const code = "3f9c0a71b2de";
 
@@ -41,10 +42,21 @@ it("upcoming means open or on, and not one forgotten open last month", () => {
   for (const status of ["draft", "complete", "cancelled"]) expect(isUpcoming({ status, startsAt: at + day }, at)).toBe(false);
 });
 
-it("link preview carries the level and numbers", () => {
-  const stats = addUp([{ points: 41, games: 3, wins: 2, losses: 1, ties: 0 }]);
-  expect(pageMeta({ name: "Dana L.", level: 3, stats })).toEqual({ title: "Dana L. plays at BH Padel", description: "Intermediate. 41 points won, 3 games played, 67% wins." });
-  expect(pageMeta({ name: "Dana L.", level: null, stats: addUp([]) }).description).toBe("First game coming soon.");
+describe("birthday", () => {
+  it("is a day, a month and a star sign, never the year", () => {
+    expect(birthdayOf("1990-05-04")).toEqual({ month: 5, day: 4, sign: "Taurus" });
+    expect(birthdayText({ month: 5, day: 4 })).toBe("May 4");
+    for (const none of [null, "", "1990", "1990-13-04"]) expect(birthdayOf(none)).toBeNull();
+  });
+  it("signs turn on the right days, around the new year too", () => {
+    const at = (md: string) => birthdayOf(`2000-${md}`)?.sign;
+    expect(["01-01", "01-19", "01-20", "02-18", "02-19", "03-20", "03-21", "04-19", "04-20", "05-20", "05-21", "06-20", "06-21", "07-22", "07-23"].map(at)).toEqual([
+      "Capricorn", "Capricorn", "Aquarius", "Aquarius", "Pisces", "Pisces", "Aries", "Aries", "Taurus", "Taurus", "Gemini", "Gemini", "Cancer", "Cancer", "Leo",
+    ]);
+    expect(["08-22", "08-23", "09-22", "09-23", "10-22", "10-23", "11-21", "11-22", "12-21", "12-22", "12-31"].map(at)).toEqual([
+      "Leo", "Virgo", "Virgo", "Libra", "Libra", "Scorpio", "Scorpio", "Sagittarius", "Sagittarius", "Capricorn", "Capricorn",
+    ]);
+  });
 });
 
 it("ordinals", () => expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st", "111th"]));

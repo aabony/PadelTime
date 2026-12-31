@@ -123,6 +123,8 @@ export interface PlayerRow {
   phone: string | null;
   /** Address of their profile photo, for the night's players and admins (none for guests). */
   photo?: string | null;
+  /** Address of their profile (src/shared/playerPage.ts); none for guests. Only sent to someone signed in. */
+  page?: string | null;
 }
 
 export interface MatchRow {
@@ -348,7 +350,8 @@ export interface ResultsData {
   format: FormatKey;
   pointsPerMatch: number;
   courtLabels: string[];
-  players: { id: string; name: string }[];
+  /** `page`: address of their profile, only for someone signed in. */
+  players: { id: string; name: string; page?: string | null }[];
   rounds: RoundRow[];
   standings: StandingRow[];
   /** One row per team when the session keeps teams together. */
