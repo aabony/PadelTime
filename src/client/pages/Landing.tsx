@@ -3,7 +3,7 @@ import { authClient } from "../lib/auth";
 import { Button } from "../components/ui";
 import { LegalFooter } from "../components/LegalFooter";
 import { NewPartners } from "../components/NewPartners";
-import { Logo } from "../App";
+import { LogoOnBlue } from "../App";
 
 // The front door for someone who has never heard of us: who it's for, what a
 // night is like, one button. Organizer tools are links in the footer.
@@ -44,9 +44,7 @@ export function Landing() {
     <div className="min-h-dvh bg-canvas">
       <div className="bg-royal text-white">
         <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 pt-5">
-          <span className="rounded-full bg-white py-1.5 pl-2 pr-4">
-            <Logo to="/" />
-          </span>
+          <LogoOnBlue />
           <Link to="/login" className="px-2 py-2 font-bold text-white hover:underline">
             Sign in
           </Link>
