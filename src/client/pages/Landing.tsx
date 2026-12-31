@@ -5,7 +5,7 @@ import { LegalFooter } from "../components/LegalFooter";
 import { CourtRotation } from "../components/CourtRotation";
 import { BaruchHashem, BrokenHeart, CourtScene, MingleScene, Net, SignUpScene } from "../components/LandingArt";
 import { PlayerFigure } from "../components/PlayerArt";
-import { Logo } from "../App";
+import { LogoOnBlue } from "../App";
 
 // The front door for someone who has never heard of us: who it's for, what a
 // night is like, one button. Organizer tools are links in the footer.
@@ -67,8 +67,8 @@ export function Landing() {
       <main>
         <section className="relative overflow-hidden bg-royal text-white">
           <Net className="absolute inset-x-0 bottom-0 h-16 md:h-24" />
-          <header className={`${wrap} relative flex items-center justify-between pt-5 md:pt-7`}>
-            <Link to="/"><img src="/logo-preview.svg" alt="BH Padel" className="h-[25px] w-auto" /></Link>
+          <header className={`${wrap} relative flex items-center justify-between pt-3 md:pt-5`}>
+            <LogoOnBlue />
             <Link to="/login" className="-mr-2 rounded-full px-2 py-2 font-bold hover:underline">
               Sign in
             </Link>

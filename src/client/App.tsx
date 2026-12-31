@@ -35,6 +35,15 @@ export function Logo({ to = "/app" }: { to?: string }) {
   );
 }
 
+/** The logo in white and lime, straight on the brand blue: no white box around it. */
+export function LogoOnBlue({ to = "/" }: { to?: string }) {
+  return (
+    <Link to={to} className="flex min-h-11 shrink-0 items-center">
+      <img src="/logo-on-blue.svg" alt="BH Padel" width={474} height={63} className="h-[25px] w-auto" />
+    </Link>
+  );
+}
+
 function AppLayout() {
   const { data: session, isPending, isRefetching } = authClient.useSession();
   const location = useLocation();
