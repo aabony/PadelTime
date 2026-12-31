@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Logo } from "../App";
+import { Logo, LogoOnBlue } from "../App";
 import { ask } from "../components/Ask";
 import { Icon, Medal } from "../components/Icon";
 import { LevelBalls, PlayerFigure } from "../components/PlayerArt";
@@ -49,9 +49,7 @@ function PlayerScreen({ p }: { p: Page }) {
       <div className="overflow-hidden bg-royal px-5 pt-6 text-white">
         <div className="mx-auto max-w-lg">
           <div className="flex items-center justify-between gap-3">
-            <div className="inline-flex rounded-full bg-white px-3 py-1.5">
-              <Logo to={p.viewer === "signed-out" ? "/" : "/app"} />
-            </div>
+            <LogoOnBlue to={p.viewer === "signed-out" ? "/" : "/app"} />
             {you && (
               <Link to={`/profile?next=${encodeURIComponent(p.path)}`} className="inline-flex min-h-11 items-center gap-1.5 font-bold text-white">
                 <Icon name="edit" /> Edit

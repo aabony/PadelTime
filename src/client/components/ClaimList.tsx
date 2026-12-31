@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ClaimInfo } from "../../shared/claim";
-import { Logo } from "../App";
+import { LogoOnBlue } from "../App";
 import { ClaimBox } from "./ClaimBox";
 import { Icon } from "./Icon";
 import { ErrorNote, cls } from "./ui";
@@ -25,9 +25,7 @@ export function ClaimList({
     <div className="min-h-dvh bg-canvas pb-10">
       <div className="bg-royal px-5 pb-16 pt-7 text-white">
         <div className="mx-auto max-w-lg">
-          <div className="inline-flex rounded-full bg-white px-3 py-1.5">
-            <Logo to="/" />
-          </div>
+          <LogoOnBlue />
           <h1 className="mt-5 text-[40px] font-black leading-none tracking-tight">Claim your profile</h1>
           <p className="mt-2 text-[26px] font-black leading-tight tracking-tight text-lime">Count your points</p>
           <p className="mt-3 text-[17px]">We'll send you a code and find your profile. New? Sign up the same way.</p>
