@@ -16,7 +16,9 @@ export interface AuthedUser extends StoredProfile, ProfileExtras {
   phoneVerified: boolean;
   /** Address of their profile photo, or null. */
   photo: string | null;
-  /** May create and run tournaments (ADMIN_EMAILS or the is_admin column). */
+  /** May create nights and run their own. Always true for an admin. */
+  isOrganizer: boolean;
+  /** Runs every night and manages members (ADMIN_EMAILS or the is_admin column). */
   isAdmin: boolean;
   /** Profile questions they have been shown already (src/shared/activate.ts). */
   asked: ActivateQuestion[];

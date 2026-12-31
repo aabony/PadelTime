@@ -2,11 +2,12 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { matches, scoreAudit, sessionPlayers } from "../db/schema";
 import type { DB, SessionRow } from "../lib/detail";
-import { isGroupOrganizer, loadSession } from "../lib/detail";
+import { loadSession } from "../lib/detail";
 import { clearMatchResults, keepUpNext, writeMatchResults } from "../lib/engine";
 import { rounds } from "../db/schema";
 import { asInt, newId, now } from "../lib/util";
 import type { ApiCtx, AuthedUser } from "./context";
+import { canManage } from "./sessions";
 
 export const matchRoutes = new Hono<ApiCtx>();
 
@@ -30,9 +31,7 @@ async function loadMatchContext(
   const loaded = await loadSession(db, match.sessionId);
   if (!loaded) return null;
   const { session } = loaded;
-  // Admins run every tournament (the same rule as canManage in sessions.ts).
-  const isOrganizer =
-    u.isAdmin || session.createdBy === u.id || (await isGroupOrganizer(db, session.groupId, u.id));
+  const isOrganizer = await canManage(db, session, u);
   const [me] = await db
     .select()
     .from(sessionPlayers)

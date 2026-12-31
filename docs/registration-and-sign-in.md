@@ -1,5 +1,7 @@
 # Registration, sign-in and admin access
 
+> **Roles today** (`src/shared/roles.ts`): everyone starts as a **Player**. An admin can make them an **Organizer** (creates nights, runs their own, has their own Venmo/Zelle) or an **Admin** (runs every night, manages members and roles) from Members → Edit. Accounts in `ADMIN_EMAILS` are always admins. The rest of this page is the original plan.
+
 Status: proposal, November 2026. Part 1 describes what the app does today. Part 2 describes where we want it to go. Part 3 is the build plan and the decisions still open.
 
 Vocabulary: the code calls a padel night a **session** and a recurring group a **crew**. Andrew calls a session a **tournament**. This doc uses *session* when talking about the code and *tournament* when talking about the product.

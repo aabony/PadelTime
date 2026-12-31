@@ -31,8 +31,10 @@ export const sessionRoutes = new Hono<ApiCtx>();
 
 export async function canManage(db: DB, session: SessionRow, u: AuthedUser | null): Promise<boolean> {
   if (!u) return false;
-  // Admins run every tournament; crew organizers (hidden today) keep theirs.
-  return u.isAdmin || session.createdBy === u.id || (await isGroupOrganizer(db, session.groupId, u.id));
+  // Admins run every night; an organizer runs the ones they created. Someone who
+  // is no longer an organizer loses theirs too (an admin can still run them).
+  if (u.isAdmin) return true;
+  return u.isOrganizer && (session.createdBy === u.id || (await isGroupOrganizer(db, session.groupId, u.id)));
 }
 
 /** Fill freed confirmed spots from the waitlist, oldest joiners first, and tell them on WhatsApp and by email (in the background). */
@@ -81,7 +83,7 @@ sessionRoutes.get("/sessions/:id", async (c) => {
     !!asPlayer || (await isGroupMember(db, session.groupId, u.id)) || (await canManage(db, session, u));
   if (!allowed) return c.json({ error: "You don't have access to this session" }, 403);
 
-  const detail = await buildDetail(db, session, groupName, u.id, groupIsPersonal, u.isAdmin);
+  const detail = await buildDetail(db, session, groupName, u.id, groupIsPersonal, u.isAdmin, await canManage(db, session, u));
   return c.json({ ...detail, myPayment: await myPayment(db, session, detail.players.find((p) => p.id === detail.myPlayerId), timeZoneOf(c.env)) });
 });
 

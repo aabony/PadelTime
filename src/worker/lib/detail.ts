@@ -356,6 +356,8 @@ export async function buildDetail(
   viewerUserId: string | null,
   groupIsPersonal = false,
   viewerIsAdmin = false,
+  /** They run this night (canManage in routes/sessions.ts). */
+  viewerManages = false,
 ): Promise<SessionDetail> {
   const players = await loadPlayers(db, session.id);
   const tracks = await loadTracks(db, session.id);
@@ -374,7 +376,7 @@ export async function buildDetail(
       myRole = "player";
       myPlayerId = mine.id;
     }
-    if (viewerIsAdmin || session.createdBy === viewerUserId || (await isGroupOrganizer(db, session.groupId, viewerUserId))) {
+    if (viewerManages) {
       myRole = "organizer";
     }
   }
