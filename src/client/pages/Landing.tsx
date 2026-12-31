@@ -45,7 +45,7 @@ export function Landing() {
               Padel nights for young professionals in Miami
             </h1>
             <p className="mt-5 max-w-md text-lg leading-relaxed">
-              Get a good sweat in and meet new people every game. It's mostly singles, and couples are very welcome.
+              Get a good sweat in and meet new people every game.
             </p>
             <Link
               to="/register"
