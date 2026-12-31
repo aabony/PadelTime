@@ -263,7 +263,7 @@ export async function sendProfileReminders(
       })
       .returning({ id: waMessages.id });
     if (claimed.length === 0) return;
-    const result = await sendTemplate(env, p.to, "finish_profile", [p.first, p.missing], fetcher);
+    const result = await sendTemplate(env, p.to, "finish_profile_short", [p.first, p.missing], fetcher);
     await db
       .update(waMessages)
       .set({ status: result.ok ? "sent" : "failed", waId: result.ok ? result.waId : null, error: result.ok ? null : result.error, updatedAt: now() })
