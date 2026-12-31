@@ -1,8 +1,10 @@
 import { Link, Navigate } from "react-router-dom";
 import { authClient } from "../lib/auth";
-import { Button } from "../components/ui";
+import { GlassCourt } from "../components/GlassCourt";
 import { LegalFooter } from "../components/LegalFooter";
-import { NewPartners } from "../components/NewPartners";
+import { CourtRotation } from "../components/CourtRotation";
+import { BaruchHashem, BrokenHeart, CourtScene, MingleScene, Net, SignUpScene } from "../components/LandingArt";
+import { PlayerFigure } from "../components/PlayerArt";
 import { Logo } from "../App";
 
 // The front door for someone who has never heard of us: who it's for, what a
@@ -23,18 +25,38 @@ const behind = [
 
 const night = [
   {
+    Picture: SignUpScene,
     title: "Sign up",
     text: "Every night has its own link with the date, the place and the spots left. Open it, tap once, and you're in.",
   },
   {
+    Picture: CourtScene,
     title: "Meet and play with everyone",
     text: "Games are 6-8 minutes each, and you play with new players each match. Every game moves you closer to your competition bracket! Your phone shows your court and who you're playing with.",
   },
   {
+    Picture: MingleScene,
     title: "Mingle between games",
     text: "There are usually more players than spots on court, so you'll sit out a game here and there. That's when you get to know people.",
   },
 ];
+
+const wrap = "mx-auto w-full max-w-6xl px-5 sm:px-8";
+const heading = "text-balance text-[34px] font-black leading-[1.05] tracking-tight sm:text-5xl";
+
+/** The one thing this page asks for. Lime on blue, blue on everything else. */
+function Join({ lime, className = "" }: { lime?: boolean; className?: string }) {
+  return (
+    <Link
+      to="/register"
+      className={`flex w-full items-center justify-center rounded-full px-10 py-4 text-lg font-black transition-colors sm:inline-flex sm:w-auto ${
+        lime ? "bg-lime text-navy hover:bg-lime-dark focus-visible:outline-white" : "bg-royal text-white hover:bg-royal-dark focus-visible:outline-navy"
+      } focus-visible:outline-3 focus-visible:outline-offset-3 ${className}`}
+    >
+      Join BH Padel
+    </Link>
+  );
+}
 
 export function Landing() {
   const { data: session, isPending } = authClient.useSession();
@@ -42,110 +64,121 @@ export function Landing() {
 
   return (
     <div className="min-h-dvh bg-canvas">
-      <div className="bg-royal text-white">
-        <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 pt-5">
-          <span className="rounded-full bg-white py-1.5 pl-2 pr-4">
-            <Logo to="/" />
-          </span>
-          <Link to="/login" className="px-2 py-2 font-bold text-white hover:underline">
+      <header className="bg-white">
+        <div className={`${wrap} flex h-16 items-center justify-between`}>
+          <Logo to="/" />
+          <Link to="/login" className="-mr-2 px-2 py-2.5 font-bold text-navy hover:text-royal">
             Sign in
           </Link>
-        </header>
+        </div>
+      </header>
 
-        <div className="mx-auto grid w-full max-w-5xl items-center gap-12 px-5 pb-12 pt-10 md:grid-cols-[1.15fr_1fr] md:gap-16 md:pb-20 md:pt-16">
-          <div>
-            <h1 className="text-balance text-[42px] font-black leading-[1.05] tracking-tight sm:text-6xl">
-              Padel nights for young professionals in Miami
-            </h1>
-            <p className="mt-5 max-w-md text-lg leading-relaxed">
-              Get a good sweat in and meet new people every game.
-            </p>
-            <Link
-              to="/register"
-              className="mt-8 flex w-full items-center justify-center rounded-full bg-lime px-8 py-4 text-lg font-black text-navy transition-colors hover:bg-lime-dark sm:inline-flex sm:w-auto"
-            >
-              Join BH Padel
-            </Link>
-            <p className="mt-3 text-center sm:text-left">No password. We text you a code.</p>
+      <main>
+        <section className="relative overflow-hidden bg-royal text-white">
+          <Net className="absolute inset-x-0 bottom-0 h-16 md:h-24" />
+          <div className={`${wrap} relative grid md:min-h-[600px] md:grid-cols-[1.1fr_1fr] md:gap-6`}>
+            <div className="pt-10 md:self-center md:pb-36 md:pt-14">
+              <h1 className="text-[clamp(38px,11.4vw,44px)] font-black leading-[1.02] tracking-tight sm:text-6xl lg:text-[72px]">
+                Padel nights for&nbsp;young professionals in&nbsp;Miami
+              </h1>
+              <p className="mt-5 max-w-md text-balance text-lg leading-relaxed md:text-xl">Get a good sweat in and meet new people every game.</p>
+              <Join lime className="mt-7" />
+              <p className="mt-3 text-center sm:text-left">No password. We text you a code.</p>
+            </div>
+            <div className="-mx-1 mt-8 flex items-end justify-center self-end md:mx-0 md:-mr-6 lg:-mr-10 lg:justify-end md:mt-10">
+              <PlayerFigure gender="woman" className="w-[51%] md:w-[52%] lg:w-[60%] lg:shrink-0" />
+              <PlayerFigure gender="man" className="-ml-[3%] w-[54%] md:w-[56%] lg:w-[64%] lg:shrink-0" />
+            </div>
           </div>
-          <NewPartners />
-        </div>
-      </div>
+        </section>
 
-      <main className="mx-auto w-full max-w-5xl px-5 py-14 md:py-20">
-        <h2 className="text-3xl font-black tracking-tight text-navy">Why play with us</h2>
-        <ul className="mt-6 grid gap-x-10 gap-y-6 md:mt-8 md:grid-cols-2 md:gap-y-9">
-          {reasons.map((r) => (
-            <li key={r.title}>
-              <h3 className="text-balance text-2xl font-black leading-tight tracking-tight text-royal">{r.title}</h3>
-              <p className="mt-1.5 text-[17px] leading-relaxed text-ink">{r.text}</p>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-8 rounded-3xl bg-navy px-6 py-9 text-center md:mt-12 md:py-14">
-          <p className="text-balance text-[34px] font-black leading-[1.08] tracking-tight text-white sm:text-5xl">
-            Compete to win and <span className="text-lime">break hearts</span>
-          </p>
-          <Link
-            to="/register"
-            className="mt-6 inline-flex w-full max-w-xs items-center justify-center rounded-full bg-lime px-8 py-3.5 text-lg font-black text-navy transition-colors hover:bg-lime-dark"
-          >
-            Join BH Padel
-          </Link>
-        </div>
+        <section className={`${wrap} grid gap-12 py-16 md:grid-cols-[1fr_270px] md:gap-16 md:py-24 lg:gap-28`}>
+          <div className="flex flex-col">
+            <h2 className={`${heading} text-navy`}>Why play with us</h2>
+            <ul className="mt-8 flex grow flex-col justify-between gap-8 md:mt-10">
+              {reasons.map((r) => (
+                <li key={r.title}>
+                  <h3 className="text-balance text-[28px] font-black leading-[1.1] tracking-tight text-royal lg:text-[42px]">{r.title}</h3>
+                  <p className="mt-2 max-w-[34em] text-pretty text-lg leading-relaxed text-ink">{r.text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <CourtRotation className="mx-auto w-full max-w-[270px] md:max-w-none" />
+        </section>
 
-        <h2 className="mt-14 text-3xl font-black md:mt-20 tracking-tight text-navy">How it works</h2>
-        <div className="mt-6 grid gap-7 md:grid-cols-3 md:gap-10">
-          {night.map((s) => (
-            <div key={s.title} className="border-t-2 border-royal pt-4">
-              <h3 className="text-xl font-black text-navy">{s.title}</h3>
-              <p className="mt-1.5 text-[17px] leading-relaxed text-ink">{s.text}</p>
+        <section className="overflow-hidden bg-lime text-navy">
+          <div className={`${wrap} grid items-center gap-8 py-14 md:grid-cols-[1.5fr_1fr] md:gap-12 md:py-20`}>
+            <div>
+              <h2 className="text-balance text-[52px] font-black leading-[0.98] tracking-tighter sm:text-7xl lg:text-[92px]">
+                Compete to win and break hearts
+              </h2>
+              <Join className="mt-8 hidden md:inline-flex" />
             </div>
-          ))}
-        </div>
+            <BrokenHeart className="mx-auto w-full max-w-[250px] md:max-w-none" />
+            <Join className="md:hidden" />
+          </div>
+        </section>
 
-        <h2 className="mt-14 text-3xl font-black tracking-tight text-navy md:mt-20">What BH Padel does</h2>
-        <div className="mt-6 divide-y divide-line rounded-3xl border border-line bg-white px-6 sm:px-8">
-          {behind.map((b) => (
-            <div key={b.title} className="py-5 md:grid md:grid-cols-[1fr_1.6fr] md:gap-10 md:py-6">
-              <h3 className="text-xl font-black text-navy">{b.title}</h3>
-              <p className="mt-1 text-[17px] leading-relaxed text-ink md:mt-0">{b.text}</p>
-            </div>
-          ))}
-        </div>
+        <section className="bg-white">
+          <div className={`${wrap} py-16 md:py-24`}>
+            <h2 className={`${heading} text-navy`}>How it works</h2>
+            <ol className="mt-8 grid gap-12 md:mt-10 md:grid-cols-3 md:gap-8 lg:gap-10">
+              {night.map(({ Picture, title, text }) => (
+                <li key={title}>
+                  <Picture />
+                  <h3 className="mt-5 text-2xl font-black leading-tight tracking-tight text-navy">{title}</h3>
+                  <p className="mt-2 text-pretty text-[17px] leading-relaxed text-ink">{text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
 
-        <div className="mt-14 grid gap-4 md:mt-20 md:grid-cols-2">
-          <div className="rounded-3xl bg-lime p-6 text-navy sm:p-8">
-            <h2 className="text-2xl font-black tracking-tight">Never played padel?</h2>
-            <p className="mt-2 text-[17px] leading-relaxed">
+        <section className="bg-navy text-white">
+          <div className={`${wrap} py-16 md:py-24`}>
+            <h2 className={heading}>What BH Padel does</h2>
+            <ul className="mt-8 grid gap-9 md:mt-10 md:grid-cols-3 md:gap-8 lg:gap-10">
+              {behind.map((b) => (
+                <li key={b.title}>
+                  <h3 className="text-2xl font-black leading-tight tracking-tight text-lime">{b.title}</h3>
+                  <p className="mt-2 text-pretty text-[17px] leading-relaxed">{b.text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className={`${wrap} grid gap-14 py-16 md:grid-cols-2 md:gap-16 md:py-24 lg:gap-28`}>
+          <div>
+            <h2 className={`${heading} text-navy`}>Never played padel?</h2>
+            <GlassCourt className="mt-6 h-24 w-auto" />
+            <p className="mt-5 text-pretty text-lg leading-relaxed text-ink">
               BH Padel is beginner friendly, and novices are always welcome and encouraged. Want a head start? Take a lesson or two first. And
               if you already play tennis at NTRP 2.5 or higher, you'll be fine.
             </p>
           </div>
-          <div className="rounded-3xl border border-line bg-white p-6 sm:p-8">
-            <h2 className="text-2xl font-black tracking-tight text-navy">Why "BH"?</h2>
-            <p className="mt-2 text-[17px] leading-relaxed text-ink">
-              <b className="font-bold text-navy">Baruch Hashem</b> (
-              <bdi lang="he" dir="rtl" className="whitespace-nowrap">
-                ברוך השם
-              </bdi>
-              ) is Hebrew for "blessed is the Name". It's how we say "thank G*d": for the game, for the good company, and for whoever you
-              end up meeting.
+          <div>
+            <h2 className={`${heading} text-navy`}>Why "BH"?</h2>
+            <div className="mt-6 flex h-24 items-center">
+              <BaruchHashem className="w-full max-w-[340px] text-royal" />
+            </div>
+            <p className="mt-5 text-pretty text-lg leading-relaxed text-ink">
+              <b className="font-bold text-navy">Baruch Hashem</b> is Hebrew for "blessed is the Name". It's how we say "thank G*d": for the
+              game, for the good company, and for whoever you end up meeting.
             </p>
           </div>
-        </div>
+        </section>
 
-        <div className="mt-14 text-center md:mt-20">
-          <h2 className="text-balance text-3xl font-black tracking-tight text-navy">Come play with us</h2>
-          <Link to="/register" className="mx-auto mt-5 block sm:max-w-xs">
-            <Button size="lg" className="w-full">
-              Join BH Padel
-            </Button>
-          </Link>
-        </div>
+        <section className="bg-royal text-white">
+          <div className={`${wrap} flex flex-col gap-7 py-14 md:flex-row md:items-center md:justify-between md:py-20`}>
+            <h2 className="text-balance text-[44px] font-black leading-none tracking-tight sm:text-6xl">Come play with us</h2>
+            <Join lime className="shrink-0" />
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t border-line px-5 py-7 text-center text-sm text-muted">
+      <footer className="px-5 py-7 text-center text-sm text-muted">
         <p className="flex flex-wrap justify-center gap-x-5 gap-y-1 font-semibold">
           <span>For organizers:</span>
           <Link to="/plan" className="hover:text-royal">
