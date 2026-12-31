@@ -5,7 +5,7 @@ import { Button, Card } from "../components/ui";
 import { NightStrip, inviteCode } from "../components/NightStrip";
 import { SignInSteps } from "../components/SignInSteps";
 import { activateSteps, isNewcomer } from "../../shared/activate";
-import { Logo } from "../App";
+import { LogoOnBlue } from "../App";
 import { safeNext } from "./ProfilePage";
 
 // Passwordless sign-in (SignInSteps): a phone number or an email, then a 6-digit code.
@@ -47,13 +47,16 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const forNight = inviteCode(next) != null;
   return (
     <div className="min-h-dvh bg-canvas">
-      <NightStrip next={next} />
-      <div className="mx-auto w-full max-w-sm px-5 pb-10 pt-8">
-        {!forNight && (
-          <div className="mb-10 flex">
-            <Logo to="/" />
+      {forNight ? (
+        <NightStrip next={next} />
+      ) : (
+        <header className="bg-royal py-4">
+          <div className="mx-auto flex w-full max-w-sm px-5">
+            <LogoOnBlue />
           </div>
-        )}
+        </header>
+      )}
+      <div className="mx-auto w-full max-w-sm px-5 pb-10 pt-8">
         {notAdmin === null ? (
           <SignInSteps
             onSignedIn={signedIn}
