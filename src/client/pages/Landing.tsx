@@ -64,20 +64,17 @@ export function Landing() {
 
   return (
     <div className="min-h-dvh bg-canvas">
-      <header className="bg-white">
-        <div className={`${wrap} flex h-16 items-center justify-between`}>
-          <Logo to="/" />
-          <Link to="/login" className="-mr-2 px-2 py-2.5 font-bold text-navy hover:text-royal">
-            Sign in
-          </Link>
-        </div>
-      </header>
-
       <main>
         <section className="relative overflow-hidden bg-royal text-white">
           <Net className="absolute inset-x-0 bottom-0 h-16 md:h-24" />
+          <header className={`${wrap} relative flex items-center justify-between pt-5 md:pt-7`}>
+            <Link to="/"><img src="/logo-preview.svg" alt="BH Padel" className="h-[25px] w-auto" /></Link>
+            <Link to="/login" className="-mr-2 rounded-full px-2 py-2 font-bold hover:underline">
+              Sign in
+            </Link>
+          </header>
           <div className={`${wrap} relative grid md:min-h-[600px] md:grid-cols-[1.1fr_1fr] md:gap-6`}>
-            <div className="pt-10 md:self-center md:pb-36 md:pt-14">
+            <div className="pt-9 md:self-center md:pb-36 md:pt-12">
               <h1 className="text-[clamp(38px,11.4vw,44px)] font-black leading-[1.02] tracking-tight sm:text-6xl lg:text-[72px]">
                 Padel nights for&nbsp;young professionals in&nbsp;Miami
               </h1>
