@@ -44,7 +44,7 @@ export function Landing() {
     <div className="min-h-dvh bg-canvas">
       <div className="bg-royal text-white">
         <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 pt-5">
-          <span className="rounded-full bg-white px-4 py-1.5">
+          <span className="rounded-full bg-white py-1.5 pl-2 pr-4">
             <Logo to="/" />
           </span>
           <Link to="/login" className="px-2 py-2 font-bold text-white hover:underline">
