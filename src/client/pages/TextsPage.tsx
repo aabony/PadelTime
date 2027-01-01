@@ -6,6 +6,7 @@ import { LegalFooter } from "../components/LegalFooter";
 import { Button, ErrorNote, PageSpinner } from "../components/ui";
 import type { NotifyChoice } from "../../shared/gameTexts";
 import { wantsNews } from "../../shared/gameTexts";
+import { realEmail } from "../../shared/phone";
 import { Api, useLoad } from "../lib/api";
 import { authClient } from "../lib/auth";
 
@@ -52,6 +53,7 @@ function MySwitch() {
   const { data, error, loading } = useLoad(() => Api.profile(), []);
   const [picked, setPicked] = useState<NotifyChoice | null>(null);
   const [saving, setSaving] = useState(false);
+  const [resent, setResent] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   if (loading) return <PageSpinner />;
   if (error || !data) return <ErrorNote message={error ?? "Couldn't load your profile"} />;
@@ -71,13 +73,28 @@ function MySwitch() {
       setSaving(false);
     }
   };
+  /** They picked Email and still have to tap the link we sent. */
+  const waiting = choice.gameEmail === true && !data.user.gameEmailConfirmed && realEmail(data.user.email) !== "";
+  const resend = () =>
+    Api.resendGameEmail().then(
+      () => setResent("Sent."),
+      (e: Error) => setResent(e.message),
+    );
   return (
     <>
-      <GameNotify showAll value={choice} onChange={(v) => void save(v)} />
+      <GameNotify showAll value={choice} email={{ address: realEmail(data.user.email), confirmed: data.user.gameEmailConfirmed }} onChange={(v) => void save(v)} />
       <ErrorNote message={problem} />
       {wantsNews(choice) && !saving && (
         <p className="mt-4 font-bold text-mint-dark" role="status">
-          Saved. You're on the list.{choice.gameTexts && " If you ever replied STOP to us, text START to that number too."}
+          {waiting ? "Saved." : "Saved. You're on the list."}{choice.gameTexts && " If you ever replied STOP to us, text START to that number too."}
+        </p>
+      )}
+      {waiting && !saving && (
+        <p className="mt-2 text-[15px] text-help">
+          {resent ?? "No email after a minute? Check your spam."}{" "}
+          <button type="button" className="font-bold text-royal" onClick={() => void resend()}>
+            Send it again
+          </button>
         </p>
       )}
       {choice.gameTexts && !data.user.phoneVerified && (

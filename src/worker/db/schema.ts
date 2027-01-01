@@ -47,6 +47,11 @@ export const user = sqliteTable("user", {
   gameWhatsappAt: integer("game_whatsapp_at"),
   gameEmail: integer("game_email", { mode: "boolean" }),
   gameEmailAt: integer("game_email_at"),
+  /** The address they confirmed for those emails by tapping the link (lib/emailOptIn.ts), and when. */
+  gameEmailFor: text("game_email_for"),
+  gameEmailConfirmedAt: integer("game_email_confirmed_at"),
+  /** When the last confirmation link went out. */
+  gameEmailSentAt: integer("game_email_sent_at"),
   /** Their photo is on the public version of their profile too. Null: never said so, so it isn't. */
   publicPhoto: integer("public_photo", { mode: "boolean" }),
   /** Comma-separated profile questions already shown (src/shared/activate.ts). */

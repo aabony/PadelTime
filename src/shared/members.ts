@@ -32,6 +32,8 @@ export interface MemberRow extends StoredProfile, Omit<ProfileExtras, "showBirth
   email: string;
   /** Address of their profile photo, or null. */
   photo: string | null;
+  /** They tapped the link emailed to the address they have now, so emails about new games may go there. */
+  gameEmailConfirmed: boolean;
   isOrganizer: boolean;
   isAdmin: boolean;
   /** Why their role can't be changed from the list, or null when it can. */

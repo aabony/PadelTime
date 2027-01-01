@@ -39,6 +39,9 @@ export const button = (label: string, href: string): string =>
 <td align="center" bgcolor="${COLOR.royal}" style="background-color:${COLOR.royal};border-radius:14px"><a href="${escapeHtml(href)}" style="display:block;padding:15px;font-family:${FONT};font-size:16px;line-height:22px;font-weight:700;color:#ffffff;text-decoration:none">${escapeHtml(label)}</a></td>
 </tr></table>`;
 
+/** Everything inside is centered: for a short email with one thing to do. */
+export const centered = (html: string): string => `<div style="text-align:center">${html}</div>`;
+
 export interface EmailPage {
   /** The app's public address, for the header picture and links. */
   appUrl: string;
@@ -47,11 +50,13 @@ export interface EmailPage {
   preview: string;
   /** Built from the pieces above, which escape their text. */
   body: string;
+  /** A tall picture with the logo in it (public/), instead of the usual header. Height at 520 wide. */
+  picture?: { file: string; height: number };
   /** Why this person got the email. */
   reason: string;
 }
 
-export function emailPage({ appUrl, title, preview, body, reason }: EmailPage): string {
+export function emailPage({ appUrl, title, preview, body, picture, reason }: EmailPage): string {
   const base = escapeHtml(appUrl.replace(/\/+$/, ""));
   return `<!doctype html>
 <html lang="en">
@@ -66,7 +71,7 @@ export function emailPage({ appUrl, title, preview, body, reason }: EmailPage): 
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${escapeHtml(preview)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLOR.canvas}" style="background-color:${COLOR.canvas}"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="520" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:520px">
-<tr><td bgcolor="${COLOR.royal}" style="background-color:${COLOR.royal};border-radius:20px 20px 0 0;overflow:hidden"><a href="${base}" style="text-decoration:none"><img src="${base}/email-header.png" width="520" alt="BH Padel" style="display:block;width:100%;height:auto;border:0;border-radius:20px 20px 0 0;font-family:${FONT};font-size:28px;line-height:80px;font-weight:800;text-align:center;color:#ffffff"></a></td></tr>
+<tr><td bgcolor="${COLOR.royal}" style="background-color:${COLOR.royal};border-radius:20px 20px 0 0;overflow:hidden"><a href="${base}" style="text-decoration:none"><img src="${base}/${picture?.file ?? "email-header.png"}" width="520" alt="BH Padel" style="display:block;width:100%;height:auto;border:0;border-radius:20px 20px 0 0;font-family:${FONT};font-size:28px;line-height:${picture ? 120 : 80}px;font-weight:800;text-align:center;color:#ffffff"></a></td></tr>
 <tr><td bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid ${COLOR.line};border-top:0;border-radius:0 0 20px 20px;padding:32px 28px">
 ${body}
 </td></tr>

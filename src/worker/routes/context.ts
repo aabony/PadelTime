@@ -14,6 +14,8 @@ export interface AuthedUser extends StoredProfile, ProfileExtras {
   /** They typed in a code sent to it. */
   emailVerified: boolean;
   phoneVerified: boolean;
+  /** They tapped the link emailed to the address they have now, so emails about new games may go there. */
+  gameEmailConfirmed: boolean;
   /** Address of their profile photo, or null. */
   photo: string | null;
   /** May create nights and run their own. Always true for an admin. */

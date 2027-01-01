@@ -24,7 +24,10 @@ export type NotifyChoice = Record<NotifyKey, boolean | null>;
 
 export const wantsNews = (c: NotifyChoice): boolean => NOTIFY_WAYS.some((w) => c[w.key]);
 /** "WhatsApp, SMS", or "" for nobody's choice. */
-export const notifyLabel = (c: NotifyChoice): string => NOTIFY_WAYS.filter((w) => c[w.key]).map((w) => w.label).join(", ");
+export const notifyLabel = (c: NotifyChoice & { gameEmailConfirmed: boolean }): string =>
+  NOTIFY_WAYS.filter((w) => c[w.key])
+    .map((w) => (w.key === "gameEmail" && !c.gameEmailConfirmed ? "Email (not confirmed)" : w.label))
+    .join(", ");
 
 export const TEXTS_CONSENT =
   "I agree to get automated marketing texts from BH Padel about new games, usually 1 or 2 a week. Agreeing isn't required to play or buy anything. Message and data rates may apply. Reply STOP to stop, HELP for help.";
@@ -95,7 +98,7 @@ export interface AnnounceSummary {
   text: string;
   /** How many get it if it's sent now. */
   count: number;
-  /** Accounts that want news by each way, and all of them. */
+  /** Accounts that want news by each way (email: confirmed addresses only), and all of them. */
   wants: Record<NotifyKey, number>;
   members: number;
   sent: number;

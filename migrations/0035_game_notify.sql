@@ -6,3 +6,10 @@ ALTER TABLE `user` ADD COLUMN `game_whatsapp_at` integer;
 ALTER TABLE `user` ADD COLUMN `game_email` integer;
 --> statement-breakpoint
 ALTER TABLE `user` ADD COLUMN `game_email_at` integer;
+--> statement-breakpoint
+-- Double opt-in for the emails: the address they confirmed, when, and when the last link went out.
+ALTER TABLE `user` ADD COLUMN `game_email_for` text;
+--> statement-breakpoint
+ALTER TABLE `user` ADD COLUMN `game_email_confirmed_at` integer;
+--> statement-breakpoint
+ALTER TABLE `user` ADD COLUMN `game_email_sent_at` integer;

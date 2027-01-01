@@ -1,8 +1,10 @@
 import { and, desc, eq, gte, inArray, notInArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { parseCourtLabels } from "../../shared/courts";
 import { FORGOTTEN_AFTER_MS } from "../../shared/homeNights";
 import { getFormat } from "../../shared/formats/registry";
+import { confirmOptIn, sendOptIn } from "../lib/emailOptIn";
 import { teamTable } from "../lib/finals";
 import { normalizeTeamFinals } from "../../shared/teamNight";
 import { minGamesToRank, pointsPerGame } from "../../shared/standings";
@@ -21,6 +23,7 @@ import { pagePathFor } from "../lib/playerPage";
 import { isGroupOrganizer, loadPlayersFor, loadTracksFor } from "../lib/detail";
 import { PHONE_TAKEN, phoneTakenByAnother } from "../lib/phoneOwner";
 import { asInt, inviteCode, newId, now, trimmed } from "../lib/util";
+import { inBackground } from "./context";
 import type { ApiCtx, AuthedUser } from "./context";
 
 export const groupRoutes = new Hono<ApiCtx>();
@@ -231,6 +234,7 @@ function toUserInfo(u: AuthedUser): UserInfo {
     email: u.email,
     emailVerified: u.emailVerified,
     phoneVerified: u.phoneVerified,
+    gameEmailConfirmed: u.gameEmailConfirmed,
     photo: u.photo,
     isOrganizer: u.isOrganizer,
     isAdmin: u.isAdmin,
@@ -266,6 +270,26 @@ const consentStamp = (u: AuthedUser, extras: Partial<ProfileExtras>) => {
   };
 };
 
+/** They just picked Email for new games: it counts once they tap the link we send. */
+function askToConfirm(c: Context<ApiCtx>, extras: Partial<ProfileExtras>): void {
+  const u = c.get("user")!;
+  if (extras.gameEmail && !u.gameEmail && !u.gameEmailConfirmed) inBackground(c, sendOptIn(c.env, c.get("db"), u));
+}
+
+groupRoutes.post("/me/game-email", async (c) => {
+  const u = c.get("user");
+  if (!u) return c.json({ error: "Sign in required" }, 401);
+  if (!u.gameEmail || u.gameEmailConfirmed) return c.json({ error: "There's nothing to confirm" }, 400);
+  return (await sendOptIn(c.env, c.get("db"), u)) ? c.json({ ok: true }) : c.json({ error: "We couldn't send it. Wait a minute and try again." }, 429);
+});
+
+/** The link in that email. No sign-in: whoever has it can open that inbox. */
+groupRoutes.post("/game-email/confirm", async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { token?: unknown };
+  const ok = typeof body.token === "string" && (await confirmOptIn(c.env, c.get("db"), body.token));
+  return ok ? c.json({ ok: true }) : c.json({ error: "This link has expired" }, 400);
+});
+
 // The player profile: everything we ask once at registration. Validation is
 // shared with the form (src/shared/profile.ts). `name` is kept as "First Last"
 // so standings, rosters and guest-claiming keep working unchanged.
@@ -300,6 +324,7 @@ groupRoutes.put("/me/profile", async (c) => {
     })
     .where(eq(user.id, u.id));
   await pagePathFor(db, u.id); // their name now leads to their profile
+  askToConfirm(c, more.extras);
   return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, phoneVerified: u.phoneVerified && !phoneChanged, name: displayName(p) }) });
 });
 
@@ -327,6 +352,7 @@ groupRoutes.patch("/me/profile", async (c) => {
     .set({ ...p, ...more.extras, ...consentStamp(u, more.extras), ...(phoneChanged ? { phoneVerified: false } : {}), name, profileAsked: asked, updatedAt: new Date() })
     .where(eq(user.id, u.id));
   await pagePathFor(db, u.id); // their name now leads to their profile
+  askToConfirm(c, more.extras);
   return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, phoneVerified: u.phoneVerified && !phoneChanged, name, asked: parseAsked(asked) }) });
 });
 

@@ -21,8 +21,9 @@ describe("who gets a text about a new game", () => {
 });
 
 it("lists the ways someone picked", () => {
-  expect(notifyLabel({ gameWhatsapp: true, gameTexts: null, gameEmail: true })).toBe("WhatsApp, Email");
-  expect(notifyLabel({ gameWhatsapp: null, gameTexts: false, gameEmail: null })).toBe("");
+  expect(notifyLabel({ gameWhatsapp: true, gameTexts: null, gameEmail: true, gameEmailConfirmed: true })).toBe("WhatsApp, Email");
+  expect(notifyLabel({ gameWhatsapp: null, gameTexts: true, gameEmail: true, gameEmailConfirmed: false })).toBe("SMS, Email (not confirmed)");
+  expect(notifyLabel({ gameWhatsapp: null, gameTexts: false, gameEmail: null, gameEmailConfirmed: false })).toBe("");
 });
 
 describe("the text", () => {

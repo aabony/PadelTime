@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { activateSteps, contactToConfirm, isRequired } from "../../shared/activate";
 import type { ActivateQuestion, ActivateStep, ActivateStepId } from "../../shared/activate";
+import { realEmail } from "../../shared/phone";
 import { wantsNews } from "../../shared/gameTexts";
 import type { Gender } from "../../shared/genders";
 import { namesFromLegacy, profileStage } from "../../shared/profile";
@@ -178,7 +179,7 @@ export function ActivateDialog({
             </BigFieldGroup>
           )}
           {has("tennis") && <TennisQuestion value={form} onChange={set} />}
-          {has("texts") && <GameNotify value={form} onChange={({ gameWhatsapp, gameTexts, gameEmail }) => set({ gameWhatsapp: gameWhatsapp === true, gameTexts: gameTexts === true, gameEmail: gameEmail === true })} />}
+          {has("texts") && <GameNotify value={form} email={{ address: realEmail(user.email), confirmed: user.gameEmailConfirmed }} onChange={({ gameWhatsapp, gameTexts, gameEmail }) => set({ gameWhatsapp: gameWhatsapp === true, gameTexts: gameTexts === true, gameEmail: gameEmail === true })} />}
         </div>
         {/* Always in reach, however long the step is. */}
         <div className="sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-4 -mb-[max(1.25rem,env(safe-area-inset-bottom))] mt-6 space-y-2 bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">

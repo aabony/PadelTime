@@ -14,7 +14,7 @@ import { GameNotify, HeardFromQuestion, InstagramQuestion, DOB_HINT, ShowSwitch,
 import { LevelToggle } from "../components/LevelSelect";
 import { Logo } from "../App";
 import { contactToConfirm } from "../../shared/activate";
-import { formatPhone, isPhoneAccountEmail } from "../../shared/phone";
+import { formatPhone, isPhoneAccountEmail, realEmail } from "../../shared/phone";
 import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, listWords, missingProfileFields, namesFromLegacy, profileStage, validateProfile } from "../../shared/profile";
 import type { ProfileStage } from "../../shared/profile";
 import type { Gender } from "../../shared/genders";
@@ -229,7 +229,7 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
               <ShowSwitch label="Show my Instagram on my profile" detail="For signed-in players only." on={extras.showInstagram} onChange={(showInstagram) => setExtra({ showInstagram })} />
             )}
             <HeardFromQuestion value={extras.heardFrom} onChange={(heardFrom) => setExtra({ heardFrom })} />
-            <GameNotify value={extras} onChange={({ gameWhatsapp, gameTexts, gameEmail }) => setExtra({ gameWhatsapp: gameWhatsapp === true, gameTexts: gameTexts === true, gameEmail: gameEmail === true })} />
+            <GameNotify value={extras} email={{ address: realEmail(user.email), confirmed: user.gameEmailConfirmed }} onChange={({ gameWhatsapp, gameTexts, gameEmail }) => setExtra({ gameWhatsapp: gameWhatsapp === true, gameTexts: gameTexts === true, gameEmail: gameEmail === true })} />
           </>
         )}
         {!firstTime && (

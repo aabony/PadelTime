@@ -104,6 +104,9 @@ export const COLUMNS: Column[] = [
   { migration: "0035_game_notify.sql", table: "user", column: "game_whatsapp_at", type: "integer" },
   { migration: "0035_game_notify.sql", table: "user", column: "game_email", type: "integer" },
   { migration: "0035_game_notify.sql", table: "user", column: "game_email_at", type: "integer" },
+  { migration: "0035_game_notify.sql", table: "user", column: "game_email_for", type: "text" },
+  { migration: "0035_game_notify.sql", table: "user", column: "game_email_confirmed_at", type: "integer" },
+  { migration: "0035_game_notify.sql", table: "user", column: "game_email_sent_at", type: "integer" },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */
