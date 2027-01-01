@@ -50,6 +50,7 @@ export function TermsPage() {
       <ul>
         <li>Give your real name and a phone number and email you control. You're responsible for what happens under your account.</li>
         <li>You must be at least 13 to use {P}. Players under 18 need a parent or guardian's permission.</li>
+        <li>We ask for your date of birth so we know whether you're an adult. You need to give your real one to finish your profile.</li>
         <li>We may suspend or remove accounts that misuse the app, harass other players or break these terms.</li>
       </ul>
 
@@ -127,6 +128,7 @@ export function PrivacyPage() {
       <H>How we use it</H>
       <ul>
         <li>To sign you in and keep your account secure.</li>
+        <li>To know whether you're an adult: that's why we ask you to confirm your date of birth. You need to give it to finish your profile.</li>
         <li>To run game nights: spots, waitlists, balanced pairings by level and gender, scores and standings.</li>
         <li>To send you sign-in codes, game reminders, sign-up confirmations, waitlist updates, and payment reminders and confirmations by text, WhatsApp or email.</li>
         <li>To fix problems and improve the app.</li>
