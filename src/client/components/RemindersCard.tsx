@@ -290,13 +290,14 @@ export function WhatsAppName() {
     <Card className="space-y-2 p-4">
       <p className="font-bold text-navy">WhatsApp still shows your name as {data.name}</p>
       <p className="text-sm text-muted">
-        Once Meta has approved {data.wanted}, enter the number's 6-digit PIN to switch it over. If you don't remember the PIN, set a new one in WhatsApp Manager first: Phone numbers, the gear, Two-step verification.
+        Once Meta has approved {data.wanted}, pick any 6 digits and tap the button to switch it over. They become the number's new PIN, so keep them somewhere safe.
       </p>
       {done ? (
         <p className="text-sm font-semibold text-ink">Meta accepted it. The new name can take a little while to show, so check back later.</p>
       ) : (
         <PinForm
           label="Apply the new name"
+          newPin
           onDone={() => {
             setDone(true);
             reload();
@@ -307,7 +308,7 @@ export function WhatsAppName() {
   );
 }
 
-function PinForm({ label, onDone }: { label: string; onDone: () => void }) {
+function PinForm({ label, newPin = false, onDone }: { label: string; newPin?: boolean; onDone: () => void }) {
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -331,7 +332,7 @@ function PinForm({ label, onDone }: { label: string; onDone: () => void }) {
             setBusy(true);
             setError(null);
             try {
-              await Api.registerWhatsApp(pin);
+              await Api.registerWhatsApp(pin, newPin);
               setPin("");
               onDone();
             } catch (e) {

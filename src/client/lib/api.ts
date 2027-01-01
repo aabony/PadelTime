@@ -134,7 +134,8 @@ export const Api = {
   deleteNightPhoto: (id: string, photoId: string) => req<{ ok: true }>(`/sessions/${id}/photos/${photoId}`, { method: "DELETE" }),
   /** Admins: the name WhatsApp shows for the business number, and the one it should show. */
   whatsAppName: () => req<{ name: string | null; wanted: string }>("/whatsapp/name"),
-  registerWhatsApp: (pin: string) => req<{ ok: true }>("/whatsapp/register", post({ pin })),
+  /** With newPin, the number's PIN becomes this one if it had another. */
+  registerWhatsApp: (pin: string, newPin = false) => req<{ ok: true }>("/whatsapp/register", post({ pin, newPin }), 120_000),
   /** The nights this person runs that can still get a reminder. */
   reminderNights: () => req<{ nights: { id: string; name: string; startsAt: number | null }[] }>("/reminders"),
   reminders: (id: string) => req<RemindersSummary>(`/sessions/${id}/reminders`),

@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { applyStatuses, numberName, registerNumber, statusUpdates, validSignature } from "../lib/whatsapp";
+import { applyStatuses, numberName, registerNumber, registerWithNewPin, statusUpdates, validSignature } from "../lib/whatsapp";
 import type { ApiCtx } from "./context";
 
 export const whatsappRoutes = new Hono<ApiCtx>();
@@ -50,9 +50,9 @@ whatsappRoutes.post("/whatsapp/register", async (c) => {
   const u = c.get("user");
   if (!u) return c.json({ error: "Sign in required" }, 401);
   if (!u.isAdmin) return c.json({ error: "Admins only" }, 403);
-  const body = (await c.req.json().catch(() => ({}))) as { pin?: unknown };
+  const body = (await c.req.json().catch(() => ({}))) as { pin?: unknown; newPin?: unknown };
   const pin = typeof body.pin === "string" ? body.pin.trim() : "";
-  const r = await registerNumber(c.env, pin);
+  const r = await (body.newPin === true ? registerWithNewPin : registerNumber)(c.env, pin);
   if (!r.ok) return c.json({ error: `Meta said ${r.error}` }, 400);
   return c.json({ ok: true });
 });

@@ -136,6 +136,31 @@ export async function registerNumber(env: Env, pin: string, fetcher: typeof fetc
   }
 }
 
+/**
+ * Register the number again with a PIN the admin picks. When the number already has another
+ * PIN (133005), that one is replaced first: Meta's API doesn't ask for the old one.
+ */
+export async function registerWithNewPin(env: Env, pin: string, fetcher: typeof fetch = fetch): Promise<{ ok: true } | { ok: false; error: string }> {
+  const first = await registerNumber(env, pin, fetcher);
+  if (first.ok || !first.error.startsWith("133005")) return first;
+  try {
+    const res = await fetcher(`https://graph.facebook.com/${GRAPH_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ pin }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const data = (await res.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string; code?: number; error_data?: { details?: string } } };
+    if (!res.ok || data.success === false) {
+      const e = data.error;
+      return { ok: false, error: `no to the new PIN. ${e ? `${e.code ?? res.status}: ${e.error_data?.details || e.message || "error"}` : `HTTP ${res.status}`}` };
+    }
+  } catch (e) {
+    return { ok: false, error: String((e as Error)?.message ?? e) };
+  }
+  return registerNumber(env, pin, fetcher);
+}
+
 /** The name WhatsApp shows for the business number, or null when Meta doesn't say. */
 export async function numberName(env: Env, fetcher: typeof fetch = fetch): Promise<string | null> {
   if (!whatsappConfigured(env)) return null;

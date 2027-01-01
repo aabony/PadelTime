@@ -13,7 +13,7 @@ import {
   whenText,
   type WaCandidate,
 } from "../src/shared/whatsapp";
-import { autoReminderTimes, autoRemindHours, numberName, registerNumber, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
+import { autoReminderTimes, autoRemindHours, numberName, registerNumber, registerWithNewPin, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
 import type { Env } from "../src/worker/env";
 
 const env = { WHATSAPP_TOKEN: "tok", WHATSAPP_PHONE_NUMBER_ID: "123" } as Env;
@@ -183,6 +183,34 @@ describe("connecting the number", () => {
     expect((await registerNumber(env, "12ab")).ok).toBe(false);
     const fetcher = (async () => new Response(JSON.stringify({ error: { code: 133005, message: "Two step verification PIN Mismatch" } }), { status: 400 })) as unknown as typeof fetch;
     expect(await registerNumber(env, "654321", fetcher)).toEqual({ ok: false, error: "133005: Two step verification PIN Mismatch" });
+  });
+});
+
+describe("registering with a PIN the admin picks", () => {
+  const run = async (answers: [number, object][]) => {
+    const calls: string[] = [];
+    const fetcher = (async (u: string, init: RequestInit) => {
+      calls.push(`${u.replace("https://graph.facebook.com/v23.0/", "")} ${init.body}`);
+      const [status, body] = answers[calls.length - 1];
+      return new Response(JSON.stringify(body), { status });
+    }) as unknown as typeof fetch;
+    return { r: await registerWithNewPin(env, "123456", fetcher), calls };
+  };
+  const mismatch: [number, object] = [400, { error: { code: 133005, message: "PIN Mismatch" } }];
+  const ok: [number, object] = [200, { success: true }];
+  const reg = '123/register {"messaging_product":"whatsapp","pin":"123456"}';
+
+  it("replaces another PIN, then registers", async () => {
+    expect(await run([mismatch, ok, ok])).toEqual({ r: { ok: true }, calls: [reg, '123 {"pin":"123456"}', reg] });
+  });
+  it("leaves the PIN alone when it fits, or when something else is wrong", async () => {
+    expect((await run([ok])).calls).toEqual([reg]);
+    const limited = await run([[400, { error: { code: 133016, message: "Too many" } }]]);
+    expect(limited).toEqual({ r: { ok: false, error: "133016: Too many" }, calls: [reg] });
+  });
+  it("stops when Meta refuses the new PIN", async () => {
+    const no = await run([mismatch, [400, { error: { code: 100, message: "Nope" } }]]);
+    expect(no).toEqual({ r: { ok: false, error: "no to the new PIN. 100: Nope" }, calls: [reg, '123 {"pin":"123456"}'] });
   });
 });
 
