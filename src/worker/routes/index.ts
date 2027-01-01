@@ -20,6 +20,7 @@ import { matchRoutes } from "./matches";
 import { paymentRoutes } from "./payments";
 import { playerRoutes } from "./players";
 import { publicRoutes } from "./publicRoutes";
+import { reminderRoutes } from "./reminders";
 import { sessionRoutes } from "./sessions";
 import { whatsappRoutes } from "./whatsapp";
 
@@ -62,6 +63,7 @@ api.use("*", async (c, next) => {
         showBirthday: row.showBirthday,
         showInstagram: row.showInstagram,
         gameTexts: row.gameTexts,
+        publicPhoto: row.publicPhoto,
         asked: parseAsked(row.profileAsked),
       };
     }
@@ -82,5 +84,6 @@ api.route("/", publicRoutes);
 api.route("/", claimRoutes);
 api.route("/", playerRoutes);
 api.route("/", whatsappRoutes);
+api.route("/", reminderRoutes);
 api.route("/", paymentRoutes);
 api.route("/", gameTextRoutes);

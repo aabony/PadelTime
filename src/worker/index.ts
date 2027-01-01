@@ -7,10 +7,12 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./db/schema";
 import { previewFor } from "./lib/preview";
 import type { PageMeta } from "./lib/preview";
-import { PRIVATE_PAGE } from "../shared/playerPage";
+import { loadPublicPage } from "./lib/playerPage";
+import { pageMeta } from "../shared/playerPage";
 import type { DB } from "./lib/detail";
 import { matchDueNights } from "./lib/teams";
 import { sendDueReminders } from "./lib/whatsapp";
+import { sendPlannedReminders } from "./lib/reminders";
 import { newAddressFor } from "../shared/oldHost";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -36,7 +38,7 @@ app.route("/api", api);
 
 // Shared links get a real preview: the SPA shell with the session's title and
 // a live description injected (wrangler routes /join/* here, and old /board/*
-// links, which the app sends on to the join page). A player's profile (/p/*) is private: its preview says nothing about whose it is.
+// links, which the app sends on to the join page). A player's profile (/p/*) says what its public version does.
 const preview = (metaFor: (db: DB, code: string, env: Env) => Promise<PageMeta | null>) => async (c: { env: Env; req: { url: string; raw: Request } }) => {
   const url = new URL(c.req.url);
   const shell = await c.env.ASSETS.fetch(new Request(new URL("/", url), { headers: c.req.raw.headers }));
@@ -77,7 +79,10 @@ const preview = (metaFor: (db: DB, code: string, env: Env) => Promise<PageMeta |
 const nightPreview = preview((db, code, env) => previewFor(db, code, env.TIME_ZONE || undefined));
 app.get("/join/*", nightPreview);
 app.get("/board/*", nightPreview);
-const playerPreview = preview(async () => PRIVATE_PAGE);
+const playerPreview = preview(async (db, slug) => {
+  const page = await loadPublicPage(db, slug);
+  return page && pageMeta(page);
+});
 app.get("/p/*", async (c) => {
   const res = await playerPreview(c);
   const headers = new Headers(res.headers);
@@ -103,7 +108,9 @@ export default {
       (async () => {
         await ensureSchema(env.DB);
         await matchDueNights(env, drizzle(env.DB, { schema })).catch((e) => console.error("Matching partners failed:", e));
-        const sent = await sendDueReminders(env, drizzle(env.DB, { schema }));
+        // The organizers' own first: the automatic ones then skip whoever just got one.
+        const planned = await sendPlannedReminders(env, drizzle(env.DB, { schema })).catch((e) => (console.error("Planned reminders failed:", e), 0));
+        const sent = planned + (await sendDueReminders(env, drizzle(env.DB, { schema })));
         if (sent > 0) console.log(`WhatsApp: sent ${sent} game reminder(s)`);
       })().catch((e) => console.error("WhatsApp reminder check failed:", e)),
     );

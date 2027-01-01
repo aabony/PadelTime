@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { birthdayOf, birthdayText } from "../src/shared/birthday";
-import { addUp, isUpcoming, ordinal, pageCodeFrom, pageNames, pagePath, winPercent } from "../src/shared/playerPage";
+import { addUp, isUpcoming, ordinal, pageCodeFrom, pageMeta, pageNames, pagePath, winPercent } from "../src/shared/playerPage";
 
 const code = "3f9c0a71b2de";
 
@@ -57,6 +57,12 @@ describe("birthday", () => {
       "Leo", "Virgo", "Virgo", "Libra", "Libra", "Scorpio", "Scorpio", "Sagittarius", "Sagittarius", "Capricorn", "Capricorn",
     ]);
   });
+});
+
+it("the link preview has the name and the scoring, and nothing else", () => {
+  const stats = addUp([{ points: 41, games: 3, wins: 2, losses: 1, ties: 0 }]);
+  expect(pageMeta({ name: "Dana L.", stats })).toEqual({ title: "Dana L. plays at BH Padel", description: "41 points won, 3 games played, 67% won. Join me for padel nights in Miami." });
+  expect(pageMeta({ name: "Dana L.", stats: addUp([]) }).description).toBe("Join me for padel nights in Miami.");
 });
 
 it("ordinals", () => expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st", "111th"]));

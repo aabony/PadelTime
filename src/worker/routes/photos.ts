@@ -57,24 +57,25 @@ photoRoutes.delete("/admin/members/:id/photo", async (c) => {
 });
 
 /**
- * We promise players their photo is "private to your game night, never public":
- * it opens for the player, an admin, and people on the same night as them
- * (signed up or waitlisted, not dropped out). Everyone else is told it doesn't exist.
+ * We promise players their photo is private to their game night: it opens for the
+ * player, an admin, and people on the same night as them (signed up or waitlisted,
+ * not dropped out). Everyone else is told it doesn't exist, unless the player chose
+ * to have it on the public version of their profile (user.public_photo).
  */
 photoRoutes.get("/photos/:id", async (c) => {
   const u = c.get("user");
-  if (!u) return c.json({ error: "Sign in required" }, 401);
   const row = await c.env.DB.prepare(
-    `SELECT data FROM user_photos p WHERE id = ?1 AND (?3 = 1 OR user_id = ?2 OR EXISTS (
+    `SELECT data FROM user_photos p WHERE id = ?1 AND (?3 = 1 OR user_id = ?2 OR EXISTS (SELECT 1 FROM user WHERE id = p.user_id AND public_photo = 1) OR EXISTS (
        SELECT 1 FROM session_players theirs JOIN session_players mine ON mine.session_id = theirs.session_id
        WHERE theirs.user_id = p.user_id AND mine.user_id = ?2 AND theirs.status <> 'dropped' AND mine.status <> 'dropped'))`,
   )
-    .bind(c.req.param("id"), u.id, u.isAdmin ? 1 : 0)
+    .bind(c.req.param("id"), u?.id ?? "", u?.isAdmin ? 1 : 0)
     .first<{ data: number[] }>();
-  if (!row) return c.json({ error: "Not found" }, 404);
+  if (!row) return u ? c.json({ error: "Not found" }, 404) : c.json({ error: "Sign in required" }, 401);
   return c.body(new Uint8Array(row.data), 200, {
     "Content-Type": "image/jpeg",
-    "Cache-Control": "private, max-age=31536000, immutable",
+    // Not kept for good by a visitor: the player can take it off the public page.
+    "Cache-Control": u ? "private, max-age=31536000, immutable" : "private, max-age=600",
     "X-Content-Type-Options": "nosniff",
   });
 });

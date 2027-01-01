@@ -42,6 +42,8 @@ export const user = sqliteTable("user", {
   gameTexts: integer("game_texts", { mode: "boolean" }),
   /** When they last said yes or no to them (epoch ms): the record of consent. */
   gameTextsAt: integer("game_texts_at"),
+  /** Their photo is on the public version of their profile too. Null: never said so, so it isn't. */
+  publicPhoto: integer("public_photo", { mode: "boolean" }),
   /** Comma-separated profile questions already shown (src/shared/activate.ts). */
   profileAsked: text("profile_asked"),
   /** The end of the address of their own page (src/shared/playerPage.ts). Unique; null until first asked for. */
@@ -176,6 +178,8 @@ export const gameSessions = sqliteTable(
     // price_newbie_cents is in the table too, no longer used: there are two prices, men and women.
     /** A sign-up night: not a game, its link asks people to sign up or check their profile. */
     profileNight: integer("profile_night", { mode: "boolean" }).notNull().default(false),
+    /** Automatic reminders switched off for this night, comma-separated (src/shared/reminders.ts). */
+    remindersOff: text("reminders_off"),
     status: text("status").notNull().default("draft"),
     inviteCode: text("invite_code").notNull().unique(),
     createdBy: text("created_by")
@@ -333,7 +337,7 @@ export const waMessages = sqliteTable(
     sessionId: text("session_id"),
     playerId: text("player_id"),
     userId: text("user_id"),
-    /** The template: game_reminder | waitlist_spot_open | payment_reminder | finish_profile (sent as finish_profile_short). */
+    /** The template: game_reminder | waitlist_spot_open | payment_reminder | finish_profile, or an automatic reminder. */
     kind: text("kind").notNull(),
     /** Digits with the country code, as sent to Meta. */
     phone: text("phone").notNull(),
@@ -367,6 +371,27 @@ export const textMessages = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
   },
   (t) => [index("ix_text_session").on(t.sessionId)],
+);
+
+// Reminders an organizer sent or scheduled for a night (src/shared/reminders.ts). Who got each is in wa_messages.
+export const nightReminders = sqliteTable(
+  "night_reminders",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => gameSessions.id, { onDelete: "cascade" }),
+    /** game_reminder | payment_reminder | finish_profile */
+    kind: text("kind").notNull(),
+    sendAt: integer("send_at").notNull(),
+    /** planned | sending | sent | missed */
+    status: text("status").notNull().default("planned"),
+    sent: integer("sent").notNull().default(0),
+    failed: integer("failed").notNull().default(0),
+    createdBy: text("created_by"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("ix_night_reminders_due").on(t.status, t.sendAt)],
 );
 
 // One payment per player per night (src/shared/payments.ts). Players pay the organizer directly; this only
