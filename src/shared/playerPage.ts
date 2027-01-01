@@ -2,7 +2,7 @@
 // ones coming up (/p/andrew-3f9c0a71b2de). Only signed-in players with a finished profile of
 // their own can open it. What it may show is decided in src/worker/lib/playerPage.ts: a first
 // name and last initial, never a phone, email or birth year. The birthday and Instagram are
-// there only when the player said so, and the photo depends on who is looking.
+// there unless the player hid them, and the photo depends on who is looking.
 import type { Birthday } from "./birthday";
 import { publicName } from "./claim";
 import type { Gender } from "./genders";
