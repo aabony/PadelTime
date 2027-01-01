@@ -1,13 +1,14 @@
 import { Link } from "react-router-dom";
 import { LogoOnBlue } from "../App";
 import { LevelScene, PageScene, PointsScene } from "./ActivateArt";
-import { Net } from "./LandingArt";
+import { Net, SignUpScene } from "./LandingArt";
 import { LegalFooter } from "./LegalFooter";
 import { PlayerFigure } from "./PlayerArt";
 import { SignInSteps } from "./SignInSteps";
 import { Card } from "./ui";
 
 const waiting = [
+  { Picture: SignUpScene, title: "Sign up for BH Padel games", text: "Every open night is in one place. Pick one and save your spot." },
   { Picture: PointsScene, title: "Your points", text: "See your points won, your games played and how many of them you won." },
   { Picture: PageScene, title: "Your player page", text: "Add your photo, look back at your nights and share your page with friends." },
   { Picture: LevelScene, title: "Your level", text: "Tell us how you play, and the organizer can put you in games that fit." },
@@ -52,7 +53,7 @@ export function ActivateWelcome({ onSignedIn }: { onSignedIn: () => void }) {
 
         <section className="mx-auto w-full max-w-6xl px-5 pb-14 pt-10 sm:px-8 md:py-20">
           <h2 className="text-balance text-[34px] font-black leading-[1.05] tracking-tight text-navy md:text-5xl">What's waiting for you</h2>
-          <ul className="mt-7 grid gap-10 md:mt-10 md:grid-cols-3 md:gap-8">
+          <ul className="mt-7 grid gap-10 md:mt-10 md:grid-cols-2 md:gap-8 lg:grid-cols-4 lg:gap-6">
             {waiting.map(({ Picture, title, text }) => (
               <li key={title}>
                 <Picture />
