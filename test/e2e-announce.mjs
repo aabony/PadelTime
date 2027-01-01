@@ -14,7 +14,7 @@ const admin = await signIn("Avi Admin", `avi${run}@admin.test`);
 const dana = await signIn("Dana Levy", `dana${run}@test.com`);
 const noa = await signIn("Noa Cohen", `noa${run}@test.com`);
 // Runs on one local database share it: only this run's people want texts.
-sql("UPDATE user SET game_texts = 0, game_whatsapp = 0, game_email = 0");
+sql("UPDATE user SET game_texts = NULL, game_whatsapp = NULL, game_email = NULL");
 const ids = {};
 for (const [k, p] of Object.entries({ admin, dana, noa })) ids[k] = (await p.api("GET", "/me")).body.user.id;
 // A number is only confirmed by a texted code, which these accounts didn't go through.
