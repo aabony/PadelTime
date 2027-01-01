@@ -24,6 +24,7 @@ import { trimmed } from "../lib/util";
 import { readContact } from "../../shared/contact";
 import { checkAccount } from "../lib/signInCheck";
 import { timeZoneOf } from "../lib/whatsapp";
+import { myWhatsapp, sendWhatsappCheck } from "../lib/whatsappCheck";
 import { inBackground } from "./context";
 import type { ApiCtx } from "./context";
 
@@ -85,6 +86,7 @@ publicRoutes.get("/join/:code", async (c) => {
   // Names and photos are for the night's own people, never for whoever opens the invite.
   const onTheNight = !!mine && mine.status !== "dropped";
   const owes = payment?.status === "unpaid" && !!payment.amountCents && mine?.status !== "waitlist";
+  const myRequest = u && !onTheNight ? myRequestOn(session, (await requestOf(db, session.id, u.id))?.status) : null;
   const info: JoinInfo = {
     sessionId: session.id,
     name: session.name,
@@ -104,7 +106,8 @@ publicRoutes.get("/join/:code", async (c) => {
     profileNight: session.profileNight,
     approval: needsApproval(session),
     runsIt: await canManage(db, session, u),
-    myRequest: u && !onTheNight ? myRequestOn(session, (await requestOf(db, session.id, u.id))?.status) : null,
+    myRequest,
+    myWhatsapp: u && myRequest === "pending" && session.whatsappCheck ? await myWhatsapp(db, session.id, u.id) : null,
     myStatus: (mine?.status as PlayerStatus) ?? null,
     myProfileComplete: u ? isProfileComplete(u) : null,
     myGender,
@@ -120,7 +123,8 @@ publicRoutes.get("/join/:code", async (c) => {
     charging: session.priceCents != null,
     myPriceCents: payment ? payment.amountCents : quoted,
     myPaymentStatus: payment?.status ?? null,
-    crowd: onTheNight && !owes ? crowdOf(roster) : null,
+    // Approved players see who else is in before they pay.
+    crowd: onTheNight && (!owes || needsApproval(session)) ? crowdOf(roster) : null,
     standby: mine?.status === "waitlist" ? standbyOf(roster, mine.id) : null,
   };
   return c.json(info);
@@ -175,6 +179,8 @@ publicRoutes.post("/join/:code", async (c) => {
     if (!isProfileComplete(u)) return c.json({ error: "Finish your profile first, it goes with your request" }, 400);
     const { first } = await askToJoin(db, session.id, u.id, picks);
     if (first) inBackground(c, tellOrganizer(c.env, db, session, u.id));
+    // Once the game is on they're standing at the courts, not waiting for a message.
+    if (session.whatsappCheck && session.status === "open") inBackground(c, sendWhatsappCheck(c.env, db, session, u.id, new URL(c.req.url).origin));
     return c.json({ status: "requested" });
   }
   const { status } = await enrol(c, session, u, picks);

@@ -63,9 +63,9 @@ export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailConte
     },
     approved: {
       subject: `You're approved for ${day}`,
-      title: `You're in, ${f.first}`,
-      intro: due ? "The organizer approved your request. Pay to open the session." : "The organizer approved your request. See you on court.",
-      action: pay,
+      title: `You're approved, ${f.first}`,
+      intro: due ? "You're on the list. Pay the entry fee to confirm your spot." : "The organizer approved your request. See you on court.",
+      action: due ? "Confirm your spot" : pay,
       note: giveUp,
     },
     waitlisted: {
@@ -133,8 +133,6 @@ export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailConte
     },
   }[kind];
 
-  // Approved with something to pay: the button goes straight to paying.
-  const link = kind === "approved" && due ? `${f.link}?pay=1` : f.link;
   const facts: [string, string][] = [["Night", f.night]];
   if (f.when !== f.night) facts.push(["When", f.when]);
   if (f.venue) facts.push(["Where", f.venue]);
@@ -144,12 +142,12 @@ export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailConte
   const reason = "You got this because you signed up for a BH Padel night.";
   return {
     subject: copy.subject,
-    text: [copy.title, copy.intro, facts.map(([k, v]) => `${k}: ${v}`).join("\n"), `${copy.action}: ${link}`, copy.note, `${reason}\nBH Padel, Miami`].join("\n\n"),
+    text: [copy.title, copy.intro, facts.map(([k, v]) => `${k}: ${v}`).join("\n"), `${copy.action}: ${f.link}`, copy.note, `${reason}\nBH Padel, Miami`].join("\n\n"),
     html: emailPage({
       appUrl: f.appUrl,
       title: copy.title,
       preview: copy.intro,
-      body: heading(copy.title) + paragraph(copy.intro) + factList(facts) + button(copy.action, link) + smallPrint(copy.note),
+      body: heading(copy.title) + paragraph(copy.intro) + factList(facts) + button(copy.action, f.link) + smallPrint(copy.note),
       reason,
     }),
   };

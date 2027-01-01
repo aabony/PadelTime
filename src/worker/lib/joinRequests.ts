@@ -16,6 +16,7 @@ import { deliver } from "./email";
 import type { EmailContent } from "./email";
 import { button, emailPage, factList, heading, paragraph, smallPrint } from "./emailLayout";
 import { newId, now } from "./util";
+import { linksSent, NO_TEMPLATE, whatsappState } from "./whatsappCheck";
 import { alreadySent, candidatesFor, sendLogged, sendTemplate, timeZoneOf, whatsappConfigured } from "./whatsapp";
 
 /** A sign-up night isn't a game: there's nothing to approve. */
@@ -63,7 +64,7 @@ async function nightsPlayed(db: DB, sessionId: string): Promise<Map<string, numb
 }
 
 /** Everyone who asked and isn't approved, first come first. For the organizer only. */
-export async function loadRequests(db: DB, sessionId: string): Promise<RequestRow[]> {
+export async function loadRequests(db: DB, { id: sessionId, whatsappCheck }: Pick<SessionRow, "id" | "whatsappCheck">): Promise<RequestRow[]> {
   const rows = await db
     .select({ r: joinRequests, u: user })
     .from(joinRequests)
@@ -71,7 +72,7 @@ export async function loadRequests(db: DB, sessionId: string): Promise<RequestRo
     .where(and(eq(joinRequests.sessionId, sessionId), ne(joinRequests.status, "approved")))
     .orderBy(asc(joinRequests.createdAt));
   if (rows.length === 0) return [];
-  const nights = await nightsPlayed(db, sessionId);
+  const [nights, sentTo] = await Promise.all([nightsPlayed(db, sessionId), whatsappCheck ? linksSent(db, sessionId) : null]);
   return rows.map(({ r, u }) => ({
     id: r.id,
     userId: u.id,
@@ -83,6 +84,7 @@ export async function loadRequests(db: DB, sessionId: string): Promise<RequestRo
     status: r.status as RequestRow["status"],
     nights: nights.get(u.id) ?? 0,
     askedAt: r.createdAt,
+    whatsapp: sentTo && whatsappState(u.phone, u.whatsappOkFor, sentTo.get(u.id)),
   }));
 }
 
@@ -133,7 +135,7 @@ export async function tellOrganizer(env: Env, db: DB, night: SessionRow, userId:
   try {
     const [organizer] = await db.select({ email: user.email, verified: user.emailVerified }).from(user).where(eq(user.id, night.createdBy)).limit(1);
     const to = organizer?.verified ? realEmail(organizer.email) : "";
-    const asked = (await loadRequests(db, night.id)).find((r) => r.userId === userId);
+    const asked = (await loadRequests(db, night)).find((r) => r.userId === userId);
     if (!to || !asked) return;
     const appUrl = (env.APP_URL || "https://bhpadel.app").replace(/\/+$/, "");
     const level = levelMeta(asked.level)?.label ?? null;
@@ -143,9 +145,6 @@ export async function tellOrganizer(env: Env, db: DB, night: SessionRow, userId:
   }
 }
 
-/** Meta's answers for a template that isn't there, or isn't approved yet. */
-const NO_TEMPLATE = /^(132001|132015|132016):/;
-
 /**
  * "You're approved" on WhatsApp. Until Meta approves request_approved, the spot-opened
  * message goes out instead: it says they're in and carries the same link.
@@ -154,7 +153,7 @@ export async function notifyApproved(env: Env, db: DB, night: SessionRow, player
   if (!whatsappConfigured(env) || playerIds.length === 0) return;
   try {
     const { send } = reminderTargets(await candidatesFor(db, night.id, playerIds), await alreadySent(db, night.id, "request_approved", true));
-    const values = (p: (typeof send)[number]) => [greetingName(p.firstName, p.name), night.name, whenText(night.startsAt, timeZoneOf(env)), `${appUrl.replace(/\/$/, "")}/join/${night.inviteCode}${night.priceCents != null ? "?pay=1" : ""}`];
+    const values = (p: (typeof send)[number]) => [greetingName(p.firstName, p.name), night.name, whenText(night.startsAt, timeZoneOf(env)), `${appUrl.replace(/\/$/, "")}/join/${night.inviteCode}`];
     await sendLogged(db, night.id, "request_approved", send, async (p) => {
       const result = await sendTemplate(env, p.to, "request_approved", values(p), fetcher);
       return result.ok || !NO_TEMPLATE.test(result.error) ? result : sendTemplate(env, p.to, "waitlist_spot_open", values(p), fetcher);

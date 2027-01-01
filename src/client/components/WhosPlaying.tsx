@@ -45,6 +45,28 @@ export function WhosPlaying({ crowd, onOpen }: { crowd: CrowdFace[]; onOpen: () 
   );
 }
 
+/** Everyone who's in, by name. */
+export function PlayersBoard({ crowd, max }: { crowd: CrowdFace[]; max: number }) {
+  return (
+    <Card>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-xl font-black tracking-tight text-navy">Who's playing</h2>
+        <span className="tabular font-bold text-royal">
+          {crowd.length} of {max}
+        </span>
+      </div>
+      <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5" data-testid="players-board">
+        {crowd.map((f, i) => (
+          <li key={i} className="flex min-w-0 items-center gap-2.5">
+            <Avatar name={f.name} photo={f.photo} size="sm" className={COLORS[i % COLORS.length]} />
+            <span className="min-w-0 truncate font-bold text-navy">{f.name}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 /** The waitlist like an airline's standby list: numbered, with the player's own row circled. */
 export function StandbyList({ rows, note }: { rows: StandbyRow[]; note?: string }) {
   const [all, setAll] = useState(false);

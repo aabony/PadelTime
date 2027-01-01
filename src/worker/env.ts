@@ -25,6 +25,8 @@ export interface Env {
    * domain. Matched case-insensitively on sign-in; anyone else is a player.
    */
   ADMIN_EMAILS?: string;
+  /** Local dev only (ignored without DEV_MODE): send WhatsApp messages to a stand-in for Meta. */
+  WHATSAPP_TEST_API?: string;
   // WhatsApp reminders (Meta WhatsApp Cloud API). All four are Cloudflare secrets;
   // without the token and phone number id nothing is sent and the organizer sees "not connected".
   /** Permanent system-user access token (whatsapp_business_messaging). */

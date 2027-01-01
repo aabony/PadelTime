@@ -1,4 +1,4 @@
-import { StandbyList, WhosPlaying } from "../components/WhosPlaying";
+import { PlayersBoard, StandbyList, WhosPlaying } from "../components/WhosPlaying";
 import { ClaimAdmin } from "../components/ClaimAdmin";
 import { ClaimList } from "../components/ClaimList";
 import { HowTeamsPlay, PartnerInvite, PartnerNight, TeamNightBadge } from "../components/PartnerNight";
@@ -113,6 +113,8 @@ function YoureIn({
   const place = (night.standby?.findIndex((r) => r.me) ?? -1) + 1;
   const price = night.charging ? night.myPriceCents : null;
   const owes = !waiting && night.myPaymentStatus === "unpaid" && !!price;
+  // Approved, and the spot isn't theirs for good until they've paid.
+  const approved = night.approval && !night.runsIt && !waiting && night.myPaymentStatus !== "sent" && night.myPaymentStatus !== "confirmed";
   const paid = night.myPaymentStatus === "sent" || night.myPaymentStatus === "confirmed";
   const linkButton = "flex w-full items-center justify-center rounded-full px-6 py-3.5 text-base font-bold transition-colors";
   return (
@@ -120,7 +122,7 @@ function YoureIn({
       <div className="bg-royal px-6 pb-9 pt-11 text-center text-white">
         <img src="/icon.svg" alt="BH Padel" className="mx-auto size-20 rounded-[18px] ring-4 ring-white" />
         <h1 className="mt-5 break-words text-4xl font-black leading-tight tracking-tight">
-          {waiting ? "You're on the waitlist" : "You're in"}
+          {waiting ? "You're on the waitlist" : approved ? "You're approved" : "You're in"}
           {name && `, ${name}`}
         </h1>
         {place > 0 && (
@@ -129,14 +131,33 @@ function YoureIn({
           </p>
         )}
         <p className={place > 0 ? "mt-3 text-[17px]" : "mt-2 text-[17px]"}>
-          {waiting ? "If a spot opens up, it's yours automatically." : `${night.confirmedCount} of ${night.maxPlayers} spots are taken.`}
+          {waiting ? "If a spot opens up, it's yours automatically." : approved && owes ? "One thing left: pay the entry fee." : `${night.confirmedCount} of ${night.maxPlayers} spots are taken.`}
         </p>
       </div>
       <div className="mx-auto max-w-lg space-y-3.5 px-5 pt-5">
+        {approved && owes && (
+          <Card className="border-2 border-go-dark/40">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-black leading-tight tracking-tight text-navy">Pay to confirm your spot</h2>
+                <p className="mt-1 text-muted">Entry fee</p>
+              </div>
+              <span className="tabular text-3xl font-black text-navy">{money(price)}</span>
+            </div>
+            <button type="button" onClick={onOpen} className="mt-4 flex h-14 w-full items-center justify-center rounded-full bg-go-dark text-lg font-black text-white transition-[filter] hover:brightness-95">
+              Pay {money(price)}
+            </button>
+          </Card>
+        )}
         <Card>
           <h2 className="text-xl font-black leading-tight tracking-tight text-navy">{night.name}</h2>
           <p className="mt-1.5 text-muted">{fmtTimeRange(night.startsAt, night.durationMin)}</p>
           {night.venue && <p className="text-muted">{night.venue}</p>}
+          {approved && (
+            <p className="text-muted">
+              {night.courts} court{night.courts === 1 ? "" : "s"} · Games to {night.pointsPerMatch} points
+            </p>
+          )}
           {night.fixedTeams && (
             <p className="mt-3 border-t border-line pt-3 text-muted">
               {night.myPartner ? (
@@ -149,7 +170,7 @@ function YoureIn({
             </p>
           )}
         </Card>
-        {price != null && (
+        {price != null && !(approved && owes) && (
           <Card className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-black text-navy">Your price</h2>
@@ -168,9 +189,10 @@ function YoureIn({
             <span className="tabular text-3xl font-black text-navy">{price === 0 ? "Free" : money(price)}</span>
           </Card>
         )}
+        {approved && night.crowd && <PlayersBoard crowd={night.crowd} max={night.maxPlayers} />}
         <ErrorNote message={error} />
         {/* The night's own page is where they pay. */}
-        {owes && (
+        {owes && !approved && (
           <Button className="w-full" size="lg" onClick={onOpen}>
             Pay {money(price)}
           </Button>
@@ -193,8 +215,8 @@ function YoureIn({
             }
           />
         )}
-        {/* The player list opens once they've paid. */}
-        {!owes && night.crowd && <WhosPlaying crowd={night.crowd} onOpen={onOpen} />}
+        {/* The player list opens once they've paid, except for approved players, who see it above. */}
+        {!owes && !approved && night.crowd && <WhosPlaying crowd={night.crowd} onOpen={onOpen} />}
         {leaving ? (
           <Card>
             <p className="font-bold text-navy">{waiting ? "Leave the waitlist?" : "Give up your spot?"}</p>
@@ -277,20 +299,32 @@ export function JoinPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoJoin]);
 
-  // Waiting for the organizer: the moment they say yes, this page moves on, to paying if there's something to pay.
+  // Waiting for the organizer: the moment they say yes, this page says so.
   const waiting = data?.myRequest === "pending";
-  const wasWaiting = useRef(false);
-  const toPay = !!data && !picksPartner && data.status === "open" && data.myStatus === "confirmed" && data.myPaymentStatus === "unpaid" && !!data.myPriceCents;
-  const fromMessage = params.get("pay") === "1";
-  useEffect(() => {
-    if (toPay && (wasWaiting.current || fromMessage)) navigate(`/app/sessions/${data.sessionId}`, { replace: true });
-    wasWaiting.current = waiting;
-  }, [toPay, fromMessage, waiting, data?.sessionId, navigate]);
   useEffect(() => {
     if (!waiting) return;
+    // The WhatsApp link goes out just after they ask: look once soon, then keep up with the organizer.
+    const soon = setTimeout(reload, 2500);
     const timer = setInterval(() => document.visibilityState === "visible" && reload(), 8000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(soon);
+      clearInterval(timer);
+    };
   }, [waiting, reload]);
+
+  // Opened from our WhatsApp message: that's the proof it arrived.
+  const linkId = params.get("wa");
+  const [reached, setReached] = useState(false);
+  useEffect(() => {
+    if (!linkId) return;
+    Api.confirmWhatsapp(code, linkId)
+      .then(() => {
+        setReached(true);
+        reload();
+      })
+      .catch(() => {})
+      .finally(() => setParams({}, { replace: true }));
+  }, [linkId, code, reload, setParams]);
 
   // The partner link has done its job once they're a team: a later change of partner shouldn't bring it back.
   const linkUsed = !!partnerCode && !!data?.team?.me?.partner;
@@ -313,8 +347,10 @@ export function JoinPage() {
     try {
       await fn();
       reload();
+      return true;
     } catch (e) {
       setJoinErr((e as Error).message);
+      return false;
     } finally {
       setBusy(null);
     }
@@ -395,8 +431,9 @@ export function JoinPage() {
       <Requested
         night={data}
         name={firstName(session?.user.name ?? "")}
-        busy={busy === "takeback"}
+        busy={busy}
         error={joinErr}
+        onSendLink={() => act("link", () => Api.sendWhatsappCheck(code))}
         onTakeBack={() => act("takeback", () => Api.takeBackRequest(code))}
       />
     );
@@ -447,6 +484,12 @@ export function JoinPage() {
           </div>
         )}
         <div className="px-3">
+          {/* Not signed in on this device: say it worked, since the page can't show their request. */}
+          {reached && !session && (
+            <p className="relative z-10 mb-16 mt-3 flex items-center gap-2.5 rounded-2xl bg-mint-soft px-4 py-3 font-bold text-mint-dark">
+              <Icon name="check" /> WhatsApp confirmed. We'll message you there.
+            </p>
+          )}
           <Card className={cls("relative shadow-lg", invite?.open ? "mt-4" : "-mt-14")}>
             {data.status !== "open" ? <Badge tone={statusTone(data.status)}>{stageLabel}</Badge> : data.team && <TeamNightBadge />}
             <h1 className="mt-1 break-words text-[27px] font-black leading-tight tracking-tight text-navy">{data.name}</h1>

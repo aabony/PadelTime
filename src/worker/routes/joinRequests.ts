@@ -6,8 +6,9 @@ import { isRequestAction } from "../../shared/joinRequests";
 import { joinRequests, user } from "../db/schema";
 import { loadSession, loadSessionByCode } from "../lib/detail";
 import { enrol } from "../lib/enrol";
-import { notifyApproved } from "../lib/joinRequests";
-import { now } from "../lib/util";
+import { notifyApproved, requestOf } from "../lib/joinRequests";
+import { now, trimmed } from "../lib/util";
+import { confirmWhatsapp, sendWhatsappCheck } from "../lib/whatsappCheck";
 import { inBackground } from "./context";
 import type { ApiCtx } from "./context";
 import { canManage } from "./sessions";
@@ -26,6 +27,27 @@ joinRequestRoutes.delete("/join/:code/request", async (c) => {
     .set({ status: "cant_go", decidedAt: now(), decidedBy: u.id })
     .where(and(eq(joinRequests.sessionId, loaded.session.id), eq(joinRequests.userId, u.id), eq(joinRequests.status, "pending")));
   return c.json({ ok: true });
+});
+
+// The link in our WhatsApp message was opened. A POST, so WhatsApp fetching the link for its preview doesn't count.
+joinRequestRoutes.post("/join/:code/whatsapp", async (c) => {
+  const db = c.get("db");
+  const loaded = await loadSessionByCode(db, c.req.param("code"));
+  const id = trimmed((await c.req.json().catch(() => ({}))).id, 64);
+  if (!loaded || !id || !(await confirmWhatsapp(db, loaded.session.id, id))) return c.json({ error: "That link isn't right" }, 404);
+  return c.json({ ok: true });
+});
+
+// "Send it again", while their request waits.
+joinRequestRoutes.post("/join/:code/whatsapp/send", async (c) => {
+  const u = c.get("user");
+  if (!u) return c.json({ error: "Sign in required" }, 401);
+  const db = c.get("db");
+  const loaded = await loadSessionByCode(db, c.req.param("code"));
+  if (!loaded) return c.json({ error: "That invite link doesn't exist" }, 404);
+  if (!loaded.session.whatsappCheck || (await requestOf(db, loaded.session.id, u.id))?.status !== "pending") return c.json({ error: "You don't have a request waiting" }, 400);
+  const problem = await sendWhatsappCheck(c.env, db, loaded.session, u.id, new URL(c.req.url).origin);
+  return problem ? c.json({ error: problem }, 400) : c.json({ ok: true });
 });
 
 // The organizer answers one request, or several at once.

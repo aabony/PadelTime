@@ -131,15 +131,17 @@ export function GuestStatus({ d, p, run, busy }: { d: SessionDetail; p: PlayerRo
 /** People who asked: approve in one tap, or open the status for the rest. */
 export function RequestRows({ d, rows, run, busyKey, spotsLeft }: { d: SessionDetail; rows: RequestRow[]; run: Run; busyKey: string | null; spotsLeft: number }) {
   const pending = rows.filter((r) => r.status === "pending");
+  // Someone who hasn't tapped their WhatsApp link is approved by name, never along with everyone.
+  const ready = pending.filter((r) => r.whatsapp == null || r.whatsapp === "confirmed");
   const answer = (r: RequestRow, action: RequestAction) => () => run(`r-${r.id}`, () => Api.answerRequests(d.id, [r.id], action));
   const approveAll = async () => {
-    const over = pending.length - Math.max(0, spotsLeft);
+    const over = ready.length - Math.max(0, spotsLeft);
     const yes = await ask({
-      title: `Approve all ${pending.length}?`,
+      title: `Approve ${ready.length === pending.length ? "all " : ""}${ready.length}?`,
       body: over > 0 ? `There's room for ${Math.max(0, spotsLeft)}. The other ${over} go on the waitlist, in the order they asked. Everyone hears about it right away.` : "Everyone hears about it right away.",
-      yes: `Approve ${pending.length}`,
+      yes: `Approve ${ready.length}`,
     });
-    if (yes) run("r-all", () => Api.answerRequests(d.id, pending.map((r) => r.id), "approve"));
+    if (yes) run("r-all", () => Api.answerRequests(d.id, ready.map((r) => r.id), "approve"));
   };
   return (
     <>
@@ -157,6 +159,11 @@ export function RequestRows({ d, rows, run, busyKey, spotsLeft }: { d: SessionDe
                   {r.name}
                 </PlayerLink>
                 <span className="block text-xs text-muted">{[levelMeta(r.level)?.label, nightsText(r.nights)].filter(Boolean).join(" · ")}</span>
+                {at === "pending" && r.whatsapp && (
+                  <span className={cls("block text-xs font-semibold", r.whatsapp === "confirmed" ? "text-mint-dark" : "text-amber-dark")}>
+                    {r.whatsapp === "confirmed" ? "WhatsApp confirmed" : "WhatsApp unconfirmed"}
+                  </span>
+                )}
               </span>
               {at === "pending" && (
                 <button
@@ -189,9 +196,9 @@ export function RequestRows({ d, rows, run, busyKey, spotsLeft }: { d: SessionDe
           );
         })}
       </ul>
-      {pending.length > 1 && (
+      {ready.length > 1 && (
         <Button className="mt-2 w-full" variant="secondary" busy={busyKey === "r-all"} onClick={approveAll}>
-          Approve all {pending.length}
+          {ready.length === pending.length ? `Approve all ${ready.length}` : `Approve the ${ready.length} who confirmed`}
         </Button>
       )}
     </>

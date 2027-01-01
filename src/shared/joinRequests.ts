@@ -6,6 +6,12 @@ import type { Gender } from "./genders";
 /** A request as its player sees it. Approved ones aren't shown as requests: they're on the roster. */
 export type MyRequest = "pending" | "declined";
 
+/**
+ * Whether our WhatsApp messages reach them: they tapped the link we sent ("confirmed"), haven't yet
+ * ("sent"), or changed their number since ("changed"). Null: we never sent one.
+ */
+export type WhatsappCheck = "confirmed" | "sent" | "changed";
+
 export type RequestStatus = "pending" | "approved" | "declined" | "cant_go";
 
 /** What the organizer can do with one. */
@@ -26,6 +32,7 @@ export interface RequestRow {
   /** Finished nights they've played with us. */
   nights: number;
   askedAt: number;
+  whatsapp: WhatsappCheck | null;
 }
 
 /** "First night", "1 night", "5 nights". */

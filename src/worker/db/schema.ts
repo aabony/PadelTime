@@ -20,6 +20,8 @@ export const user = sqliteTable("user", {
   phone: text("phone"),
   /** Set once the player has signed in with a code texted to `phone`; cleared when the number changes. */
   phoneVerified: integer("phone_verified", { mode: "boolean" }).notNull().default(false),
+  /** The number (digits only) where they tapped our WhatsApp link. Counts only while it's still their number. */
+  whatsappOkFor: text("whatsapp_ok_for"),
   /** ISO date "YYYY-MM-DD". */
   dob: text("dob"),
   /** "woman" | "man". */
@@ -182,6 +184,8 @@ export const gameSessions = sqliteTable(
     remindersOff: text("reminders_off"),
     /** Players ask to join and the organizer approves them (src/shared/joinRequests.ts). */
     approval: integer("approval", { mode: "boolean" }).notNull().default(false),
+    /** With approval: they also tap a link we send on WhatsApp (lib/whatsappCheck.ts). Off until Meta has approved that message. */
+    whatsappCheck: integer("whatsapp_check", { mode: "boolean" }).notNull().default(false),
     status: text("status").notNull().default("draft"),
     inviteCode: text("invite_code").notNull().unique(),
     createdBy: text("created_by")

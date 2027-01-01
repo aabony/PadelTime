@@ -43,7 +43,7 @@ import { belowTheCut, dropOn } from "../../shared/drop";
 import { FineTune, NightTypePicker } from "../components/NightTypePicker";
 import { NIGHT_TYPES, nightTypeOf, pickNightType } from "../../shared/nightTypes";
 import { Duo } from "../components/TeamFaces";
-import { ApprovalToggle } from "../components/ApprovalToggle";
+import { ApprovalToggle, WhatsappToggle } from "../components/ApprovalToggle";
 import { GuestFilters, GuestStatus, RequestRows, RequestsCard, defaultFilter, guestLists } from "../components/Guests";
 import type { GuestFilter } from "../components/Guests";
 import { TeamsCard } from "../components/TeamsCard";
@@ -680,7 +680,7 @@ function SettingsModal({
 // ---------------------------------------------------------------------------
 // Shared cards
 
-function InviteCard({ d }: { d: SessionDetail }) {
+function InviteCard({ d, run, busyKey }: { d: SessionDetail; run: Run; busyKey: string | null }) {
   const joinUrl = `${window.location.origin}/join/${d.inviteCode}`;
   const { share, copied } = useShare(d);
   return (
@@ -699,6 +699,11 @@ function InviteCard({ d }: { d: SessionDetail }) {
           </>
         )}
       </Button>
+      {d.approval && d.myRole === "organizer" && (
+        <div className="mt-3">
+          <WhatsappToggle checked={d.whatsappCheck} busy={busyKey === "wa-check"} onChange={(whatsappCheck) => run("wa-check", () => Api.updateSession(d.id, { whatsappCheck }))} />
+        </div>
+      )}
     </Card>
   );
 }
@@ -1110,7 +1115,7 @@ function OpenView({ d, isOrganizer, run, busyKey }: ViewProps) {
       <MyStatusCard d={d} run={run} busyKey={busyKey} />
       {/* People waiting for an answer come before everything else. */}
       {waiting && <PlayersCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />}
-      <InviteCard d={d} />
+      <InviteCard d={d} run={run} busyKey={busyKey} />
       {isOrganizer && <AnnounceCard d={d} />}
       {isOrganizer && (
         <Card className="border-royal/30">
@@ -1186,7 +1191,7 @@ function CheckinView({ d, isOrganizer, run, busyKey }: ViewProps) {
           <StandingsTable players={d.players} standings={d.teamStandings ?? d.standings} highlightId={d.myPlayerId} compact perGameFirst={d.teamFinals > 0} />
         </Card>
       )}
-      <InviteCard d={d} />
+      <InviteCard d={d} run={run} busyKey={busyKey} />
       {isOrganizer && !paused && <RemindersCard night={d} players={d.players.length} />}
     </div>
   );

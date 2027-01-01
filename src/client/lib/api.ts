@@ -209,6 +209,9 @@ export const Api = {
   join: (code: string, opts: { here?: boolean; gender?: "woman" | "man" | null; level?: number | null; with?: string } = {}) =>
     req<{ status: PlayerStatus | "requested" }>(`/join/${code}`, post(opts)),
   takeBackRequest: (code: string) => req<{ ok: true }>(`/join/${code}/request`, { method: "DELETE" }),
+  /** They opened the link we sent on WhatsApp. */
+  confirmWhatsapp: (code: string, id: string) => req<{ ok: true }>(`/join/${code}/whatsapp`, post({ id })),
+  sendWhatsappCheck: (code: string) => req<{ ok: true }>(`/join/${code}/whatsapp/send`, post({})),
   /** The organizer answers people who asked to join. */
   answerRequests: (id: string, ids: string[], action: RequestAction) => req<{ ok: true; approved?: number; waitlisted?: number }>(`/sessions/${id}/requests`, post({ ids, action })),
   claims: (code: string) => req<ClaimInfo>(`/join/${code}/claims`),

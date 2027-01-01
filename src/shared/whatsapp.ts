@@ -12,6 +12,8 @@ export const WA_TEMPLATES = {
   game_reminder: { label: "Game reminder" },
   /** "Hi {{1}}, good news: a spot opened up and you're now in for {{2}} on {{3}}. Details: {{4}} …" */
   waitlist_spot_open: { label: "Off the waitlist" },
+  /** "Hi {{1}}, we got your request to join {{2}} on {{3}}. Tap to confirm you get our messages here: {{4}} We'll let you know when the organizer answers." */
+  request_confirm: { label: "Confirm WhatsApp" },
   /** "Hi {{1}}, you're approved for {{2}} on {{3}}. See your spot and how to pay: {{4}} See you on court!" */
   request_approved: { label: "Approved" },
   /** "Hi {{1}}, your spot for {{2}} on {{3}} isn't marked as paid yet. …: {{4}} Thanks!" The link opens the join page, which leads to paying. */

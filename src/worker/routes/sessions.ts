@@ -88,7 +88,7 @@ sessionRoutes.get("/sessions/:id", async (c) => {
   if (!allowed) return c.json({ error: "You don't have access to this session" }, 403);
 
   const detail = await buildDetail(db, session, groupName, u.id, groupIsPersonal, u.isAdmin, await canManage(db, session, u));
-  if (detail.myRole === "organizer") detail.requests = await loadRequests(db, session.id);
+  if (detail.myRole === "organizer") detail.requests = await loadRequests(db, session);
   return c.json({ ...detail, myPayment: await myPayment(db, session, detail.players.find((p) => p.id === detail.myPlayerId), timeZoneOf(c.env)) });
 });
 
@@ -129,6 +129,7 @@ sessionRoutes.patch("/sessions/:id", async (c) => {
     patch.format = format.key;
   }
   if (typeof body.approval === "boolean") patch.approval = body.approval;
+  if (typeof body.whatsappCheck === "boolean") patch.whatsappCheck = body.whatsappCheck;
   if (typeof body.mixedPairs === "boolean") patch.mixedPairs = body.mixedPairs;
   if (typeof body.groupByLevel === "boolean") patch.groupByLevel = body.groupByLevel;
   // The beginner court and competitive sit-outs apply from the next round dealt.

@@ -1,5 +1,8 @@
 // Asking to join a night with approval on, end to end against a running `wrangler dev`.
 // Run with: node test/e2e-requests.mjs [screenshot-dir]
+// WhatsApp goes to a stand-in for Meta that this script runs, so start the app with:
+//   wrangler dev --var WHATSAPP_TEST_API:http://127.0.0.1:8799 --var WHATSAPP_TOKEN:t --var WHATSAPP_PHONE_NUMBER_ID:1
+import { createServer } from "node:http";
 import { chromium } from "playwright";
 
 const BASE = process.env.E2E_BASE ?? "http://127.0.0.1:8787";
@@ -11,6 +14,27 @@ const ok = (what, pass, got = "") => {
 };
 const browser = await chromium.launch().catch(() => chromium.launch({ executablePath: "/opt/pw-browsers/chromium" }));
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: "America/New_York" };
+// Meta: request_approved isn't approved yet, everything else goes through.
+const sent = [];
+const meta = createServer((req, res) => {
+  let body = "";
+  req.on("data", (d) => (body += d)).on("end", () => {
+    const m = JSON.parse(body);
+    const template = m.template.name;
+    const good = template !== "request_approved";
+    if (good) sent.push({ to: m.to, template, values: m.template.components[0].parameters.map((p) => p.text) });
+    res.writeHead(good ? 200 : 404, { "content-type": "application/json" });
+    res.end(JSON.stringify(good ? { messages: [{ id: `wamid.${sent.length}` }] } : { error: { code: 132001, message: "Template name does not exist" } }));
+  });
+}).listen(8799, "127.0.0.1");
+const message = async (v, template) => {
+  for (let i = 0; i < 40; i++) {
+    const m = sent.findLast((x) => x.template === template && x.to === v.details.phone.slice(1));
+    if (m) return { ...m, values: m.values.map((x) => x.replace(/^https?:\/\/[^/]+/, BASE)) };
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  ok(`${v.name} is sent ${template}`, false, sent);
+};
 let n = 0;
 async function visitor(name, { admin = false, profile = true, gender = "woman", level = 3 } = {}) {
   const ctx = await browser.newContext(phone);
@@ -52,10 +76,26 @@ const maya = await visitor("Maya Stern", { level: 2 });
 const eli = await visitor("Eli Roth", { gender: "man", level: 1 });
 const una = await visitor("Una Katz", { profile: false });
 
-await org.api("PUT", "/me/payout", { venmo: "alex-host" });
+await org.api("PUT", "/me/payout", { venmo: "alex-host", zelleEmail: "alex@example.com", zelleName: "Alex Host" });
 const { body: made } = await org.api("POST", "/sessions", { name: "Thursday Padel", venue: "Ultra Padel", startsAt: Date.now() + 6 * 86400e3, durationMin: 120, courts: 1, maxPlayers: 4, pointsPerMatch: 24, format: "americano", priceCents: 3600, priceWomenCents: 800, approval: true });
 const path = `/sessions/${made.id}`;
 await org.api("POST", `${path}/status`, { action: "open" });
+// "Confirm WhatsApp" is off until the organizer turns it on, next to the invite link
+await org.page.goto(`${BASE}/app/sessions/${made.id}`);
+const confirmBox = org.page.getByRole("checkbox", { name: /Confirm WhatsApp/ });
+await confirmBox.waitFor();
+ok("Confirm WhatsApp starts off", !(await confirmBox.isChecked()));
+const ivy = await visitor("Ivy Peretz");
+const { inviteCode: early } = (await org.api("GET", path)).body;
+await ivy.api("POST", `/join/${early}`, {});
+await new Promise((r) => setTimeout(r, 1000));
+ok("off: no WhatsApp link goes out", sent.length === 0 && (await ivy.api("GET", `/join/${early}`)).body.myWhatsapp === null, sent);
+await org.api("POST", `${path}/requests`, { action: "remove", ids: (await org.api("GET", path)).body.requests.map((x) => x.id) });
+await confirmBox.click();
+await org.page.waitForResponse((x) => x.request().method() === "GET" && x.url().includes(path));
+ok("on with one tap", (await org.api("GET", path)).body.whatsappCheck === true);
+await confirmBox.scrollIntoViewIfNeeded();
+await shot(org.page, "0-toggle");
 const detail = async () => (await org.api("GET", path)).body;
 const code = (await detail()).inviteCode;
 const info = async (v) => (await v.api("GET", `/join/${code}`)).body;
@@ -67,8 +107,10 @@ await noa.page.goto(`${BASE}/join/${code}`);
 await noa.page.getByRole("button", { name: "Ask to join" }).waitFor();
 await shot(noa.page, "1-ask", true);
 await noa.page.getByRole("button", { name: "Ask to join" }).click();
-await noa.page.getByText("Request sent").waitFor();
+await noa.page.getByText("One more step").waitFor();
+await noa.page.getByText("Check your WhatsApp").waitFor();
 await shot(noa.page, "2-sent", true);
+ok("one link a minute", (await noa.api("POST", `/join/${code}/whatsapp/send`, {})).status === 400);
 ok("asking leaves the roster empty", (await detail()).players.length === 0);
 ok("nothing to pay before approval", (await info(noa)).myPaymentStatus === null);
 ok("the night's page stays closed while waiting", (await noa.api("GET", path)).status === 403);
@@ -81,7 +123,7 @@ await una.page.getByRole("button", { name: "Finish your profile to ask" }).click
 await una.page.waitForURL(/\/profile/);
 await una.api("PUT", "/me/profile", una.details);
 await una.page.goto(`${BASE}/join/${code}`);
-await una.page.getByText("Request sent").waitFor();
+await una.page.getByText(/Request sent|One more step/).first().waitFor();
 ok("coming back with the profile done sends the request by itself", !!(await idOf(una)));
 
 for (const v of [dan, maya, eli]) ok(`${v.name} asks`, (await v.api("POST", `/join/${code}`, {})).body.status === "requested");
@@ -89,6 +131,26 @@ ok("asking twice is one request", (await dan.api("POST", `/join/${code}`, {})).b
 ok("only the organizer answers", (await noa.api("POST", `${path}/requests`, { action: "approve", ids: [await idOf(noa)] })).status === 403);
 ok("home counts them", (await org.api("GET", "/me")).body.sessions.find((s) => s.id === made.id).pendingRequests === 5);
 ok("players don't see the count", (await noa.api("GET", "/me")).body.sessions.every((s) => s.pendingRequests === 0));
+// The link in the WhatsApp message, on a phone where she's signed in
+const noaLink = (await message(noa, "request_confirm")).values[3];
+ok("the message says who, which night and when", /^Noa\|Thursday Padel\|\w+ \w+ \d+ at /.test((await message(noa, "request_confirm")).values.join("|")), sent[0]);
+ok("the link is the night's own", noaLink.includes(`/join/${code}?wa=`), noaLink);
+await fetch(noaLink);
+ok("a link preview doesn't confirm", (await info(noa)).myWhatsapp === "sent");
+await noa.page.goto(noaLink);
+await noa.page.getByText("WhatsApp confirmed").waitFor();
+await shot(noa.page, "2b-confirmed", true);
+ok("the link leaves the address", !noa.page.url().includes("wa="), noa.page.url());
+// Dan opens his where he isn't signed in
+const stranger = await (await browser.newContext(phone)).newPage();
+await stranger.goto((await message(dan, "request_confirm")).values[3]);
+await stranger.getByText("WhatsApp confirmed").waitFor();
+await shot(stranger, "2c-signed-out");
+ok("confirmed without signing in", (await info(dan)).myWhatsapp === "confirmed");
+ok("a made-up link confirms nobody", (await eli.api("POST", `/join/${code}/whatsapp`, { id: "nope" })).status === 404 && (await info(eli)).myWhatsapp === "sent");
+// A new number has to be confirmed again
+await maya.api("PUT", "/me/profile", { ...maya.details, phone: `+1786${run}0` });
+ok("a changed number is asked about again", (await info(maya)).myWhatsapp === "changed", await info(maya));
 await org.page.goto(`${BASE}/app`);
 await org.page.getByText("5 requests to join").first().waitFor();
 // The "activate your profile" steps open on top of home for a new account: not what this picture is about.
@@ -109,9 +171,19 @@ ok("waitlisted by choice, with room to spare", (await info(dan)).myStatus === "w
 
 // Approved while the page is open: straight on to paying
 await org.page.getByRole("button", { name: "Approve Noa Levin" }).click();
-await noa.page.waitForURL(/\/app\/sessions\//, { timeout: 15000 });
+await noa.page.getByRole("heading", { name: /You're approved/ }).waitFor({ timeout: 15000 });
+ok("the approved page lists who's in", (await noa.page.getByTestId("players-board").innerText()).includes("Noa L."));
+await noa.page.reload();
+await noa.page.getByRole("heading", { name: /You're approved/ }).waitFor();
+await shot(noa.page, "6-approved", true);
+await noa.page.getByRole("button", { name: "Pay $8" }).click();
+await noa.page.waitForURL(/\/app\/sessions\//);
 await noa.page.getByText("Payment Details").waitFor();
-await shot(noa.page, "6-pay", true);
+await shot(noa.page, "6b-pay-venmo", true);
+await noa.page.getByRole("button", { name: "Zelle" }).click();
+await noa.page.getByRole("link", { name: "Pay Zelle here" }).waitFor();
+await shot(noa.page, "6c-pay-zelle", true);
+ok("told on WhatsApp, with the message that's already approved", (await message(noa, "waitlist_spot_open"))?.values[3].endsWith(`/join/${code}`));
 ok("approved and owes her price", (await info(noa)).myPaymentStatus === "unpaid" && (await info(noa)).myPriceCents === 800);
 
 // Declined
@@ -149,9 +221,9 @@ ok("declined from the roster", (await info(dan)).myRequest === "declined" && (aw
 ok("the next in line got the place", (await info(eli)).myStatus === "confirmed", await info(eli));
 
 // The link in the message
-await noa.page.goto(`${BASE}/join/${code}?pay=1`);
-await noa.page.waitForURL(/\/app\/sessions\//);
-ok("the message's link opens the pay screen", true);
+await noa.page.goto(`${BASE}/join/${code}`);
+await noa.page.getByRole("heading", { name: /You're approved/ }).waitFor();
+ok("the message's link opens the approved page", true);
 
 // Approval off: the link works as it always did. Making a night has it on.
 await org.api("PATCH", path, { approval: false });
@@ -176,3 +248,4 @@ await org.page.getByText("Asking to join").waitFor({ state: "detached" });
 ok("approved into the live game", (await info(late)).myStatus === "checked_in");
 
 await browser.close();
+meta.close();

@@ -1,5 +1,5 @@
 // Shared API contract between the Worker and the web client.
-import type { MyRequest, RequestRow } from "./joinRequests";
+import type { MyRequest, WhatsappCheck, RequestRow } from "./joinRequests";
 import type { CrowdFace, StandbyRow } from "./crowd";
 import type { ActivateQuestion } from "./activate";
 import type { StoredProfile } from "./profile";
@@ -243,6 +243,8 @@ export interface SessionDetail extends NightPrices {
   myPayment: MyPayment | null;
   /** The organizer approves each player first. */
   approval: boolean;
+  /** People asking to join also confirm that our WhatsApp messages reach them. */
+  whatsappCheck: boolean;
   /** People who asked to join and aren't on the roster, first come first. Empty for everyone but the organizer. */
   requests: RequestRow[];
   inviteCode: string;
@@ -288,6 +290,8 @@ export interface JoinInfo {
   runsIt: boolean;
   /** My request to join, while it's waiting or was declined. */
   myRequest: MyRequest | null;
+  /** While my request waits: do our WhatsApp messages reach me? */
+  myWhatsapp: WhatsappCheck | null;
   myStatus: PlayerStatus | null;
   /** Signed in but hasn't finished the profile yet (null when signed out). */
   myProfileComplete: boolean | null;

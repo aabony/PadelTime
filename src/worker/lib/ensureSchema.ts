@@ -101,6 +101,8 @@ export const COLUMNS: Column[] = [
   { migration: "0033_game_texts.sql", table: "user", column: "game_texts_at", type: "integer" },
   { migration: "0034_public_photo.sql", table: "user", column: "public_photo", type: "integer" },
   { migration: "0036_join_requests.sql", table: "game_sessions", column: "approval", type: NN0 },
+  { migration: "0036_join_requests.sql", table: "game_sessions", column: "whatsapp_check", type: NN0 },
+  { migration: "0036_join_requests.sql", table: "user", column: "whatsapp_ok_for", type: "text" },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */
