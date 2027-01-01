@@ -57,7 +57,7 @@ export function BaruchHashem({ className }: { className?: string }) {
   );
 }
 
-function Scene({ children }: { children: ReactNode }) {
+export function Scene({ children }: { children: ReactNode }) {
   return (
     <div className="relative grid h-52 place-items-center overflow-hidden rounded-2xl bg-royal-soft px-5" aria-hidden="true">
       {children}

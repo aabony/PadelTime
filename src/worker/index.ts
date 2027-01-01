@@ -5,7 +5,7 @@ import { api } from "./routes";
 import { ensureSchema } from "./lib/ensureSchema";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./db/schema";
-import { previewFor } from "./lib/preview";
+import { ACTIVATE_META, previewFor } from "./lib/preview";
 import type { PageMeta } from "./lib/preview";
 import { loadPublicPage } from "./lib/playerPage";
 import { pageMeta } from "../shared/playerPage";
@@ -39,12 +39,12 @@ app.route("/api", api);
 // Shared links get a real preview: the SPA shell with the session's title and
 // a live description injected (wrangler routes /join/* here, and old /board/*
 // links, which the app sends on to the join page). A player's profile (/p/*) says what its public version does.
-const preview = (metaFor: (db: DB, code: string, env: Env) => Promise<PageMeta | null>) => async (c: { env: Env; req: { url: string; raw: Request } }) => {
+const preview = (metaFor: (db: DB, code: string, env: Env) => Promise<PageMeta | null>, fixed: PageMeta | null = null) => async (c: { env: Env; req: { url: string; raw: Request } }) => {
   const url = new URL(c.req.url);
   const shell = await c.env.ASSETS.fetch(new Request(new URL("/", url), { headers: c.req.raw.headers }));
   const code = url.pathname.split("/")[2] ?? "";
-  let meta: PageMeta | null = null;
-  if (code) {
+  let meta: PageMeta | null = fixed;
+  if (code && !meta) {
     try {
       await ensureSchema(c.env.DB);
       meta = await metaFor(drizzle(c.env.DB, { schema }), code, c.env);
@@ -79,6 +79,8 @@ const preview = (metaFor: (db: DB, code: string, env: Env) => Promise<PageMeta |
 const nightPreview = preview((db, code, env) => previewFor(db, code, env.TIME_ZONE || undefined));
 app.get("/join/*", nightPreview);
 app.get("/board/*", nightPreview);
+// The same card for everyone.
+app.get("/activate", preview(async () => null, ACTIVATE_META));
 const playerPreview = preview(async (db, slug) => {
   const page = await loadPublicPage(db, slug);
   return page && pageMeta(page);

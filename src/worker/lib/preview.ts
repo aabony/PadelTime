@@ -23,6 +23,13 @@ export const PROFILE_NIGHT_META: PageMeta = {
   image: "/og-profile.png?v=2",
 };
 
+/** The card for /activate, for players who have been before. Raise ?v= when the picture changes, as above. */
+export const ACTIVATE_META: PageMeta = {
+  title: "Activate your player profile",
+  description: "Played with us before? Your profile is already started. Add your photo, set your level and see your points.",
+  image: "/og-activate.png?v=1",
+};
+
 /** What someone needs to decide from a chat: when, where, what it's like, and whether to hurry. */
 export function inviteText(
   night: { startsAt: number | null; venue: string | null; maxPlayers: number; fixedTeams: boolean; mixedPairs: boolean; status: string },

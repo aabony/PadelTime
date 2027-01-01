@@ -21,6 +21,7 @@ const link = "font-bold text-royal hover:text-royal-dark disabled:font-medium di
 export function SignInSteps({
   onSignedIn,
   compact = false,
+  returning = false,
   eyebrow,
   foot,
 }: {
@@ -28,6 +29,8 @@ export function SignInSteps({
   onSignedIn: (who: string) => void | Promise<void>;
   /** Inside a card: smaller headings, and the page doesn't open with the keyboard up. */
   compact?: boolean;
+  /** For people who have played before: one we don't know is more likely their other number or email than a new person. */
+  returning?: boolean;
   eyebrow?: ReactNode;
   foot?: ReactNode;
 }) {
@@ -134,8 +137,28 @@ export function SignInSteps({
   const titleCls = compact ? "text-xl font-black text-navy" : "text-[27px] font-black leading-tight tracking-tight text-navy";
   const textCls = cls("break-words", compact ? "mt-1 text-help" : "mt-2 text-muted");
   const formCls = compact ? "mt-4 space-y-4" : "mt-6 space-y-5";
-  const who = contact && <b className="text-navy">{showContact(contact)}</b>;
+  const who = contact && <b className={cls("text-navy", contact.via === "phone" && "whitespace-nowrap")}>{showContact(contact)}</b>;
   const sends = contact?.via === "phone" ? "text" : "email";
+
+  if (step === "new" && contact && returning) {
+    return (
+      <>
+        <Title className={titleCls}>We can't find that one</Title>
+        <p className={textCls}>
+          There's no profile under {who}. Yours may be under {contact.via === "phone" ? "your email or another number" : "your phone number or another email"}.
+        </p>
+        <div className={formCls}>
+          <ErrorNote message={error} />
+          <Button className="w-full" size="lg" type="button" disabled={busy} onClick={back}>
+            Try a different one
+          </Button>
+          <Button className="w-full" size="lg" type="button" variant="outline" busy={busy} onClick={() => void sendCode(contact)}>
+            Create new account
+          </Button>
+        </div>
+      </>
+    );
+  }
 
   if (step === "new" && contact) {
     return (
@@ -163,9 +186,9 @@ export function SignInSteps({
   if (step === "code" && contact) {
     return (
       <>
-        <Title className={titleCls}>{account === "found" ? "Welcome back" : "Enter the code"}</Title>
+        <Title className={titleCls}>{account !== "found" ? "Enter the code" : returning ? "We found you" : "Welcome back"}</Title>
         <p className={textCls}>
-          {account === "found" ? <>We found your account. Enter the code we sent to {who}.</> : <>Sent to {who}.</>}
+          {account === "found" ? <>{!returning && "We found your account. "}Enter the code we sent to {who}{returning && " to activate your profile"}.</> : <>Sent to {who}.</>}
         </p>
         <form
           className={formCls}
@@ -195,8 +218,8 @@ export function SignInSteps({
   return (
     <>
       {eyebrow}
-      <Title className={titleCls}>What's your phone number or email?</Title>
-      <p className={textCls}>We'll send you a 6-digit code. No password.</p>
+      <Title className={titleCls}>{returning ? "Find your profile" : "What's your phone number or email?"}</Title>
+      <p className={textCls}>{returning ? "Enter the phone number or email you gave us. We'll send you a 6-digit code." : "We'll send you a 6-digit code. No password."}</p>
       <form
         className={formCls}
         noValidate
