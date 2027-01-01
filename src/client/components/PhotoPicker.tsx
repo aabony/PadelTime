@@ -15,12 +15,15 @@ export function PhotoPicker({
   photo,
   onChange,
   big = false,
+  isPublic = false,
 }: {
   name: string;
   photo: string | null;
   onChange: (photo: string | null) => void;
   /** Centered and larger, for a step of its own. */
   big?: boolean;
+  /** They chose to have it on the public version of their profile. */
+  isPublic?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<HTMLImageElement | null>(null);
@@ -76,7 +79,7 @@ export function PhotoPicker({
             )}
           </div>
           <p className="mt-1.5 text-sm text-help">
-            {photo ? "Other players see it on game night." : "Optional. Helps other players find you on game night."} Private to your game night, never public.
+            {photo ? "Other players see it on game night." : "Optional. Helps other players find you on game night."} {isPublic ? "So does anyone with your profile link." : "Private to your game night, never public."}
           </p>
         </div>
       </div>

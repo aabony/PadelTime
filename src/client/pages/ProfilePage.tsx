@@ -100,6 +100,8 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
     // Shown unless they turned it off.
     showBirthday: user.showBirthday ?? true,
     showInstagram: user.showInstagram ?? true,
+    // The other way around: private unless they turn it on.
+    publicPhoto: user.publicPhoto ?? false,
   });
   const setExtra = (change: Partial<typeof extras>) => {
     setError(null);
@@ -156,8 +158,11 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
     <div>
       <h1 className="mb-1 text-2xl font-black tracking-tight text-navy">{HEADING[stage]}</h1>
       <p className="mb-6 text-[15px] text-help">{INTRO[stage]}</p>
-      <PhotoPicker name={`${form.firstName} ${form.lastName}`} photo={photo} onChange={setPhoto} />
+      <PhotoPicker name={`${form.firstName} ${form.lastName}`} photo={photo} onChange={setPhoto} isPublic={!firstTime && extras.publicPhoto} />
       <form className="space-y-5" onSubmit={submit} noValidate>
+        {!firstTime && photo && (
+          <ShowSwitch label="Show my photo to everyone" detail="On the page people see when you share your profile link, without signing in." on={extras.publicPhoto} onChange={(publicPhoto) => setExtra({ publicPhoto })} />
+        )}
         <div className="grid grid-cols-2 gap-3">
           <BigField label="First name">
             <BigInput value={form.firstName} onChange={(e) => set("firstName", e.target.value)} placeholder="Paula" autoComplete="given-name" required autoFocus={stage === "new"} />
