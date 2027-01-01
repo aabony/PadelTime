@@ -13,6 +13,7 @@ import type { TeamFinals } from "../../shared/teamNight";
 import type { PlayerPage, PublicPage } from "../../shared/playerPage";
 import type { ClaimInfo } from "../../shared/claim";
 import type { MembersResponse } from "../../shared/members";
+import type { AnnounceResult, AnnounceSummary } from "../../shared/gameTexts";
 import type { AutoReminderKind } from "../../shared/whatsapp";
 import type { ReminderKind, RemindersSummary } from "../../shared/reminders";
 import type { NightPhotos } from "../../shared/nightPhotos";
@@ -143,6 +144,10 @@ export const Api = {
   deleteReminder: (id: string, reminderId: string) => req<{ ok: true }>(`/sessions/${id}/reminders/${reminderId}`, { method: "DELETE" }),
   setAutoReminder: (id: string, kind: AutoReminderKind, on: boolean) =>
     req<{ ok: true }>(`/sessions/${id}/reminders/auto`, { method: "PUT", body: JSON.stringify({ kind, on }) }),
+
+  announcement: (id: string) => req<AnnounceSummary>(`/sessions/${id}/announce`),
+  /** To the admin's own phone, or to the `count` people they were shown; `more` carries on after a batch. */
+  announce: (id: string, body: { test: true } | { count: number; more?: boolean }) => req<AnnounceResult>(`/sessions/${id}/announce`, post(body), 60000),
 
   payout: () => req<PayoutDetails>("/me/payout"),
   savePayout: (body: Record<string, unknown>) => req<PayoutDetails>("/me/payout", { method: "PUT", body: JSON.stringify(body) }),

@@ -97,6 +97,8 @@ export const COLUMNS: Column[] = [
   { migration: "0031_profile_sharing.sql", table: "user", column: "show_birthday", type: "integer", after: PAGE_CODES.slice(0, 1) },
   { migration: "0031_profile_sharing.sql", table: "user", column: "show_instagram", type: "integer" },
   { migration: "0032_night_reminders.sql", table: "game_sessions", column: "reminders_off", type: "text" },
+  { migration: "0033_game_texts.sql", table: "user", column: "game_texts", type: "integer" },
+  { migration: "0033_game_texts.sql", table: "user", column: "game_texts_at", type: "integer" },
   { migration: "0034_public_photo.sql", table: "user", column: "public_photo", type: "integer" },
 ];
 
@@ -153,6 +155,14 @@ export const NEW_TABLES: { migration: string; table: string; statements: string[
     migration: "0030_sign_in_checks.sql",
     table: "sign_in_checks",
     statements: ["CREATE TABLE IF NOT EXISTS sign_in_checks (id text PRIMARY KEY NOT NULL, since integer NOT NULL, checks integer NOT NULL)"],
+  },
+  {
+    migration: "0033_game_texts.sql",
+    table: "text_messages",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS text_messages (id text PRIMARY KEY NOT NULL, session_id text NOT NULL, user_id text NOT NULL, phone text NOT NULL, status text NOT NULL DEFAULT 'queued', sid text, error text, created_at integer NOT NULL, updated_at integer NOT NULL)",
+      "CREATE INDEX IF NOT EXISTS ix_text_session ON text_messages (session_id)",
+    ],
   },
   {
     migration: "0032_night_reminders.sql",

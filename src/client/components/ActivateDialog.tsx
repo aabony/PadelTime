@@ -8,7 +8,7 @@ import { Api } from "../lib/api";
 import { authClient } from "../lib/auth";
 import { ContactStep } from "./ContactStep";
 import { BigField, BigFieldGroup, BigInput } from "./bigForm";
-import { HeardFromQuestion, InstagramQuestion, DOB_HINT, TennisQuestion } from "./ExtraQuestions";
+import { GameTextsSwitch, HeardFromQuestion, InstagramQuestion, DOB_HINT, TennisQuestion } from "./ExtraQuestions";
 import { GenderToggle } from "./GenderSelect";
 import { Icon } from "./Icon";
 import { LevelToggle } from "./LevelSelect";
@@ -25,6 +25,7 @@ function heading(step: ActivateStep, organizerSetUp: boolean): { title: string; 
     photo: has("photo") ? "Add your photo" : "Stay in touch",
     about: step.questions.some(isRequired) ? "About you" : "How you found us",
     game: "Your game",
+    texts: "Be first to hear about new games",
   };
   return {
     title: titles[step.id],
@@ -62,6 +63,7 @@ export function ActivateDialog({
     ntrp: user.ntrp,
     instagram: user.instagram ?? "",
     heardFrom: user.heardFrom ?? "",
+    gameTexts: false,
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -87,13 +89,16 @@ export function ActivateDialog({
     ...(has("tennis") && { playsTennis: form.playsTennis, ntrp: form.ntrp }),
     ...(has("instagram") && { instagram: form.instagram }),
     ...(has("heardFrom") && { heardFrom: form.heardFrom }),
+    // Left off is a skip, not a no.
+    ...(has("texts") && form.gameTexts && { gameTexts: true }),
   });
   const answered =
     required ||
     (has("photo") && !!photo) ||
     (has("instagram") && !!form.instagram.trim()) ||
     (has("heardFrom") && !!form.heardFrom.trim()) ||
-    (has("tennis") && form.playsTennis != null);
+    (has("tennis") && form.playsTennis != null) ||
+    (has("texts") && form.gameTexts);
 
   const forward = () => (last ? onDone() : setAt(at + 1));
   const next = async (e: React.FormEvent) => {
@@ -170,6 +175,7 @@ export function ActivateDialog({
             </BigFieldGroup>
           )}
           {has("tennis") && <TennisQuestion value={form} onChange={set} />}
+          {has("texts") && <GameTextsSwitch on={form.gameTexts} onChange={(gameTexts) => set({ gameTexts })} />}
         </div>
         {/* Always in reach, however long the step is. */}
         <div className="sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-4 -mb-[max(1.25rem,env(safe-area-inset-bottom))] mt-6 space-y-2 bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">

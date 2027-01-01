@@ -38,6 +38,10 @@ export const user = sqliteTable("user", {
   /** Other players see it on their profile. Null: never touched, so they do; only false hides it. */
   showBirthday: integer("show_birthday", { mode: "boolean" }),
   showInstagram: integer("show_instagram", { mode: "boolean" }),
+  /** They asked for texts about new games (src/shared/gameTexts.ts). Null: never answered, so no texts. */
+  gameTexts: integer("game_texts", { mode: "boolean" }),
+  /** When they last said yes or no to them (epoch ms): the record of consent. */
+  gameTextsAt: integer("game_texts_at"),
   /** Their photo is on the public version of their profile too. Null: never said so, so it isn't. */
   publicPhoto: integer("public_photo", { mode: "boolean" }),
   /** Comma-separated profile questions already shown (src/shared/activate.ts). */
@@ -346,6 +350,27 @@ export const waMessages = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
   },
   (t) => [index("ix_wa_session").on(t.sessionId, t.kind), index("ix_wa_wa_id").on(t.waId)],
+);
+
+// Texts about new games (src/shared/gameTexts.ts), one row per player per night, kept up to date by Twilio.
+// No FKs: the log outlives a deleted night or account.
+export const textMessages = sqliteTable(
+  "text_messages",
+  {
+    /** "new_game:<night>:<account>", so nobody is texted twice about a night. */
+    id: text("id").primaryKey(),
+    sessionId: text("session_id").notNull(),
+    userId: text("user_id").notNull(),
+    phone: text("phone").notNull(),
+    /** queued | sent | delivered | failed */
+    status: text("status").notNull().default("queued"),
+    /** Twilio's id for it (SM…). */
+    sid: text("sid"),
+    error: text("error"),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [index("ix_text_session").on(t.sessionId)],
 );
 
 // Reminders an organizer sent or scheduled for a night (src/shared/reminders.ts). Who got each is in wa_messages.

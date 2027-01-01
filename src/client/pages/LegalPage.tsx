@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Logo } from "../App";
 import { LegalFooter } from "../components/LegalFooter";
+import { TEXTS_LABEL } from "../../shared/gameTexts";
 import { LEGAL } from "../../shared/legal";
 
 const { product: P, company: C, contactEmail: EMAIL } = LEGAL;
@@ -78,8 +79,18 @@ export function TermsPage() {
         By adding your phone number you agree that {P} may send you messages about your account and the game nights you sign
         up for: sign-in codes, game reminders, waitlist updates and payment reminders. These go by text message (SMS) or
         WhatsApp. How many you get depends on how many nights you join, usually a few a week at most. Message and data rates
-        may apply. Reply STOP to a text to stop texts, or email <Mail /> to stop WhatsApp messages. We don't send marketing
-        messages, and your number isn't shared for anyone else's marketing.
+        may apply. Reply STOP to a text to stop texts, or email <Mail /> to stop WhatsApp messages. Your number isn't shared
+        for anyone else's marketing.
+      </p>
+      <p>
+        <b>Texts about new games.</b> If you turn on "{TEXTS_LABEL}" in your profile or at{" "}
+        <Link to="/texts" className="font-semibold text-royal">
+          {LEGAL.site.replace("https://", "")}/texts
+        </Link>
+        , {P} also texts you when a new game opens, usually 1 or 2 a week. These are marketing texts sent automatically. They
+        are off until you turn them on, and you don't need them to play or buy anything. Message and data rates may apply.
+        Reply STOP to stop them, or turn them off in your profile. Reply HELP for help, or email <Mail />. Carriers aren't
+        liable for delayed or undelivered messages.
       </p>
 
       <H>Acceptable use</H>
@@ -131,6 +142,7 @@ export function PrivacyPage() {
         <li>To know whether you're an adult: that's why we ask you to confirm your date of birth. You need to give it to finish your profile.</li>
         <li>To run game nights: spots, waitlists, balanced pairings by level and gender, scores and standings.</li>
         <li>To send you sign-in codes, game reminders, sign-up confirmations, waitlist updates, and payment reminders and confirmations by text, WhatsApp or email.</li>
+        <li>To text you when a new game opens, only if you turned that on. We keep your answer and when you gave it.</li>
         <li>To fix problems and improve the app.</li>
       </ul>
 
@@ -142,13 +154,17 @@ export function PrivacyPage() {
         <li><b>Your photo</b>, if you add one, is only shown to signed-in players on the same nights as you and to organizers. It is not public unless you turn on "Show my photo to everyone" under Edit my details, and you can turn that off again any time.</li>
         <li><b>Photos from a night</b> are only shown to signed-in people who had a place in that night and to organizers, with the first name of whoever added them. They are never public.</li>
         <li><b>Organizers</b> of a night you join also see your level, gender and phone number, to run the night and contact you.</li>
+        <li>
+          <b>Your mobile number and your agreement to get texts</b> are never sold, or shared with third parties or affiliates
+          for their marketing. Only the providers that deliver our messages get your number.
+        </li>
         <li>Your birth year, email and phone number are never shown to other players.</li>
       </ul>
 
       <H>Services we use</H>
       <p>
         We use a few providers that process data on our behalf, only to run {P}: Cloudflare (hosting and database), Twilio
-        (text-message sign-in codes), Meta's WhatsApp Business Platform (WhatsApp reminders) and Nightmail and Resend (emailed
+        (sign-in codes and other texts), Meta's WhatsApp Business Platform (WhatsApp reminders) and Nightmail and Resend (emailed
         codes and game emails). Each handles your data under its own privacy terms. We may also share information if the law requires it.
       </p>
 
@@ -164,6 +180,7 @@ export function PrivacyPage() {
       <ul>
         <li>Edit your profile, choose whether other players see your birthday and Instagram, or change or remove your photo, any time from your name at the top of the app.</li>
         <li>Delete a photo you added to a night any time by opening it. To take down a photo of you that someone else added, ask the organizer or email us.</li>
+        <li>Turn texts about new games on or off in your profile.</li>
         <li>Stop texts by replying STOP. Stop WhatsApp messages by emailing us.</li>
         <li>Ask for a copy of your data, a correction or deletion by emailing <Mail />. We'll respond within 30 days.</li>
       </ul>

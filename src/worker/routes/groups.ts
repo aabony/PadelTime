@@ -8,7 +8,7 @@ import { normalizeTeamFinals } from "../../shared/teamNight";
 import { minGamesToRank, pointsPerGame } from "../../shared/standings";
 import type { GroupRole, MeResponse, PlayerStatus, SessionStatus, SessionSummary, UserInfo } from "../../shared/types";
 import { displayName, isProfileComplete, validateProfile, validateProfileAnswers } from "../../shared/profile";
-import { readExtras } from "../../shared/profileExtras";
+import { readExtras, type ProfileExtras } from "../../shared/profileExtras";
 import { addAsked, parseAsked } from "../../shared/activate";
 import { beginnerCourtOf } from "../../shared/formats/pools";
 import { normalizeDropAfter } from "../../shared/drop";
@@ -247,10 +247,15 @@ function toUserInfo(u: AuthedUser): UserInfo {
     heardFrom: u.heardFrom,
     showBirthday: u.showBirthday,
     showInstagram: u.showInstagram,
+    gameTexts: u.gameTexts,
     publicPhoto: u.publicPhoto,
     asked: u.asked,
   };
 }
+
+/** When they said yes or no to texts about new games, kept with the answer. */
+const consentStamp = (u: AuthedUser, extras: Partial<ProfileExtras>) =>
+  extras.gameTexts !== undefined && extras.gameTexts !== u.gameTexts ? { gameTextsAt: now() } : {};
 
 // The player profile: everything we ask once at registration. Validation is
 // shared with the form (src/shared/profile.ts). `name` is kept as "First Last"
@@ -281,6 +286,7 @@ groupRoutes.put("/me/profile", async (c) => {
       level: p.level,
       playtomicLevel: p.playtomicLevel,
       ...more.extras,
+      ...consentStamp(u, more.extras),
       updatedAt: new Date(),
     })
     .where(eq(user.id, u.id));
@@ -309,7 +315,7 @@ groupRoutes.patch("/me/profile", async (c) => {
   const asked = addAsked(u.asked, body.asked);
   await db
     .update(user)
-    .set({ ...p, ...more.extras, ...(phoneChanged ? { phoneVerified: false } : {}), name, profileAsked: asked, updatedAt: new Date() })
+    .set({ ...p, ...more.extras, ...consentStamp(u, more.extras), ...(phoneChanged ? { phoneVerified: false } : {}), name, profileAsked: asked, updatedAt: new Date() })
     .where(eq(user.id, u.id));
   await pagePathFor(db, u.id); // their name now leads to their profile
   return c.json({ user: toUserInfo({ ...u, ...p, ...more.extras, phoneVerified: u.phoneVerified && !phoneChanged, name, asked: parseAsked(asked) }) });
