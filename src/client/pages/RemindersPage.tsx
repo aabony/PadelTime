@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
-import { RemindersCard } from "../components/RemindersCard";
+import { RemindersCard, WhatsAppName } from "../components/RemindersCard";
 import { EmptyState, ErrorNote, PageSpinner } from "../components/ui";
 import { Api, useLoad } from "../lib/api";
 import { fmtDateTime } from "../lib/format";
@@ -19,6 +19,7 @@ export function RemindersPage() {
         <p className="text-sm text-muted">WhatsApp messages to the players of your upcoming games.</p>
       </div>
       <ErrorNote message={error} />
+      <WhatsAppName />
       {data?.nights.length === 0 && <EmptyState title="No upcoming games" hint="Create a game and its reminders show up here." />}
       {data?.nights.map((n) => (
         <RemindersCard
