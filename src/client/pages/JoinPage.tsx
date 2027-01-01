@@ -3,6 +3,7 @@ import { ClaimAdmin } from "../components/ClaimAdmin";
 import { ClaimList } from "../components/ClaimList";
 import { HowTeamsPlay, PartnerInvite, PartnerNight, TeamNightBadge } from "../components/PartnerNight";
 import { FinalPlaces } from "../components/TeamFinals";
+import { Requested } from "../components/Requested";
 import { ProfileNight } from "../components/ProfileNight";
 import { Icon, Medal } from "../components/Icon";
 import { useEffect, useRef, useState } from "react";
@@ -252,7 +253,7 @@ export function JoinPage() {
   const picksPartner = !!data?.team && data.status === "open";
   /** With something to pay, straight on to the session's page, where they pay. Otherwise the invite shows they're in. */
   const afterJoin = (status: string) => {
-    if (!picksPartner && data?.charging && data.myPriceCents !== 0 && status !== "waitlist") navigate(`/app/sessions/${data.sessionId}`);
+    if (!picksPartner && data?.charging && data.myPriceCents !== 0 && status !== "waitlist" && status !== "requested") navigate(`/app/sessions/${data.sessionId}`);
     else reload();
   };
   // Back from signing up: they already asked to join by tapping the button here, so finish the
@@ -263,6 +264,7 @@ export function JoinPage() {
     !!data &&
     data.myProfileComplete === true &&
     (!data.myStatus || data.myStatus === "dropped") &&
+    !data.myRequest &&
     data.status === "open"; // on a night being played, joining deals you in: that stays their own tap
   useEffect(() => {
     if (!autoJoin || autoJoined.current || !joinIntent.take(code)) return;
@@ -274,6 +276,21 @@ export function JoinPage() {
       .finally(() => setBusy(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoJoin]);
+
+  // Waiting for the organizer: the moment they say yes, this page moves on, to paying if there's something to pay.
+  const waiting = data?.myRequest === "pending";
+  const wasWaiting = useRef(false);
+  const toPay = !!data && !picksPartner && data.status === "open" && data.myStatus === "confirmed" && data.myPaymentStatus === "unpaid" && !!data.myPriceCents;
+  const fromMessage = params.get("pay") === "1";
+  useEffect(() => {
+    if (toPay && (wasWaiting.current || fromMessage)) navigate(`/app/sessions/${data.sessionId}`, { replace: true });
+    wasWaiting.current = waiting;
+  }, [toPay, fromMessage, waiting, data?.sessionId, navigate]);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => document.visibilityState === "visible" && reload(), 8000);
+    return () => clearInterval(timer);
+  }, [waiting, reload]);
 
   // The partner link has done its job once they're a team: a later change of partner shouldn't bring it back.
   const linkUsed = !!partnerCode && !!data?.team?.me?.partner;
@@ -355,7 +372,8 @@ export function JoinPage() {
   const checkIn = () => act("here", () => Api.selfCheckin(data.sessionId));
   const here = `/join/${code}${partnerCode ? `?with=${encodeURIComponent(partnerCode)}` : ""}`;
   const invite = !joined && data.status === "open" && partnerCode ? data.team?.invite : null;
-  const signUpLabel = (room: boolean) => (!room ? "Join the waitlist" : invite?.open ? `Sign up and play with ${invite.name}` : "Sign up for this night");
+  const asks = data.approval && !data.runsIt;
+  const signUpLabel = (room: boolean) => (asks ? (invite?.open ? `Ask to play with ${invite.name}` : "Ask to join") : !room ? "Join the waitlist" : invite?.open ? `Sign up and play with ${invite.name}` : "Sign up for this night");
   const openSession = () => navigate(`/app/sessions/${data.sessionId}`);
 
   if (data.profileNight && data.status === "open") {
@@ -368,6 +386,18 @@ export function JoinPage() {
         busy={busy === "join"}
         error={joinErr}
         onStart={() => joinIntent.set(code)}
+      />
+    );
+  }
+
+  if (data.myRequest && !joined && !over) {
+    return (
+      <Requested
+        night={data}
+        name={firstName(session?.user.name ?? "")}
+        busy={busy === "takeback"}
+        error={joinErr}
+        onTakeBack={() => act("takeback", () => Api.takeBackRequest(code))}
       />
     );
   }
@@ -435,7 +465,7 @@ export function JoinPage() {
                 <ProgressBar value={data.confirmedCount} max={data.maxPlayers} />
                 {(spotsLeft === 0 || data.waitlistCount > 0) && (
                   <p className="mt-2 text-sm text-muted">
-                    {spotsLeft === 0 && "New sign-ups go on the waitlist. "}
+                    {spotsLeft === 0 && (asks ? "You can still ask, and go on the waitlist. " : "New sign-ups go on the waitlist. ")}
                     {data.waitlistCount > 0 && `${data.waitlistCount} on the waitlist.`}
                   </p>
                 )}
@@ -481,7 +511,9 @@ export function JoinPage() {
                           ? "Payment sent"
                           : joined
                             ? "Not paid yet"
-                            : "You pay the organizer after you join"}
+                            : asks
+                              ? "You pay only once you're approved"
+                              : "You pay the organizer after you join"}
                 </p>
               </div>
               {data.myPriceCents != null && (
@@ -508,15 +540,19 @@ export function JoinPage() {
             <Card className="mt-4 border-royal/30 bg-royal-soft/40">
               <p className="font-black text-navy">
                 {live
-                  ? "The game is already on — jump in."
+                  ? "The game is already on."
                   : paused
                     ? "The game is paused between rounds."
                     : "Check-in is happening now."}
               </p>
               <p className="mt-1 text-sm text-ink">
                 {live
-                  ? `Round ${data.roundsPlayed} is on court. Join now and you're in the rotation from round ${nextRound} — the organizer sees you straight away.`
-                  : `Join now and you're in the rotation from round ${nextRound}.`}
+                  ? asks
+                    ? `Round ${data.roundsPlayed} is on court. Ask now, and once the organizer approves you you're in from the next round.`
+                    : `Round ${data.roundsPlayed} is on court. Join now and you're in the rotation from round ${nextRound} — the organizer sees you straight away.`
+                  : asks
+                    ? "Ask now, and once the organizer approves you you're in from the next round."
+                    : `Join now and you're in the rotation from round ${nextRound}.`}
               </p>
             </Card>
           )}
@@ -564,6 +600,12 @@ export function JoinPage() {
                 </p>
               ))}
             </Card>
+          )}
+
+          {asks && !joined && !over && data.status !== "draft" && (
+            <p className="mt-4 rounded-2xl bg-royal-soft px-4 py-3 text-sm font-semibold text-navy" data-testid="asks">
+              The organizer approves each player. They see your profile with your request.
+            </p>
           )}
 
           <div className="mt-4">
@@ -633,10 +675,10 @@ export function JoinPage() {
             ) : data.myProfileComplete === false ? (
               <Link to={`/profile?next=${encodeURIComponent(here)}`} className="block" onClick={() => joinIntent.set(code)}>
                 <Button className="w-full" size="lg">
-                  Finish signing up
+                  {asks ? "Finish your profile to ask" : "Finish signing up"}
                 </Button>
               </Link>
-            ) : playing && canGetIn ? (
+            ) : playing && canGetIn && !asks ? (
               <Button className="w-full" size="lg" busy={busy === "here"} onClick={() => join(true)}>
                 <Icon name="check" /> Join, deal me in
               </Button>

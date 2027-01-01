@@ -20,7 +20,7 @@ import { timeZoneOf } from "./whatsapp";
 // that one player. They only go to an address its owner confirmed with a code,
 // and a failed email is logged, never shown: the change it's about is saved.
 
-export type NightEmailKind = "signed_up" | "waitlisted" | "off_waitlist" | "payment_confirmed" | PartnerEmailKind;
+export type NightEmailKind = "signed_up" | "approved" | "waitlisted" | "off_waitlist" | "payment_confirmed" | PartnerEmailKind;
 /** Team nights: news about who they play with. */
 export type PartnerEmailKind = "partner_asked" | "partner_yes" | "partner_no" | "partner_left" | "partner_matched" | "first_sub";
 
@@ -58,6 +58,13 @@ export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailConte
       subject: `You're in for ${day}`,
       title: `You're in, ${f.first}`,
       intro: due ? "Your spot is saved. Pay to open the session." : "Your spot is saved. See you on court.",
+      action: pay,
+      note: giveUp,
+    },
+    approved: {
+      subject: `You're approved for ${day}`,
+      title: `You're in, ${f.first}`,
+      intro: due ? "The organizer approved your request. Pay to open the session." : "The organizer approved your request. See you on court.",
       action: pay,
       note: giveUp,
     },
@@ -126,6 +133,8 @@ export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailConte
     },
   }[kind];
 
+  // Approved with something to pay: the button goes straight to paying.
+  const link = kind === "approved" && due ? `${f.link}?pay=1` : f.link;
   const facts: [string, string][] = [["Night", f.night]];
   if (f.when !== f.night) facts.push(["When", f.when]);
   if (f.venue) facts.push(["Where", f.venue]);
@@ -135,12 +144,12 @@ export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailConte
   const reason = "You got this because you signed up for a BH Padel night.";
   return {
     subject: copy.subject,
-    text: [copy.title, copy.intro, facts.map(([k, v]) => `${k}: ${v}`).join("\n"), `${copy.action}: ${f.link}`, copy.note, `${reason}\nBH Padel, Miami`].join("\n\n"),
+    text: [copy.title, copy.intro, facts.map(([k, v]) => `${k}: ${v}`).join("\n"), `${copy.action}: ${link}`, copy.note, `${reason}\nBH Padel, Miami`].join("\n\n"),
     html: emailPage({
       appUrl: f.appUrl,
       title: copy.title,
       preview: copy.intro,
-      body: heading(copy.title) + paragraph(copy.intro) + factList(facts) + button(copy.action, f.link) + smallPrint(copy.note),
+      body: heading(copy.title) + paragraph(copy.intro) + factList(facts) + button(copy.action, link) + smallPrint(copy.note),
       reason,
     }),
   };
