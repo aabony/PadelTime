@@ -1,4 +1,4 @@
-// "Text me about new games": texts (SMS) to players who asked for them when a
+// "Notify me about new games": texts (SMS) to players who asked for them when a
 // new game opens. These are marketing texts, so US rules apply: only to people
 // who switched them on themselves, on a number confirmed with a code, in the
 // daytime, and STOP always works (Twilio handles the reply).
@@ -7,7 +7,7 @@
 // campaign): change it there too when it changes here.
 import { splitPhone } from "./phone";
 
-export const TEXTS_LABEL = "Text me about new games";
+export const TEXTS_LABEL = "Notify me about new games";
 export const TEXTS_CONSENT =
   "I agree to get automated marketing texts from BH Padel about new games, usually 1 or 2 a week. Agreeing isn't required to play or buy anything. Message and data rates may apply. Reply STOP to stop, HELP for help.";
 
