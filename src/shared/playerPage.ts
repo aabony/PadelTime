@@ -1,6 +1,6 @@
 // A player's profile: their level, birthday, Instagram, numbers, the nights they played and the
 // ones coming up (/p/andrew-3f9c0a71b2de). Only signed-in players with a finished profile of
-// their own can open it. What it may show is decided in src/worker/lib/playerPage.ts: a first
+// their own can open it; signed out, the link shows a small public version (PublicPage). What it may show is decided in src/worker/lib/playerPage.ts: a first
 // name and last initial, never a phone, email or birth year. The birthday and Instagram are
 // there unless the player hid them, and the photo depends on who is looking.
 import type { Birthday } from "./birthday";
@@ -57,11 +57,21 @@ export interface PlayerPage {
   /** Instagram handle without the @, on the same terms. */
   instagram: string | null;
   /** On your own page: what the others see of these two. Null on anyone else's. */
-  shows: { birthday: boolean; instagram: boolean } | null;
+  shows: { birthday: boolean; instagram: boolean; publicPhoto: boolean } | null;
   stats: PageStats;
   past: PastNight[];
   upcoming: UpcomingNight[];
   viewer: "you" | "member";
+}
+
+/** What the link opens for anyone who isn't signed in. */
+export interface PublicPage {
+  viewer: "public";
+  name: string;
+  path: string;
+  /** Only of a player who chose to show it here. */
+  photo: string | null;
+  stats: PageStats;
 }
 
 const CODE = /(?:^|-)([0-9a-f]{12})$/;
@@ -110,7 +120,12 @@ export function ordinal(n: number): string {
   return `${n}${teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 }
 
-/** What chat apps show under anyone's link: profiles are for signed-in players, so nothing about whose it is. */
-export const PRIVATE_PAGE = { title: "A player's profile", description: "Sign in to BH Padel to see it." };
+/** What chat apps show under the link: no more than the public version has. */
+export function pageMeta(p: Pick<PublicPage, "name" | "stats">): { title: string; description: string } {
+  const { points, games } = p.stats;
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const numbers = games > 0 ? `${count(points, "point")} won, ${count(games, "game")} played, ${winPercent(p.stats)}% won. ` : "";
+  return { title: `${p.name} plays at BH Padel`, description: `${numbers}Join me for padel nights in Miami.` };
+}
 
 export const onNight = (status: PlayerStatus | string) => status !== "dropped";

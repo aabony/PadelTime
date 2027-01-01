@@ -60,6 +60,7 @@ api.use("*", async (c, next) => {
         heardFrom: row.heardFrom,
         showBirthday: row.showBirthday,
         showInstagram: row.showInstagram,
+        publicPhoto: row.publicPhoto,
         asked: parseAsked(row.profileAsked),
       };
     }

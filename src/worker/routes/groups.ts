@@ -247,6 +247,7 @@ function toUserInfo(u: AuthedUser): UserInfo {
     heardFrom: u.heardFrom,
     showBirthday: u.showBirthday,
     showInstagram: u.showInstagram,
+    publicPhoto: u.publicPhoto,
     asked: u.asked,
   };
 }

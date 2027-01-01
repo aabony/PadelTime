@@ -12,7 +12,7 @@ import type { ApiError } from "../lib/api";
 import { birthdayText } from "../../shared/birthday";
 import { levelMeta } from "../../shared/levels";
 import { ordinal, winPercent } from "../../shared/playerPage";
-import type { PastNight, PlayerPage as Page, UpcomingNight } from "../../shared/playerPage";
+import type { PastNight, PlayerPage as Page, PublicPage, UpcomingNight } from "../../shared/playerPage";
 
 // A player's profile (/p/andrew-3f9c0a71b2de): who they are, their numbers and nights, for signed-in players.
 
@@ -21,17 +21,14 @@ export function PlayerPage() {
   const { data, error, loading } = useLoad(
     () =>
       Api.playerPage(slug).catch((e: ApiError) => {
-        if (e.status === 401) return "sign-in" as const;
         if (e.status === 403) return "finish" as const;
         throw e;
       }),
     [slug],
   );
   if (loading) return <PageSpinner />;
-  // Profiles are private to the app: sign in, or finish their own first, and come straight back here.
-  if (data === "sign-in" || data === "finish") {
-    return <Navigate to={`${data === "sign-in" ? "/login" : "/activate"}?next=${encodeURIComponent(`/p/${slug}`)}`} replace />;
-  }
+  // Profiles are for players with one of their own: finish it, and come straight back here.
+  if (data === "finish") return <Navigate to={`/activate?next=${encodeURIComponent(`/p/${slug}`)}`} replace />;
   if (error || !data) {
     return (
       <div className="mx-auto max-w-sm space-y-5 px-5 pt-16 text-center">
@@ -42,19 +39,54 @@ export function PlayerPage() {
       </div>
     );
   }
-  return <PlayerScreen p={data} />;
+  return data.viewer === "public" ? <PublicScreen p={data} /> : <PlayerScreen p={data} />;
+}
+
+/** Signed out: their face, their name, their scoring, and the way in. The rest is for members. */
+function PublicScreen({ p }: { p: PublicPage }) {
+  useTitle(p.name);
+  return (
+    <div className="min-h-dvh bg-canvas pb-10">
+      <div className="bg-royal px-5 pb-24 pt-6 text-white">
+        <div className="mx-auto max-w-lg">
+          <LogoOnBlue to="/" />
+          <div className="mt-8 flex flex-col items-center text-center">
+            <Avatar name={p.name} photo={p.photo} size="fill" className="size-40! border-4 border-white text-5xl!" />
+            <h1 className="mt-5 max-w-full break-words text-[40px] font-black leading-none tracking-tight">{p.name}</h1>
+          </div>
+        </div>
+      </div>
+      <div className="relative mx-auto -mt-14 max-w-lg space-y-5 px-4">
+        <Stats p={p} />
+        <Link to="/register" className="flex min-h-16 w-full items-center justify-center rounded-full bg-lime text-2xl font-black text-navy shadow-sm hover:brightness-95">
+          JOIN ME
+        </Link>
+        <p className="text-center text-[15px] text-help">Padel nights for young professionals in Miami.</p>
+        <p className="text-center text-[15px] text-ink">
+          Already a member?{" "}
+          <Link to={`/login?next=${encodeURIComponent(p.path)}`} className="inline-flex min-h-11 items-center font-bold text-royal">
+            Sign in to see the full profile
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function useTitle(name: string) {
+  useEffect(() => {
+    const before = document.title;
+    document.title = `${name} · BH Padel`;
+    return () => {
+      document.title = before;
+    };
+  }, [name]);
 }
 
 function PlayerScreen({ p }: { p: Page }) {
   const level = levelMeta(p.level);
   const you = p.viewer === "you";
-  useEffect(() => {
-    const before = document.title;
-    document.title = `${p.name} · BH Padel`;
-    return () => {
-      document.title = before;
-    };
-  }, [p.name]);
+  useTitle(p.name);
 
   return (
     <div className="min-h-dvh bg-canvas pb-10">
@@ -149,7 +181,7 @@ function About({ p }: { p: Page }) {
   );
 }
 
-function Stats({ p }: { p: Page }) {
+function Stats({ p }: { p: Pick<Page, "stats"> }) {
   const s = p.stats;
   const cells: [string, ReactNode][] = [
     ["Points won", s.points],
@@ -192,7 +224,7 @@ function ShareBox({ p }: { p: Page }) {
         {copied ? "Link copied" : "Share my profile"}
       </Button>
       <p className="mt-3 text-[15px] text-ink">
-        Only players signed in to the app can open your profile, and only people from your nights see your photo.
+        Members see your whole profile. Anyone else with your link sees your first name, last initial and scoring{p.shows?.publicPhoto ? ", with your photo" : ""}, and a button to join.
       </p>
       <Link to={`/profile?next=${encodeURIComponent(p.path)}`} className="mt-2 inline-flex min-h-11 items-center font-bold text-royal hover:text-royal-dark">
         Change what others see

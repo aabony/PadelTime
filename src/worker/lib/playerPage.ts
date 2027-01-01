@@ -4,7 +4,7 @@ import { parseGender } from "../../shared/genders";
 import { normalizeLevel } from "../../shared/levels";
 import { ownPhoto } from "../../shared/photo";
 import { addUp, isUpcoming, onNight, pageCodeFrom, pageNames, pagePath } from "../../shared/playerPage";
-import type { PastNight, PlayerPage, UpcomingNight } from "../../shared/playerPage";
+import type { PastNight, PlayerPage, PublicPage, UpcomingNight } from "../../shared/playerPage";
 import { beginnerCourtOf } from "../../shared/formats/pools";
 import { teamTable } from "./finals";
 import { computeStandings } from "../../shared/standings";
@@ -52,12 +52,49 @@ function placeOf(session: SessionRow, players: PlayerRow[], tracks: Tracks, play
   return best ? { rank: best.rank, of: best.of, table: best.table } : null;
 }
 
+/** Their numbers a night. Finished nights only, as on the claim list: tests are cancelled nights, and a night in play isn't settled. */
+function nightSums(db: DB, userId: string) {
+  return db
+    .select({
+      sessionId: playerResults.sessionId,
+      points: sql<number>`sum(${playerResults.pointsFor})`,
+      games: sql<number>`count(*)`,
+      wins: sql<number>`sum(case when ${playerResults.result} = 'win' then 1 else 0 end)`,
+      losses: sql<number>`sum(case when ${playerResults.result} = 'loss' then 1 else 0 end)`,
+      ties: sql<number>`sum(case when ${playerResults.result} = 'tie' then 1 else 0 end)`,
+    })
+    .from(playerResults)
+    .innerJoin(sessionPlayers, eq(sessionPlayers.id, playerResults.playerId))
+    .innerJoin(gameSessions, and(eq(gameSessions.id, playerResults.sessionId), inArray(gameSessions.status, ["complete"])))
+    .where(eq(sessionPlayers.userId, userId))
+    .groupBy(playerResults.sessionId);
+}
+
+async function personAt(db: DB, slug: string) {
+  const code = pageCodeFrom(slug);
+  const [person] = code ? await db.select().from(user).where(eq(user.pageCode, code)).limit(1) : [];
+  return person ?? null;
+}
+
+/** What someone who isn't signed in gets: a name, the scoring, and the photo only of a player who chose that. Nothing else. */
+export async function loadPublicPage(db: DB, slug: string): Promise<PublicPage | null> {
+  const person = await personAt(db, slug);
+  if (!person?.pageCode) return null;
+  const sums = await nightSums(db, person.id);
+  const { first, name } = pageNames(person);
+  return {
+    viewer: "public",
+    name,
+    path: pagePath(first, person.pageCode),
+    photo: person.publicPhoto ? ownPhoto(person.image) : null,
+    stats: addUp(sums.map((s) => ({ points: Number(s.points), games: Number(s.games), wins: Number(s.wins), losses: Number(s.losses), ties: Number(s.ties) }))),
+  };
+}
+
 /** Everything a player's profile shows this viewer, or null when the link leads nowhere. Who may ask at all is up to the route. */
 export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser): Promise<PlayerPage | null> {
-  const code = pageCodeFrom(slug);
-  if (!code) return null;
-  const [person] = await db.select().from(user).where(eq(user.pageCode, code)).limit(1);
-  if (!person) return null;
+  const person = await personAt(db, slug);
+  if (!person?.pageCode) return null;
 
   const you = viewer.id === person.id;
   const entries = await db
@@ -71,21 +108,7 @@ export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser): 
   const viewerOn = new Set(theirs.filter((r) => onNight(r.status)).map((r) => r.sessionId));
   const linkTo = (s: SessionRow) => (viewer.isAdmin || viewerOn.has(s.id) ? s.inviteCode : null);
 
-  // Finished nights only, as on the claim list: tests are cancelled nights, and a night in play isn't settled.
-  const sums = await db
-    .select({
-      sessionId: playerResults.sessionId,
-      points: sql<number>`sum(${playerResults.pointsFor})`,
-      games: sql<number>`count(*)`,
-      wins: sql<number>`sum(case when ${playerResults.result} = 'win' then 1 else 0 end)`,
-      losses: sql<number>`sum(case when ${playerResults.result} = 'loss' then 1 else 0 end)`,
-      ties: sql<number>`sum(case when ${playerResults.result} = 'tie' then 1 else 0 end)`,
-    })
-    .from(playerResults)
-    .innerJoin(sessionPlayers, eq(sessionPlayers.id, playerResults.playerId))
-    .innerJoin(gameSessions, and(eq(gameSessions.id, playerResults.sessionId), inArray(gameSessions.status, ["complete"])))
-    .where(eq(sessionPlayers.userId, person.id))
-    .groupBy(playerResults.sessionId);
+  const sums = await nightSums(db, person.id);
   const played = sums.flatMap((s) => {
     const entry = entries.find((e) => e.session.id === s.sessionId);
     return entry ? [{ ...entry, sums: s }] : [];
@@ -124,17 +147,17 @@ export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser): 
     .sort((a, b) => (a.startsAt ?? Infinity) - (b.startsAt ?? Infinity));
 
   // The same rule as GET /photos/:id, which would refuse anyone else.
-  const mayOpenPhoto = you || viewer.isAdmin || entries.some((e) => onNight(e.status) && viewerOn.has(e.session.id));
+  const mayOpenPhoto = you || viewer.isAdmin || !!person.publicPhoto || entries.some((e) => onNight(e.status) && viewerOn.has(e.session.id));
   const { first, name } = pageNames(person);
   return {
     name,
-    path: pagePath(first, code),
+    path: pagePath(first, person.pageCode),
     gender: parseGender(person.gender),
     level: normalizeLevel(person.level),
     photo: mayOpenPhoto ? ownPhoto(person.image) : null,
     birthday: you || person.showBirthday !== false ? birthdayOf(person.dob) : null,
     instagram: you || person.showInstagram !== false ? person.instagram : null,
-    shows: you ? { birthday: person.showBirthday !== false, instagram: person.showInstagram !== false } : null,
+    shows: you ? { birthday: person.showBirthday !== false, instagram: person.showInstagram !== false, publicPhoto: !!person.publicPhoto } : null,
     stats: addUp(past),
     past,
     upcoming,

@@ -96,6 +96,7 @@ export const COLUMNS: Column[] = [
   { migration: "0029_organizers.sql", table: "user", column: "is_organizer", type: NN0 },
   { migration: "0031_profile_sharing.sql", table: "user", column: "show_birthday", type: "integer", after: PAGE_CODES.slice(0, 1) },
   { migration: "0031_profile_sharing.sql", table: "user", column: "show_instagram", type: "integer" },
+  { migration: "0032_public_photo.sql", table: "user", column: "public_photo", type: "integer" },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */

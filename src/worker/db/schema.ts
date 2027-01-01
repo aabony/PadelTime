@@ -38,6 +38,8 @@ export const user = sqliteTable("user", {
   /** Other players see it on their profile. Null: never touched, so they do; only false hides it. */
   showBirthday: integer("show_birthday", { mode: "boolean" }),
   showInstagram: integer("show_instagram", { mode: "boolean" }),
+  /** Their photo is on the public version of their profile too. Null: never said so, so it isn't. */
+  publicPhoto: integer("public_photo", { mode: "boolean" }),
   /** Comma-separated profile questions already shown (src/shared/activate.ts). */
   profileAsked: text("profile_asked"),
   /** The end of the address of their own page (src/shared/playerPage.ts). Unique; null until first asked for. */
