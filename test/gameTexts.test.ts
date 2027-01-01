@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { mayTextAt, newGameText, textStatus, textTargets, type TextCandidate } from "../src/shared/gameTexts";
+import { mayTextAt, newGameText, notifyLabel, textStatus, textTargets, type TextCandidate } from "../src/shared/gameTexts";
 import { readExtras } from "../src/shared/profileExtras";
 import { announceBlocked, sendText, textsConfig, validTwilioSignature } from "../src/worker/lib/gameTexts";
 import type { Env } from "../src/worker/env";
@@ -18,6 +18,11 @@ describe("who gets a text about a new game", () => {
     expect(ids([person()], ["a"])).toEqual([]);
     expect(ids([person(), person({ id: "b" })])).toEqual(["a"]);
   });
+});
+
+it("lists the ways someone picked", () => {
+  expect(notifyLabel({ gameWhatsapp: true, gameTexts: null, gameEmail: true })).toBe("WhatsApp, Email");
+  expect(notifyLabel({ gameWhatsapp: null, gameTexts: false, gameEmail: null })).toBe("");
 });
 
 describe("the text", () => {
@@ -48,6 +53,7 @@ it("only goes out from 8 AM to 8 PM in Miami, for an open game still to come", (
 it("the answer has to be a clear yes or no, and nothing means nothing changes", () => {
   expect(readExtras({ gameTexts: true })).toEqual({ ok: true, extras: { gameTexts: true } });
   expect(readExtras({ gameTexts: "yes" }).ok).toBe(false);
+  expect(readExtras({ gameWhatsapp: true, gameEmail: false })).toEqual({ ok: true, extras: { gameWhatsapp: true, gameEmail: false } });
   expect(readExtras({})).toEqual({ ok: true, extras: {} });
 });
 

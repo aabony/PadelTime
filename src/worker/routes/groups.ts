@@ -9,6 +9,7 @@ import { minGamesToRank, pointsPerGame } from "../../shared/standings";
 import type { GroupRole, MeResponse, PlayerStatus, SessionStatus, SessionSummary, UserInfo } from "../../shared/types";
 import { displayName, isProfileComplete, validateProfile, validateProfileAnswers } from "../../shared/profile";
 import { readExtras, type ProfileExtras } from "../../shared/profileExtras";
+import type { NotifyKey } from "../../shared/gameTexts";
 import { addAsked, parseAsked } from "../../shared/activate";
 import { beginnerCourtOf } from "../../shared/formats/pools";
 import { normalizeDropAfter } from "../../shared/drop";
@@ -247,15 +248,23 @@ function toUserInfo(u: AuthedUser): UserInfo {
     heardFrom: u.heardFrom,
     showBirthday: u.showBirthday,
     showInstagram: u.showInstagram,
+    gameWhatsapp: u.gameWhatsapp,
     gameTexts: u.gameTexts,
+    gameEmail: u.gameEmail,
     publicPhoto: u.publicPhoto,
     asked: u.asked,
   };
 }
 
-/** When they said yes or no to texts about new games, kept with the answer. */
-const consentStamp = (u: AuthedUser, extras: Partial<ProfileExtras>) =>
-  extras.gameTexts !== undefined && extras.gameTexts !== u.gameTexts ? { gameTextsAt: now() } : {};
+/** When they said yes or no to each way of hearing about new games, kept with the answer. */
+const consentStamp = (u: AuthedUser, extras: Partial<ProfileExtras>) => {
+  const changed = (key: NotifyKey) => extras[key] !== undefined && extras[key] !== u[key];
+  return {
+    ...(changed("gameTexts") && { gameTextsAt: now() }),
+    ...(changed("gameWhatsapp") && { gameWhatsappAt: now() }),
+    ...(changed("gameEmail") && { gameEmailAt: now() }),
+  };
+};
 
 // The player profile: everything we ask once at registration. Validation is
 // shared with the form (src/shared/profile.ts). `name` is kept as "First Last"

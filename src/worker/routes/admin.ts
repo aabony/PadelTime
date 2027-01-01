@@ -100,6 +100,9 @@ adminRoutes.get("/admin/members", async (c) => {
       ntrp: row.ntrp,
       instagram: row.instagram,
       heardFrom: row.heardFrom,
+      gameWhatsapp: row.gameWhatsapp,
+      gameTexts: row.gameTexts,
+      gameEmail: row.gameEmail,
       ...profile,
     };
   });

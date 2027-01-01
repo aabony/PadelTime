@@ -1,5 +1,8 @@
-// "Notify me about new games": texts (SMS) to players who asked for them when a
-// new game opens. These are marketing texts, so US rules apply: only to people
+// "Notify me about new games", by WhatsApp, SMS or email: each is its own switch.
+// Only SMS is sent by the app so far; the others say who would like what (on
+// Members and the Announce card).
+//
+// SMS: texts to players who asked for them when a new game opens. These are marketing texts, so US rules apply: only to people
 // who switched them on themselves, on a number confirmed with a code, in the
 // daytime, and STOP always works (Twilio handles the reply).
 //
@@ -8,6 +11,21 @@
 import { splitPhone } from "./phone";
 
 export const TEXTS_LABEL = "Notify me about new games";
+
+/** The ways to hear about new games, in the order they're offered. Each key is an answer on the account. */
+export const NOTIFY_WAYS = [
+  { key: "gameWhatsapp", label: "WhatsApp" },
+  { key: "gameTexts", label: "SMS" },
+  { key: "gameEmail", label: "Email" },
+] as const;
+export type NotifyKey = (typeof NOTIFY_WAYS)[number]["key"];
+/** null: never answered, which is not a yes. */
+export type NotifyChoice = Record<NotifyKey, boolean | null>;
+
+export const wantsNews = (c: NotifyChoice): boolean => NOTIFY_WAYS.some((w) => c[w.key]);
+/** "WhatsApp, SMS", or "" for nobody's choice. */
+export const notifyLabel = (c: NotifyChoice): string => NOTIFY_WAYS.filter((w) => c[w.key]).map((w) => w.label).join(", ");
+
 export const TEXTS_CONSENT =
   "I agree to get automated marketing texts from BH Padel about new games, usually 1 or 2 a week. Agreeing isn't required to play or buy anything. Message and data rates may apply. Reply STOP to stop, HELP for help.";
 
@@ -40,12 +58,11 @@ export function newGameText(night: { name: string; when: string; venue: string |
 }
 
 /** Everything about an account that decides whether it may be texted. */
-export interface TextCandidate {
+export interface TextCandidate extends Pick<NotifyChoice, "gameTexts"> {
   id: string;
   name: string;
   phone: string | null;
   phoneVerified: boolean;
-  gameTexts: boolean | null;
 }
 
 /**
@@ -78,8 +95,8 @@ export interface AnnounceSummary {
   text: string;
   /** How many get it if it's sent now. */
   count: number;
-  /** Accounts that said yes, and all of them. */
-  optedIn: number;
+  /** Accounts that want news by each way, and all of them. */
+  wants: Record<NotifyKey, number>;
   members: number;
   sent: number;
   delivered: number;

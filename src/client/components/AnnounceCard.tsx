@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { SessionDetail } from "../../shared/types";
+import { NOTIFY_WAYS } from "../../shared/gameTexts";
 import { Api, ApiError, useLoad } from "../lib/api";
 import { ask } from "./Ask";
 import { Badge, Button, Card, ErrorNote, SectionHeader } from "./ui";
@@ -41,14 +42,19 @@ export function AnnounceCard({ d }: { d: SessionDetail }) {
       return { text: failed ? `Sent to ${people(sent)}. ${failed} didn't go through` : `Sent to ${people(sent)}`, ok: failed === 0 };
     });
   };
+  const others = data.wants.gameWhatsapp + data.wants.gameEmail;
   const ready = data.configured && !data.blocked;
 
   return (
     <Card>
       <SectionHeader title="Announce this game" />
       <p className="text-sm text-muted">
-        {data.optedIn === 0 ? "Nobody has turned on texts about new games yet" : `${data.optedIn} of ${data.members} members asked for texts about new games`}. Share <b className="text-navy">bhpadel.app/texts</b> to get more.
+        {others + data.wants.gameTexts === 0
+          ? `None of your ${people(data.members)} asked to hear about new games yet.`
+          : `Want to hear about new games: ${NOTIFY_WAYS.map((w) => `${w.label} ${data.wants[w.key]}`).join(" · ")}.`}{" "}
+        Share <b className="text-navy">bhpadel.app/texts</b> to get more.
       </p>
+      {others > 0 && <p className="mt-1 text-sm text-muted">This sends SMS only. For WhatsApp, share the invite link in your group.</p>}
       <p className="mt-3 break-words rounded-2xl bg-canvas px-3 py-2.5 text-sm text-navy">{data.text}</p>
       {(data.sent > 0 || data.unsure > 0 || data.failed.length > 0) && (
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -82,7 +88,7 @@ export function AnnounceCard({ d }: { d: SessionDetail }) {
       ) : (
         <p className="mt-3 text-sm font-semibold text-amber-dark">{data.configured ? data.blocked : "Texts aren't switched on yet: the phone carriers have to approve them first."}</p>
       )}
-      {ready && data.count === 0 && data.optedIn > 0 && <p className="mt-2 text-sm text-muted">Everyone who asked is already in this game or has been told.</p>}
+      {ready && data.count === 0 && data.wants.gameTexts > 0 && <p className="mt-2 text-sm text-muted">Everyone who picked SMS is already in this game or has been told.</p>}
       {note && <p className={`mt-2 text-sm font-semibold ${note.ok ? "text-mint-dark" : "text-rose-dark"}`}>{note.text}</p>}
       <ErrorNote message={problem} />
     </Card>

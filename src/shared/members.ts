@@ -2,6 +2,7 @@
 // and what they've played. Search, sort and the CSV export live here so the
 // page and the tests agree.
 import { genderMeta } from "./genders";
+import { notifyLabel } from "./gameTexts";
 import { levelMeta } from "./levels";
 import { normalizePhone } from "./phone";
 import { ageAt } from "./profile";
@@ -25,7 +26,7 @@ export interface MemberStats {
   lastPlayedAt: number | null;
 }
 
-export interface MemberRow extends StoredProfile, Omit<ProfileExtras, "showBirthday" | "showInstagram" | "publicPhoto" | "gameTexts"> {
+export interface MemberRow extends StoredProfile, Omit<ProfileExtras, "showBirthday" | "showInstagram" | "publicPhoto"> {
   id: string;
   name: string;
   email: string;
@@ -196,6 +197,7 @@ export const CSV_HEADER = [
   "Tennis",
   "Instagram",
   "Invited by / heard from",
+  "New games by",
   "Registered",
   "Tournaments",
   "Games",
@@ -224,6 +226,7 @@ export function membersCsv(members: MemberRow[], today = new Date()): string {
     tennisLabel(m) ?? "",
     m.instagram ?? "",
     m.heardFrom ?? "",
+    notifyLabel(m),
     isoDate(m.registeredAt),
     m.stats.tournaments,
     m.stats.games,

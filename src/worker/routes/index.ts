@@ -62,7 +62,9 @@ api.use("*", async (c, next) => {
         heardFrom: row.heardFrom,
         showBirthday: row.showBirthday,
         showInstagram: row.showInstagram,
+        gameWhatsapp: row.gameWhatsapp,
         gameTexts: row.gameTexts,
+        gameEmail: row.gameEmail,
         publicPhoto: row.publicPhoto,
         asked: parseAsked(row.profileAsked),
       };

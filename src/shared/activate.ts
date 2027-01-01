@@ -4,6 +4,7 @@
 // To add a question: give it a key here, put it in a step, say in `needs` when
 // it is unanswered, and draw it in src/client/components/ActivateDialog.tsx.
 // Everyone who already went through the steps is then asked just that one.
+import { NOTIFY_WAYS } from "./gameTexts";
 import { realEmail } from "./phone";
 import { namesFromLegacy, profileStage } from "./profile";
 import type { UserInfo } from "./types";
@@ -58,7 +59,7 @@ function needs(u: UserInfo, q: ActivateQuestion): boolean {
     case "tennis":
       return u.playsTennis == null && unasked;
     case "texts":
-      return u.gameTexts == null && unasked;
+      return NOTIFY_WAYS.every((w) => u[w.key] == null) && unasked;
     case "name":
       // A name the organizer typed in is checked by its owner, once.
       return !u.firstName || !u.lastName || (profileStage(u) === "check" && unasked);

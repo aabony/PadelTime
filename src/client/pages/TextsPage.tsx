@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Logo } from "../App";
-import { GameTextsSwitch } from "../components/ExtraQuestions";
+import { GameNotify } from "../components/ExtraQuestions";
 import { LegalFooter } from "../components/LegalFooter";
 import { Button, ErrorNote, PageSpinner } from "../components/ui";
+import type { NotifyChoice } from "../../shared/gameTexts";
+import { wantsNews } from "../../shared/gameTexts";
 import { Api, useLoad } from "../lib/api";
 import { authClient } from "../lib/auth";
 
@@ -22,7 +24,7 @@ export function TextsPage() {
       </header>
       <main className="mx-auto max-w-sm px-4 py-8">
         <h1 className="text-3xl font-black leading-tight tracking-tight text-navy">Be first to hear about new games</h1>
-        <p className="mt-2 text-[15px] text-help">When a new BH Padel game opens, you get a text with the day, the place and a link to save your spot.</p>
+        <p className="mt-2 text-[15px] text-help">When a new BH Padel game opens, we tell you the day, the place and how to save your spot. By SMS it looks like this:</p>
         <p className="mt-5 rounded-2xl rounded-bl-md bg-white p-4 text-[15px] text-navy shadow-sm">
           BH Padel: new game! Social Mexicano, Thu Jan 14 at 8:00 PM. Save your spot: bhpadel.app/join/... Reply STOP to stop.
         </p>
@@ -38,9 +40,9 @@ function SignedOut() {
   const signIn = "/login?next=%2Ftexts";
   return (
     <>
-      <GameTextsSwitch on={false} onChange={() => window.location.assign(signIn)} />
+      <GameNotify showAll value={{ gameWhatsapp: null, gameTexts: null, gameEmail: null }} onChange={() => window.location.assign(signIn)} />
       <Link to={signIn} className="mt-5 flex h-12 items-center justify-center rounded-2xl bg-royal font-bold text-white hover:bg-royal-dark">
-        Sign in or sign up to turn it on
+        Sign in or sign up to choose
       </Link>
     </>
   );
@@ -48,21 +50,22 @@ function SignedOut() {
 
 function MySwitch() {
   const { data, error, loading } = useLoad(() => Api.profile(), []);
-  const [on, setOn] = useState<boolean | null>(null);
+  const [picked, setPicked] = useState<NotifyChoice | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   if (loading) return <PageSpinner />;
   if (error || !data) return <ErrorNote message={error ?? "Couldn't load your profile"} />;
-  const now = on ?? data.user.gameTexts === true;
-  const save = async (gameTexts: boolean) => {
+  const { gameWhatsapp, gameTexts, gameEmail } = data.user;
+  const choice = picked ?? { gameWhatsapp, gameTexts, gameEmail };
+  const save = async (next: NotifyChoice) => {
     if (saving) return;
     setSaving(true);
     setProblem(null);
-    setOn(gameTexts);
+    setPicked(next);
     try {
-      await Api.saveAnswers({ gameTexts, asked: ["texts"] });
+      await Api.saveAnswers({ gameWhatsapp: next.gameWhatsapp === true, gameTexts: next.gameTexts === true, gameEmail: next.gameEmail === true, asked: ["texts"] });
     } catch (e) {
-      setOn(!gameTexts);
+      setPicked(choice);
       setProblem((e as Error).message);
     } finally {
       setSaving(false);
@@ -70,14 +73,14 @@ function MySwitch() {
   };
   return (
     <>
-      <GameTextsSwitch on={now} onChange={(v) => void save(v)} />
+      <GameNotify showAll value={choice} onChange={(v) => void save(v)} />
       <ErrorNote message={problem} />
-      {now && !saving && (
+      {wantsNews(choice) && !saving && (
         <p className="mt-4 font-bold text-mint-dark" role="status">
-          You're on the list. If you ever replied STOP to us, text START to that number too.
+          Saved. You're on the list.{choice.gameTexts && " If you ever replied STOP to us, text START to that number too."}
         </p>
       )}
-      {now && !data.user.phoneVerified && (
+      {choice.gameTexts && !data.user.phoneVerified && (
         <p className="mt-2 text-[15px] text-help">
           One more step: <Link to="/activate?required=1&next=%2Ftexts" className="font-bold text-royal">confirm your phone number</Link> so we can text it.
         </p>

@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { sessionPlayers, textMessages, user } from "../db/schema";
 import type { Env } from "../env";
-import { mayTextAt, newGameText, textStatus, textTargets, TEXTS_FROM_HOUR, type TextCandidate } from "../../shared/gameTexts";
+import { mayTextAt, newGameText, textStatus, textTargets, TEXTS_FROM_HOUR, type NotifyChoice, type TextCandidate } from "../../shared/gameTexts";
 import { nextStatus, whenText } from "../../shared/whatsapp";
 import type { DB, SessionRow } from "./detail";
 import { now } from "./util";
@@ -69,8 +69,8 @@ export function announceBlocked(night: Pick<SessionRow, "status" | "profileNight
 }
 
 export async function announcementFor(db: DB, sessionId: string, skipFailed = false) {
-  const people: TextCandidate[] = await db
-    .select({ id: user.id, name: user.name, phone: user.phone, phoneVerified: user.phoneVerified, gameTexts: user.gameTexts })
+  const people: (TextCandidate & NotifyChoice)[] = await db
+    .select({ id: user.id, name: user.name, phone: user.phone, phoneVerified: user.phoneVerified, gameWhatsapp: user.gameWhatsapp, gameTexts: user.gameTexts, gameEmail: user.gameEmail })
     .from(user);
   const inGame = await db
     .select({ userId: sessionPlayers.userId })

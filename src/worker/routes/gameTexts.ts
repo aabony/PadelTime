@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
-import type { AnnounceResult, AnnounceSummary } from "../../shared/gameTexts";
+import type { AnnounceResult, AnnounceSummary, NotifyKey } from "../../shared/gameTexts";
 import { splitPhone } from "../../shared/phone";
 import { loadSession, type SessionRow } from "../lib/detail";
 import { announce, announceBlocked, announcementFor, announcementText, appUrlOf, applyTextStatus, sendText, TEXT_BATCH, textsConfig, validTwilioSignature } from "../lib/gameTexts";
@@ -25,13 +25,14 @@ gameTextRoutes.get("/sessions/:id/announce", async (c) => {
   const { people, log, targets } = await announcementFor(c.get("db"), m.night.id);
   const names = new Map(people.map((p) => [p.id, p.name]));
   const count = (status: string) => log.filter((x) => x.status === status).length;
+  const wants = (key: NotifyKey) => people.filter((p) => p[key]).length;
   const unsure = log.filter((x) => x.status === "queued" && x.error).length;
   const summary: AnnounceSummary = {
     configured: textsConfig(c.env) !== null,
     blocked: announceBlocked(m.night, now(), timeZoneOf(c.env)),
     text: announcementText(c.env, m.night),
     count: targets.length,
-    optedIn: people.filter((p) => p.gameTexts).length,
+    wants: { gameWhatsapp: wants("gameWhatsapp"), gameTexts: wants("gameTexts"), gameEmail: wants("gameEmail") },
     members: people.length,
     sent: log.length - count("failed") - unsure,
     unsure,
