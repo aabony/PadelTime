@@ -131,6 +131,8 @@ export const Api = {
     return req<{ id: string }>(`/sessions/${id}/photos`, { method: "POST", body, headers: undefined }, UPLOAD_TIMEOUT_MS);
   },
   deleteNightPhoto: (id: string, photoId: string) => req<{ ok: true }>(`/sessions/${id}/photos/${photoId}`, { method: "DELETE" }),
+  /** Admins: the name WhatsApp shows for the business number, and the one it should show. */
+  whatsAppName: () => req<{ name: string | null; wanted: string }>("/whatsapp/name"),
   registerWhatsApp: (pin: string) => req<{ ok: true }>("/whatsapp/register", post({ pin })),
   /** The nights this person runs that can still get a reminder. */
   reminderNights: () => req<{ nights: { id: string; name: string; startsAt: number | null }[] }>("/reminders"),

@@ -13,7 +13,7 @@ import {
   whenText,
   type WaCandidate,
 } from "../src/shared/whatsapp";
-import { autoReminderTimes, autoRemindHours, registerNumber, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
+import { autoReminderTimes, autoRemindHours, numberName, registerNumber, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
 import type { Env } from "../src/worker/env";
 
 const env = { WHATSAPP_TOKEN: "tok", WHATSAPP_PHONE_NUMBER_ID: "123" } as Env;
@@ -183,6 +183,20 @@ describe("connecting the number", () => {
     expect((await registerNumber(env, "12ab")).ok).toBe(false);
     const fetcher = (async () => new Response(JSON.stringify({ error: { code: 133005, message: "Two step verification PIN Mismatch" } }), { status: 400 })) as unknown as typeof fetch;
     expect(await registerNumber(env, "654321", fetcher)).toEqual({ ok: false, error: "133005: Two step verification PIN Mismatch" });
+  });
+});
+
+describe("the number's name", () => {
+  it("reads the name WhatsApp shows, and nothing when Meta refuses", async () => {
+    let url = "";
+    const ok = (async (u: string) => {
+      url = u;
+      return new Response(JSON.stringify({ verified_name: "Old Name", id: "123" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    expect(await numberName(env, ok)).toBe("Old Name");
+    expect(url).toBe("https://graph.facebook.com/v23.0/123?fields=verified_name");
+    const no = (async () => new Response(JSON.stringify({ error: { code: 190 } }), { status: 401 })) as unknown as typeof fetch;
+    expect(await numberName(env, no)).toBeNull();
   });
 });
 

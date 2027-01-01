@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { applyStatuses, registerNumber, statusUpdates, validSignature } from "../lib/whatsapp";
+import { applyStatuses, numberName, registerNumber, statusUpdates, validSignature } from "../lib/whatsapp";
 import type { ApiCtx } from "./context";
 
 export const whatsappRoutes = new Hono<ApiCtx>();
@@ -37,6 +37,12 @@ whatsappRoutes.post("/whatsapp/webhook", async (c) => {
     console.error("WhatsApp webhook failed:", e);
   }
   return c.text("ok", 200);
+});
+
+// Admins: the name WhatsApp shows. An approved new name only shows after the number is registered again.
+whatsappRoutes.get("/whatsapp/name", async (c) => {
+  if (!c.get("user")?.isAdmin) return c.json({ error: "Admins only" }, 403);
+  return c.json({ name: await numberName(c.env), wanted: "BH Padel" });
 });
 
 // Admins: switch the business number on for sending (fixes 133010 "Account not registered").

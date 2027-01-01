@@ -136,6 +136,21 @@ export async function registerNumber(env: Env, pin: string, fetcher: typeof fetc
   }
 }
 
+/** The name WhatsApp shows for the business number, or null when Meta doesn't say. */
+export async function numberName(env: Env, fetcher: typeof fetch = fetch): Promise<string | null> {
+  if (!whatsappConfigured(env)) return null;
+  try {
+    const res = await fetcher(`https://graph.facebook.com/${GRAPH_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}?fields=verified_name`, {
+      headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    const data = (await res.json()) as { verified_name?: string };
+    return (res.ok && data.verified_name) || null;
+  } catch {
+    return null;
+  }
+}
+
 /** The night's roster with each player's phone and first name, as reminder candidates. */
 export async function candidatesFor(db: DB, sessionId: string, playerIds?: string[]): Promise<WaCandidate[]> {
   const where = playerIds

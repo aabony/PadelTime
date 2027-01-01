@@ -267,10 +267,7 @@ function AddReminder({ night, data, onDone, onStale }: { night: ReminderNight; d
 
 /** Shown when Meta says the business number isn't registered yet (133010): one tap to switch it on. */
 function ConnectNumber() {
-  const [pin, setPin] = useState("");
-  const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   if (done) return <p className="text-sm font-semibold text-mint-dark"><Icon name="check" /> Number connected. Send the reminder again.</p>;
   return (
     <div className="rounded-2xl bg-amber-soft p-3 text-sm">
@@ -278,6 +275,44 @@ function ConnectNumber() {
       <p className="mt-1 text-xs text-muted">
         Enter the 6-digit PIN you set when adding the number in Meta (or pick a new one if you didn't set one), then tap Connect.
       </p>
+      <PinForm label="Connect number" onDone={() => setDone(true)} />
+    </div>
+  );
+}
+
+/** Admins: Meta approved a new name for the number, but shows it only once the number is registered again. */
+export function WhatsAppName() {
+  const { data, reload } = useLoad(() => Api.whatsAppName(), []);
+  const [done, setDone] = useState(false);
+  if (!data?.name) return null;
+  if (data.name === data.wanted) return done ? <p className="text-sm font-semibold text-mint-dark"><Icon name="check" /> WhatsApp now shows {data.name}.</p> : null;
+  return (
+    <Card className="space-y-2 p-4">
+      <p className="font-bold text-navy">WhatsApp still shows your name as {data.name}</p>
+      <p className="text-sm text-muted">
+        Once Meta has approved {data.wanted}, enter the number's 6-digit PIN to switch it over. If you don't remember the PIN, set a new one in WhatsApp Manager first: Phone numbers, the gear, Two-step verification.
+      </p>
+      {done ? (
+        <p className="text-sm font-semibold text-ink">Meta accepted it. The new name can take a little while to show, so check back later.</p>
+      ) : (
+        <PinForm
+          label="Apply the new name"
+          onDone={() => {
+            setDone(true);
+            reload();
+          }}
+        />
+      )}
+    </Card>
+  );
+}
+
+function PinForm({ label, onDone }: { label: string; onDone: () => void }) {
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
       <div className="mt-2 flex gap-2">
         <input
           aria-label="WhatsApp PIN"
@@ -297,7 +332,8 @@ function ConnectNumber() {
             setError(null);
             try {
               await Api.registerWhatsApp(pin);
-              setDone(true);
+              setPin("");
+              onDone();
             } catch (e) {
               setError((e as Error).message);
             } finally {
@@ -305,10 +341,10 @@ function ConnectNumber() {
             }
           }}
         >
-          Connect number
+          {label}
         </Button>
       </div>
       <ErrorNote message={error} />
-    </div>
+    </>
   );
 }
