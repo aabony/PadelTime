@@ -14,10 +14,8 @@ export const WA_TEMPLATES = {
   waitlist_spot_open: { label: "Off the waitlist" },
   /** "Hi {{1}}, your spot for {{2}} on {{3}} isn't marked as paid yet. …: {{4}} Thanks!" The link opens the join page, which leads to paying. */
   payment_reminder: { label: "Payment reminder" },
-  /** About the account, not the night: {{1}} first name, {{2}} what's missing. Its button opens /activate. */
+  /** About the account, not the night: {{1}} first name only. The link to /activate is in the text. */
   finish_profile: { label: "Finish your profile" },
-  /** The shorter wording: {{1}} first name only, with the link in the text. Used once Meta has approved it. */
-  finish_profile_short: { label: "Finish your profile" },
 } as const;
 
 export type WaKind = keyof typeof WA_TEMPLATES;

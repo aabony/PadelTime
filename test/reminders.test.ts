@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { dueNow, kindsFor, parseOff, scheduleProblem } from "../src/shared/reminders";
 import { autoReminderAt } from "../src/shared/whatsapp";
-import { sendProfileMessage } from "../src/worker/lib/reminders";
+import { sendReminder, type Audience } from "../src/worker/lib/reminders";
+import type { DB, SessionRow } from "../src/worker/lib/detail";
 import type { Env } from "../src/worker/env";
 
 const at = (iso: string) => Date.parse(iso);
@@ -66,18 +67,17 @@ describe("the automatic ones", () => {
 });
 
 describe("the finish-your-profile message", () => {
-  it("uses the longer approved wording while Meta reviews the shorter one", async () => {
+  it("fills the template with the first name only", async () => {
     const env = { WHATSAPP_TOKEN: "tok", WHATSAPP_PHONE_NUMBER_ID: "123" } as Env;
-    const tried: string[] = [];
+    const sent: unknown[] = [];
     const fetcher = (async (_url: string, init: RequestInit) => {
       const t = JSON.parse(String(init.body)).template;
-      tried.push(`${t.name} ${t.components[0].parameters.length}`);
-      if (t.name === "finish_profile_short") return new Response(JSON.stringify({ error: { code: 132001, message: "does not exist" } }), { status: 404 });
+      sent.push([t.name, t.components[0].parameters.map((p: { text: string }) => p.text)]);
       return new Response(JSON.stringify({ messages: [{ id: "wamid.1" }] }), { status: 200 });
     }) as unknown as typeof fetch;
-    expect((await sendProfileMessage(env, "13055550001", "Dana", "level", fetcher)).ok).toBe(true);
-    await sendProfileMessage(env, "13055550002", "Avi", "level", fetcher);
-    // Both English codes tried once, then straight to the approved one.
-    expect(tried).toEqual(["finish_profile_short 1", "finish_profile_short 1", "finish_profile 2", "finish_profile 2"]);
+    const db = { insert: () => ({ values: async () => {} }) } as unknown as DB;
+    const audience = { send: [{ playerId: "p1", userId: "u1", name: "Dana K", firstName: "Dana", phone: "+13055550001", to: "13055550001" }], noPhone: [] } as unknown as Audience;
+    await sendReminder(env, db, { id: "n1" } as SessionRow, "finish_profile", audience, "https://bhpadel.app", fetcher);
+    expect(sent).toEqual([["finish_profile", ["Dana"]]]);
   });
 });

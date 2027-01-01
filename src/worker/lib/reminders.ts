@@ -2,37 +2,34 @@ import { and, desc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import type { Env } from "../env";
 import { gameSessions, nightReminders, user, waMessages } from "../db/schema";
 import { parseGender } from "../../shared/genders";
-import { isProfileComplete, listWords, stillMissing } from "../../shared/profile";
+import { isProfileComplete } from "../../shared/profile";
 import { dueNow, isReminderKind, kindsFor, PROFILE_GAP_MS, REMINDER_GAP_MS, type ReminderKind } from "../../shared/reminders";
 import { greetingName, REMINDER_KINDS, reminderTargets, type WaCandidate } from "../../shared/whatsapp";
 import { loadPlayers, type DB, type SessionRow } from "./detail";
 import { stillOwes } from "./payments";
 import { now } from "./util";
-import { alreadySent, candidatesFor, sendLogged, sendTemplate, sendToPlayers, whatsappConfigured, type SendResult } from "./whatsapp";
+import { alreadySent, candidatesFor, sendLogged, sendTemplate, sendToPlayers, whatsappConfigured } from "./whatsapp";
 
 type Target = WaCandidate & { to: string };
 export interface Audience {
   send: Target[];
   noPhone: string[];
-  /** finish_profile: what each account is missing, by account id. */
-  missing: Map<string, string>;
 }
 
 /** Who gets this reminder if it goes out now. */
 export async function audienceFor(db: DB, night: SessionRow, kind: ReminderKind, at = now()): Promise<Audience> {
   let players = await candidatesFor(db, night.id);
-  const missing = new Map<string, string>();
+  const unfinished = new Set<string>();
   let skip: Set<string>;
   if (kind === "finish_profile") {
     const ids = players.flatMap((p) => (p.userId ? [p.userId] : []));
     // 100 bound values a statement.
     for (let i = 0; i < ids.length; i += 90) {
       for (const a of await db.select().from(user).where(inArray(user.id, ids.slice(i, i + 90)))) {
-        const profile = { ...a, gender: parseGender(a.gender) };
-        if (!isProfileComplete(profile)) missing.set(a.id, listWords(stillMissing(profile)) || "first and last name");
+        if (!isProfileComplete({ ...a, gender: parseGender(a.gender) })) unfinished.add(a.id);
       }
     }
-    players = players.filter((p) => p.userId && missing.has(p.userId));
+    players = players.filter((p) => p.userId && unfinished.has(p.userId));
     // Whichever night asked them last.
     const asked = await db
       .select({ userId: waMessages.userId, phone: waMessages.phone })
@@ -48,27 +45,14 @@ export async function audienceFor(db: DB, night: SessionRow, kind: ReminderKind,
     skip = await alreadySent(db, night.id, kind === "game_reminder" ? REMINDER_KINDS : kind, false, at - REMINDER_GAP_MS);
   }
   const { send, noPhone } = reminderTargets(players, skip);
-  return { send, noPhone: noPhone.map((p) => p.name), missing };
-}
-
-/** When Meta last said the shorter wording isn't approved (per isolate), so it isn't tried for every person. */
-let shortRefusedAt = 0;
-
-/** The shorter wording once Meta has approved it, the longer approved one until then. */
-export async function sendProfileMessage(env: Env, to: string, first: string, missing: string, fetcher: typeof fetch = fetch): Promise<SendResult> {
-  if (now() - shortRefusedAt > 10 * 60_000) {
-    const r = await sendTemplate(env, to, "finish_profile_short", [first], fetcher);
-    // 132001: no approved template by that name.
-    if (r.ok || !r.error.startsWith("132001")) return r;
-    shortRefusedAt = now();
-  }
-  return sendTemplate(env, to, "finish_profile", [first, missing], fetcher);
+  return { send, noPhone: noPhone.map((p) => p.name) };
 }
 
 export async function sendReminder(env: Env, db: DB, night: SessionRow, kind: ReminderKind, audience: Audience, appUrl: string, fetcher: typeof fetch = fetch) {
   if (kind !== "finish_profile") return sendToPlayers(env, db, night, kind, audience.send, appUrl, fetcher);
   return sendLogged(db, night.id, "finish_profile", audience.send, (p) =>
-    sendProfileMessage(env, p.to, greetingName(p.firstName, p.name), audience.missing.get(p.userId ?? "") ?? "some details", fetcher),
+    // The link is in the template's own text, so the name is its only value.
+    sendTemplate(env, p.to, "finish_profile", [greetingName(p.firstName, p.name)], fetcher),
   );
 }
 
