@@ -108,8 +108,9 @@ ok("the place matches the night's results page", place.rank === results.findInde
 ok("upcoming in order, without the one she left", mine.upcoming.map((n) => n.name).join() === "Social Mexicano,Noa's other night", JSON.stringify(mine.upcoming));
 
 const out = await nobody.api("GET", `/players/${slug}`);
-const madeUp = await nobody.api("GET", "/players/noa-000000000000");
-ok("signed out: nothing, and no telling a real link from a made-up one", out.status === 401 && JSON.stringify(out) === JSON.stringify(madeUp), JSON.stringify(out));
+ok("signed out: name and scoring, and not one thing more", Object.keys(out.body).sort().join() === "name,past,path,photo,stats,viewer" && out.body.name === "Noa L." && out.body.photo === null && out.body.stats.points === 64 && !/Taurus|secret|Ultra|Mexicano|Levy|birthday|level/.test(JSON.stringify(out.body)), JSON.stringify(out));
+ok("signed out: the nights she played, without links or places; the cancelled one isn't there", out.body.past.map((n) => n.name).join() === "Open Night,Thursday Padel" && out.body.past.every((n) => n.code === null), JSON.stringify(out.body.past));
+ok("signed out: the scoring is the same as on the full profile", JSON.stringify(out.body.stats) === JSON.stringify(mine.stats));
 ok("signed in without a profile: finish it first", (await unfinished.api("GET", `/players/${slug}`)).status === 403);
 const own = (await unfinished.api("GET", "/me/page")).body.path.split("/").pop();
 ok("their own opens all the same", (await unfinished.api("GET", `/players/${own}`)).body.viewer === "you");
@@ -133,7 +134,21 @@ ok("photo: same night yes, stranger no", !!(await photoFor(noa)) && (await photo
 
 const html = await nobody.ctx.request.get(BASE + path);
 const shell = await html.text();
-ok("link preview: says nothing about her", shell.includes('content="A player\'s profile"') && !/Noa L|Intermediate|64 points/.test(shell), shell.slice(0, 1500));
+ok("link preview: name and scoring only", shell.includes('content="Noa L. plays at BH Padel"') && shell.includes("64 points won, 5 games played, 60% won.") && !/Intermediate|Taurus|secret\.handle/.test(shell), shell.slice(0, 1500));
+// The photo is public only once its owner says so, and stops being when they take that back.
+const anon = async () => ({ page: (await nobody.api("GET", `/players/${dans}`)).body.photo, file: (await nobody.ctx.request.get(BASE + (await dan.api("GET", "/me/profile")).body.user.photo)).status() });
+const off = await anon();
+await dan.api("PATCH", "/me/profile", { publicPhoto: true });
+const on = await anon();
+if (SHOTS) {
+  await nobody.page.goto(`${BASE}/p/${dans}`);
+  await nobody.page.getByText("JOIN ME").waitFor();
+  await nobody.page.waitForLoadState("networkidle");
+  await shot(nobody.page, "public-photo");
+}
+await dan.api("PATCH", "/me/profile", { publicPhoto: false });
+const offAgain = await anon();
+ok("photo signed out: only while its owner has it on", off.page === null && off.file === 401 && !!on.page && on.file === 200 && offAgain.page === null && offAgain.file === 401, JSON.stringify({ off, on, offAgain }));
 ok("kept out of search engines", html.headers()["x-robots-tag"] === "noindex");
 ok("a made-up link leads nowhere", (await noa.api("GET", "/players/noa-000000000000")).status === 404);
 
@@ -154,10 +169,16 @@ await noa.page.getByRole("menuitem", { name: "My profile" }).click();
 await noa.page.getByRole("button", { name: "Share my profile" }).waitFor();
 await shot(noa.page, "own");
 
-// Someone the link was sent to: sign in, and straight back to the profile.
+// Someone the link was sent to: the public version, and both ways in.
 await nobody.page.goto(BASE + path);
-await nobody.page.waitForURL((u) => u.pathname === "/login" && u.searchParams.get("next") === path);
-await shot(nobody.page, "signed-out");
+const join = nobody.page.getByRole("link", { name: "JOIN ME" });
+await join.waitFor();
+await shot(nobody.page, "public");
+const member = await nobody.page.getByRole("link", { name: "Sign in to see the full profile" }).getAttribute("href");
+ok("members sign in and come back to the profile", member === `/login?next=${encodeURIComponent(path)}`, member);
+await join.click();
+await nobody.page.waitForURL((u) => u.pathname === "/register");
+await shot(nobody.page, "join");
 await unfinished.page.goto(BASE + path);
 await unfinished.page.waitForURL((u) => ["/activate", "/profile"].includes(u.pathname) && u.searchParams.get("next") === path);
 

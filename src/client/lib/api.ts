@@ -10,7 +10,7 @@ import type {
   UserInfo,
 } from "../../shared/types";
 import type { TeamFinals } from "../../shared/teamNight";
-import type { PlayerPage } from "../../shared/playerPage";
+import type { PlayerPage, PublicPage } from "../../shared/playerPage";
 import type { ClaimInfo } from "../../shared/claim";
 import type { MembersResponse } from "../../shared/members";
 import type { AutoReminderKind } from "../../shared/whatsapp";
@@ -78,7 +78,7 @@ export const Api = {
   /** Just my profile, without my tournaments. */
   profile: () => req<{ user: UserInfo }>("/me/profile"),
   /** Someone's own page, by the last part of its address. */
-  playerPage: (slug: string) => req<PlayerPage>(`/players/${encodeURIComponent(slug)}`),
+  playerPage: (slug: string) => req<PlayerPage | PublicPage>(`/players/${encodeURIComponent(slug)}`),
   myPage: () => req<{ path: string }>("/me/page"),
   uploadPhoto: (jpeg: Blob) => req<{ photo: string }>("/me/photo", { method: "PUT", body: jpeg, headers: { "Content-Type": "image/jpeg" } }),
   removePhoto: () => req<{ ok: true }>("/me/photo", { method: "DELETE" }),

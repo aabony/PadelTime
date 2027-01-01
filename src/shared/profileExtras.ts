@@ -16,9 +16,11 @@ export interface ProfileExtras {
   showBirthday: boolean | null;
   /** The same for Instagram. */
   showInstagram: boolean | null;
+  /** Anyone with the profile link sees the photo, signed in or not. Only true does it: photos are private unless the player says otherwise. */
+  publicPhoto: boolean | null;
 }
 
-export const EMPTY_EXTRAS: ProfileExtras = { playsTennis: null, ntrp: null, instagram: null, heardFrom: null, showBirthday: null, showInstagram: null };
+export const EMPTY_EXTRAS: ProfileExtras = { playsTennis: null, ntrp: null, instagram: null, heardFrom: null, showBirthday: null, showInstagram: null, publicPhoto: null };
 
 /** The ratings to pick from; the ends stand for everything beyond them. */
 export const NTRP_LEVELS: { value: number; label: string }[] = [
@@ -76,7 +78,7 @@ export function readExtras(input: Record<string, unknown>): ExtrasResult {
     const heard = typeof input.heardFrom === "string" ? input.heardFrom.trim().replace(/\s+/g, " ").slice(0, HEARD_MAX) : "";
     extras.heardFrom = heard || null;
   }
-  for (const key of ["showBirthday", "showInstagram"] as const) {
+  for (const key of ["showBirthday", "showInstagram", "publicPhoto"] as const) {
     if (!(key in input)) continue;
     if (typeof input[key] !== "boolean") return { ok: false, error: "Say whether other players can see it" };
     extras[key] = input[key];
