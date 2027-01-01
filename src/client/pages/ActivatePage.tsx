@@ -1,25 +1,37 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { activateSteps, isNewcomer } from "../../shared/activate";
 import type { UserInfo } from "../../shared/types";
 import { ActivateDialog } from "../components/ActivateDialog";
-import { NightStrip } from "../components/NightStrip";
+import { ActivateWelcome } from "../components/ActivateWelcome";
+import { NightStrip, inviteCode } from "../components/NightStrip";
 import { ErrorNote, PageSpinner } from "../components/ui";
 import { Api, useLoad } from "../lib/api";
 import { authClient } from "../lib/auth";
 import { safeNext } from "./ProfilePage";
 
-// The link to send players: /activate signs them in, asks for whatever their
-// profile lacks, and goes on to `?next=` (a night's join page, or home).
+// The link to send players who have played before: /activate welcomes them back and
+// signs them in (ActivateWelcome), asks for whatever their profile lacks, and goes on to `?next=` (a night's join page, or home).
 // `required=1` leaves the optional questions for another time.
 
 export function ActivatePage() {
   const { data: session, isPending } = authClient.useSession();
   const [params] = useSearchParams();
+  // Once the welcome is up it stays up until they're in: coming back from reading the texted
+  // code re-reads the session, and that must not throw away the code screen.
+  const [welcome, setWelcome] = useState(false);
+  const signedOut = !isPending && !session;
+  const forNight = inviteCode(params.get("next")) != null;
+  useEffect(() => {
+    if (signedOut && !forNight) setWelcome(true);
+  }, [signedOut, forNight]);
+  // A full page load, so the app starts out signed in.
+  if (welcome) return <ActivateWelcome onSignedIn={() => window.location.reload()} />;
   if (isPending) return <PageSpinner />;
   if (!session) {
-    const here = `/activate${params.size > 0 ? `?${params}` : ""}`;
-    return <Navigate to={`/login?next=${encodeURIComponent(here)}`} replace />;
+    if (!forNight) return <PageSpinner />;
+    // From a night's link it can be anyone, new people too: the plain sign-in, with the night on top.
+    return <Navigate to={`/login?next=${encodeURIComponent(`/activate?${params}`)}`} replace />;
   }
   return <ActivateScreen next={params.get("next")} requiredOnly={params.has("required")} />;
 }
