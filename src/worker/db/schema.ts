@@ -172,6 +172,8 @@ export const gameSessions = sqliteTable(
     // price_newbie_cents is in the table too, no longer used: there are two prices, men and women.
     /** A sign-up night: not a game, its link asks people to sign up or check their profile. */
     profileNight: integer("profile_night", { mode: "boolean" }).notNull().default(false),
+    /** Automatic reminders switched off for this night, comma-separated (src/shared/reminders.ts). */
+    remindersOff: text("reminders_off"),
     status: text("status").notNull().default("draft"),
     inviteCode: text("invite_code").notNull().unique(),
     createdBy: text("created_by")
@@ -329,7 +331,7 @@ export const waMessages = sqliteTable(
     sessionId: text("session_id"),
     playerId: text("player_id"),
     userId: text("user_id"),
-    /** The template: game_reminder | waitlist_spot_open | payment_reminder | finish_profile (sent as finish_profile_short). */
+    /** The template: game_reminder | waitlist_spot_open | payment_reminder | finish_profile, or an automatic reminder. */
     kind: text("kind").notNull(),
     /** Digits with the country code, as sent to Meta. */
     phone: text("phone").notNull(),
@@ -342,6 +344,27 @@ export const waMessages = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
   },
   (t) => [index("ix_wa_session").on(t.sessionId, t.kind), index("ix_wa_wa_id").on(t.waId)],
+);
+
+// Reminders an organizer sent or scheduled for a night (src/shared/reminders.ts). Who got each is in wa_messages.
+export const nightReminders = sqliteTable(
+  "night_reminders",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => gameSessions.id, { onDelete: "cascade" }),
+    /** game_reminder | payment_reminder | finish_profile */
+    kind: text("kind").notNull(),
+    sendAt: integer("send_at").notNull(),
+    /** planned | sending | sent | missed */
+    status: text("status").notNull().default("planned"),
+    sent: integer("sent").notNull().default(0),
+    failed: integer("failed").notNull().default(0),
+    createdBy: text("created_by"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("ix_night_reminders_due").on(t.status, t.sendAt)],
 );
 
 // One payment per player per night (src/shared/payments.ts). Players pay the organizer directly; this only

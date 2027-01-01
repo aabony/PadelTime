@@ -197,11 +197,6 @@ export function listWords(words: string[]): string {
   return words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
-/** The message an organizer sends a player whose profile isn't finished, and the link in it. */
-export function finishProfileMessage(firstName: string, origin: string): string {
-  return `Hi${firstName ? ` ${firstName}` : ""}! Please check and finish your BH Padel profile before the next game. It takes a minute: ${origin}/activate`;
-}
-
 /**
  * Accounts from before the profile form have just a display name ("David" or
  * "David Gordon"). Split it so the form starts with what we already know —
