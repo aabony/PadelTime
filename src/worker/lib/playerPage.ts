@@ -70,52 +70,24 @@ function nightSums(db: DB, userId: string) {
     .groupBy(playerResults.sessionId);
 }
 
-async function personAt(db: DB, slug: string) {
-  const code = pageCodeFrom(slug);
-  const [person] = code ? await db.select().from(user).where(eq(user.pageCode, code)).limit(1) : [];
-  return person ?? null;
-}
-
-/** What someone who isn't signed in gets: a name, the scoring, and the photo only of a player who chose that. Nothing else. */
-export async function loadPublicPage(db: DB, slug: string): Promise<PublicPage | null> {
-  const person = await personAt(db, slug);
-  if (!person?.pageCode) return null;
-  const sums = await nightSums(db, person.id);
-  const { first, name } = pageNames(person);
-  return {
-    viewer: "public",
-    name,
-    path: pagePath(first, person.pageCode),
-    photo: person.publicPhoto ? ownPhoto(person.image) : null,
-    stats: addUp(sums.map((s) => ({ points: Number(s.points), games: Number(s.games), wins: Number(s.wins), losses: Number(s.losses), ties: Number(s.ties) }))),
-  };
-}
-
-/** Everything a player's profile shows this viewer, or null when the link leads nowhere. Who may ask at all is up to the route. */
-export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser): Promise<PlayerPage | null> {
-  const person = await personAt(db, slug);
-  if (!person?.pageCode) return null;
-
-  const you = viewer.id === person.id;
-  const entries = await db
+function entriesOf(db: DB, userId: string) {
+  return db
     .select({ session: gameSessions, playerId: sessionPlayers.id, status: sessionPlayers.status })
     .from(sessionPlayers)
     .innerJoin(gameSessions, eq(gameSessions.id, sessionPlayers.sessionId))
-    .where(eq(sessionPlayers.userId, person.id));
+    .where(eq(sessionPlayers.userId, userId));
+}
 
-  // Nights the viewer was on as well: those can link to the night itself, and open the photo.
-  const theirs = await db.select({ sessionId: sessionPlayers.sessionId, status: sessionPlayers.status }).from(sessionPlayers).where(eq(sessionPlayers.userId, viewer.id));
-  const viewerOn = new Set(theirs.filter((r) => onNight(r.status)).map((r) => r.sessionId));
-  const linkTo = (s: SessionRow) => (viewer.isAdmin || viewerOn.has(s.id) ? s.inviteCode : null);
-
-  const sums = await nightSums(db, person.id);
+/** The nights they played, newest first. `linkTo` says which of them this viewer can open. */
+async function pastNights(db: DB, userId: string, entries: Awaited<ReturnType<typeof entriesOf>>, linkTo: (s: SessionRow) => string | null): Promise<PastNight[]> {
+  const sums = await nightSums(db, userId);
   const played = sums.flatMap((s) => {
     const entry = entries.find((e) => e.session.id === s.sessionId);
     return entry ? [{ ...entry, sums: s }] : [];
   });
   const ids = played.map((p) => p.session.id);
   const [rosters, tracks] = await Promise.all([loadPlayersFor(db, ids), loadTracksFor(db, ids)]);
-  const past: PastNight[] = played
+  return played
     .map(({ session, playerId, sums: s }) => ({
       id: session.id,
       name: session.name,
@@ -129,6 +101,44 @@ export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser): 
       code: linkTo(session),
     }))
     .sort((a, b) => b.startsAt - a.startsAt);
+}
+
+async function personAt(db: DB, slug: string) {
+  const code = pageCodeFrom(slug);
+  const [person] = code ? await db.select().from(user).where(eq(user.pageCode, code)).limit(1) : [];
+  return person ?? null;
+}
+
+/** What someone who isn't signed in gets: a name, the scoring, the nights they played (no links to them, nothing upcoming), and the photo only of a player who chose that. */
+export async function loadPublicPage(db: DB, slug: string): Promise<PublicPage | null> {
+  const person = await personAt(db, slug);
+  if (!person?.pageCode) return null;
+  const past = await pastNights(db, person.id, await entriesOf(db, person.id), () => null);
+  const { first, name } = pageNames(person);
+  return {
+    viewer: "public",
+    name,
+    path: pagePath(first, person.pageCode),
+    photo: person.publicPhoto ? ownPhoto(person.image) : null,
+    stats: addUp(past),
+    past,
+  };
+}
+
+/** Everything a player's profile shows this viewer, or null when the link leads nowhere. Who may ask at all is up to the route. */
+export async function loadPlayerPage(db: DB, slug: string, viewer: AuthedUser): Promise<PlayerPage | null> {
+  const person = await personAt(db, slug);
+  if (!person?.pageCode) return null;
+
+  const you = viewer.id === person.id;
+  const entries = await entriesOf(db, person.id);
+
+  // Nights the viewer was on as well: those can link to the night itself, and open the photo.
+  const theirs = await db.select({ sessionId: sessionPlayers.sessionId, status: sessionPlayers.status }).from(sessionPlayers).where(eq(sessionPlayers.userId, viewer.id));
+  const viewerOn = new Set(theirs.filter((r) => onNight(r.status)).map((r) => r.sessionId));
+  const linkTo = (s: SessionRow) => (viewer.isAdmin || viewerOn.has(s.id) ? s.inviteCode : null);
+
+  const past = await pastNights(db, person.id, entries, linkTo);
 
   // A sign-up night (profileNight) isn't a game.
   const at = now();

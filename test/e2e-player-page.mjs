@@ -108,7 +108,8 @@ ok("the place matches the night's results page", place.rank === results.findInde
 ok("upcoming in order, without the one she left", mine.upcoming.map((n) => n.name).join() === "Social Mexicano,Noa's other night", JSON.stringify(mine.upcoming));
 
 const out = await nobody.api("GET", `/players/${slug}`);
-ok("signed out: name and scoring, and not one thing more", Object.keys(out.body).sort().join() === "name,path,photo,stats,viewer" && out.body.name === "Noa L." && out.body.photo === null && out.body.stats.points === 64 && !/Taurus|secret|Ultra|Mexicano|Levy|birthday|level/.test(JSON.stringify(out.body)), JSON.stringify(out));
+ok("signed out: name and scoring, and not one thing more", Object.keys(out.body).sort().join() === "name,past,path,photo,stats,viewer" && out.body.name === "Noa L." && out.body.photo === null && out.body.stats.points === 64 && !/Taurus|secret|Ultra|Mexicano|Levy|birthday|level/.test(JSON.stringify(out.body)), JSON.stringify(out));
+ok("signed out: the nights she played, without links or places; the cancelled one isn't there", out.body.past.map((n) => n.name).join() === "Open Night,Thursday Padel" && out.body.past.every((n) => n.code === null), JSON.stringify(out.body.past));
 ok("signed out: the scoring is the same as on the full profile", JSON.stringify(out.body.stats) === JSON.stringify(mine.stats));
 ok("signed in without a profile: finish it first", (await unfinished.api("GET", `/players/${slug}`)).status === 403);
 const own = (await unfinished.api("GET", "/me/page")).body.path.split("/").pop();

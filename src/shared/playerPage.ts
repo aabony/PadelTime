@@ -72,6 +72,8 @@ export interface PublicPage {
   /** Only of a player who chose to show it here. */
   photo: string | null;
   stats: PageStats;
+  /** Without links to the nights. */
+  past: PastNight[];
 }
 
 const CODE = /(?:^|-)([0-9a-f]{12})$/;

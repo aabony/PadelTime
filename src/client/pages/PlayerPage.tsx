@@ -42,7 +42,7 @@ export function PlayerPage() {
   return data.viewer === "public" ? <PublicScreen p={data} /> : <PlayerScreen p={data} />;
 }
 
-/** Signed out: their face, their name, their scoring, and the way in. The rest is for members. */
+/** Signed out: their face, their name, their scoring, the way in, and the nights they played. The rest is for members. */
 function PublicScreen({ p }: { p: PublicPage }) {
   useTitle(p.name);
   return (
@@ -68,6 +68,7 @@ function PublicScreen({ p }: { p: PublicPage }) {
             Sign in to see the full profile
           </Link>
         </p>
+        {p.past.length > 0 && <Past p={p} />}
       </div>
     </div>
   );
@@ -224,7 +225,7 @@ function ShareBox({ p }: { p: Page }) {
         {copied ? "Link copied" : "Share my profile"}
       </Button>
       <p className="mt-3 text-[15px] text-ink">
-        Members see your whole profile. Anyone else with your link sees your first name, last initial and scoring{p.shows?.publicPhoto ? ", with your photo" : ""}, and a button to join.
+        Members see your whole profile. Anyone else with your link sees your first name, last initial, scoring and past nights{p.shows?.publicPhoto ? ", with your photo" : ""}, and a button to join.
       </p>
       <Link to={`/profile?next=${encodeURIComponent(p.path)}`} className="mt-2 inline-flex min-h-11 items-center font-bold text-royal hover:text-royal-dark">
         Change what others see
@@ -308,7 +309,7 @@ function UpcomingRow({ n }: { n: UpcomingNight }) {
 
 const SHOWN = 6;
 
-function Past({ p }: { p: Page }) {
+function Past({ p }: { p: Pick<Page, "past"> & { viewer: string } }) {
   const [all, setAll] = useState(false);
   const shown = all ? p.past : p.past.slice(0, SHOWN);
   return (
