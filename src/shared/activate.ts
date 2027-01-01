@@ -8,15 +8,14 @@ import { realEmail } from "./phone";
 import { namesFromLegacy, profileStage } from "./profile";
 import type { UserInfo } from "./types";
 
-export type ActivateQuestion = "contact" | "photo" | "instagram" | "name" | "gender" | "dob" | "heardFrom" | "level" | "tennis" | "sharing";
-export type ActivateStepId = "contact" | "photo" | "about" | "game" | "sharing";
+export type ActivateQuestion = "contact" | "photo" | "instagram" | "name" | "gender" | "dob" | "heardFrom" | "level" | "tennis";
+export type ActivateStepId = "contact" | "photo" | "about" | "game";
 
 const STEPS: { id: ActivateStepId; questions: ActivateQuestion[] }[] = [
   { id: "contact", questions: ["contact"] },
   { id: "photo", questions: ["photo", "instagram"] },
   { id: "about", questions: ["name", "gender", "dob", "heardFrom"] },
   { id: "game", questions: ["level", "tennis"] },
-  { id: "sharing", questions: ["sharing"] },
 ];
 
 const REQUIRED: ActivateQuestion[] = ["contact", "name", "gender", "dob", "level"];
@@ -57,9 +56,6 @@ function needs(u: UserInfo, q: ActivateQuestion): boolean {
       return !u.heardFrom && unasked;
     case "tennis":
       return u.playsTennis == null && unasked;
-    case "sharing":
-      // What other players may see. Until they've said so, a birthday or Instagram stays hidden.
-      return (u.showBirthday == null || (!!u.instagram && u.showInstagram == null)) && unasked;
     case "name":
       // A name the organizer typed in is checked by its owner, once.
       return !u.firstName || !u.lastName || (profileStage(u) === "check" && unasked);

@@ -135,7 +135,7 @@ export function PrivacyPage() {
       <H>Who can see it</H>
       <ul>
         <li><b>Other players</b> see your name and your games, scores and standings on nights you play, and can open your profile.</li>
-        <li><b>Your profile</b> can only be opened by people who are signed in with a finished profile of their own, by tapping your name or with its link. It shows your first name and last initial, your playing level, a drawing of a woman or a man, your points, games and past nights, and the nights you're signed up for. Your birthday (day and month, with your zodiac sign) and your Instagram name are on it only if you choose to show them, and you can hide them again any time.</li>
+        <li><b>Your profile</b> can only be opened by people who are signed in with a finished profile of their own, by tapping your name or with its link. It shows your first name and last initial, your playing level, a drawing of a woman or a man, your points, games and past nights, and the nights you're signed up for. Your birthday (day and month, with your zodiac sign) and your Instagram name are on it too, unless you hide them. You can do that any time in the menu, under Edit my details.</li>
         <li><b>Your photo</b>, if you add one, is only shown to signed-in players on the same nights as you and to organizers. It is never public.</li>
         <li><b>Photos from a night</b> are only shown to signed-in people who had a place in that night and to organizers, with the first name of whoever added them. They are never public.</li>
         <li><b>Organizers</b> of a night you join also see your level, gender and phone number, to run the night and contact you.</li>

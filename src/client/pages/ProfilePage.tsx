@@ -10,7 +10,7 @@ import { GenderToggle } from "../components/GenderSelect";
 import { PhoneField } from "../components/PhoneField";
 import { EmailAdder } from "../components/EmailAdder";
 import { PhotoPicker } from "../components/PhotoPicker";
-import { HeardFromQuestion, InstagramQuestion, ShowSwitch, TennisQuestion, birthdayDetail } from "../components/ExtraQuestions";
+import { HeardFromQuestion, InstagramQuestion, DOB_HINT, ShowSwitch, TennisQuestion, birthdayDetail } from "../components/ExtraQuestions";
 import { LevelToggle } from "../components/LevelSelect";
 import { Logo } from "../App";
 import { contactToConfirm } from "../../shared/activate";
@@ -97,9 +97,9 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
     ntrp: user.ntrp,
     instagram: user.instagram ?? "",
     heardFrom: user.heardFrom ?? "",
-    // Not asked yet counts as hidden, and stays "not asked" unless they touch the switch.
-    showBirthday: user.showBirthday,
-    showInstagram: user.showInstagram,
+    // Shown unless they turned it off.
+    showBirthday: user.showBirthday ?? true,
+    showInstagram: user.showInstagram ?? true,
   });
   const setExtra = (change: Partial<typeof extras>) => {
     setError(null);
@@ -126,7 +126,7 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
     }
     setBusy(true);
     try {
-      const res = await Api.saveProfile(firstTime ? form : { ...form, ...extras, showBirthday: extras.showBirthday ?? undefined, showInstagram: extras.showInstagram ?? undefined });
+      const res = await Api.saveProfile(firstTime ? form : { ...form, ...extras });
       // Better Auth caches the user in the cookie for a few minutes; refresh
       // it so the header shows the new name straight away.
       await authClient.updateUser({ name: res.user.name });
@@ -187,11 +187,11 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
         <BigFieldGroup label="I am a">
           <GenderToggle big value={form.gender} onChange={(gender) => set("gender", gender)} />
         </BigFieldGroup>
-        <BigField label="Date of birth">
+        <BigField label="Date of birth" hint={firstTime ? DOB_HINT : undefined}>
           <BigInput type="date" value={form.dob} onChange={(e) => set("dob", e.target.value)} autoComplete="bday" required max={new Date().toISOString().slice(0, 10)} />
         </BigField>
         {!firstTime && (
-          <ShowSwitch label="Show my birthday on my profile" detail={birthdayDetail(form.dob)} on={!!extras.showBirthday} onChange={(showBirthday) => setExtra({ showBirthday })} />
+          <ShowSwitch label="Show my birthday on my profile" detail={birthdayDetail(form.dob)} on={extras.showBirthday} onChange={(showBirthday) => setExtra({ showBirthday })} />
         )}
         <BigFieldGroup
           label="My level"
@@ -215,13 +215,9 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
         {!firstTime && (
           <>
             <TennisQuestion value={extras} onChange={setExtra} />
-            <InstagramQuestion
-              value={extras.instagram}
-              // Added just now, next to the switch that says who sees it: on to start with. One given earlier keeps its answer.
-              onChange={(instagram) => setExtra({ instagram, ...(!user.instagram && extras.showInstagram == null && { showInstagram: true }) })}
-            />
+            <InstagramQuestion value={extras.instagram} onChange={(instagram) => setExtra({ instagram })} />
             {extras.instagram.trim() && (
-              <ShowSwitch label="Show my Instagram on my profile" detail="For signed-in players only." on={!!extras.showInstagram} onChange={(showInstagram) => setExtra({ showInstagram })} />
+              <ShowSwitch label="Show my Instagram on my profile" detail="For signed-in players only." on={extras.showInstagram} onChange={(showInstagram) => setExtra({ showInstagram })} />
             )}
             <HeardFromQuestion value={extras.heardFrom} onChange={(heardFrom) => setExtra({ heardFrom })} />
           </>

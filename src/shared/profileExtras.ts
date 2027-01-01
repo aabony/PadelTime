@@ -1,7 +1,7 @@
 // The optional questions on the profile: tennis, Instagram, who sent them.
 // Nothing here is needed to play. Tennis and who sent them are only seen by the
-// player and admins; Instagram and the birthday are on their profile once they
-// said so (showInstagram, showBirthday).
+// player and admins; Instagram and the birthday are on their profile for signed-in
+// players unless they hid them (showInstagram, showBirthday).
 
 export interface ProfileExtras {
   /** null: hasn't said. */
@@ -12,7 +12,7 @@ export interface ProfileExtras {
   instagram: string | null;
   /** Who invited them, or how they heard about us, in their words. */
   heardFrom: string | null;
-  /** Other signed-in players see the birthday (never the year) and star sign. null: never asked, so they don't. */
+  /** Other signed-in players see the birthday (never the year) and star sign. null: never touched, so they do; only false hides it. */
   showBirthday: boolean | null;
   /** The same for Instagram. */
   showInstagram: boolean | null;
