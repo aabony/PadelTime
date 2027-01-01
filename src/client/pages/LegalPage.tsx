@@ -50,6 +50,7 @@ export function TermsPage() {
       <ul>
         <li>Give your real name and a phone number and email you control. You're responsible for what happens under your account.</li>
         <li>You must be at least 13 to use {P}. Players under 18 need a parent or guardian's permission.</li>
+        <li>We ask for your date of birth so we know whether you're an adult. You need to give your real one to finish your profile.</li>
         <li>We may suspend or remove accounts that misuse the app, harass other players or break these terms.</li>
       </ul>
 
@@ -127,6 +128,7 @@ export function PrivacyPage() {
       <H>How we use it</H>
       <ul>
         <li>To sign you in and keep your account secure.</li>
+        <li>To know whether you're an adult: that's why we ask you to confirm your date of birth. You need to give it to finish your profile.</li>
         <li>To run game nights: spots, waitlists, balanced pairings by level and gender, scores and standings.</li>
         <li>To send you sign-in codes, game reminders, sign-up confirmations, waitlist updates, and payment reminders and confirmations by text, WhatsApp or email.</li>
         <li>To fix problems and improve the app.</li>
@@ -135,7 +137,7 @@ export function PrivacyPage() {
       <H>Who can see it</H>
       <ul>
         <li><b>Other players</b> see your name and your games, scores and standings on nights you play, and can open your profile.</li>
-        <li><b>Your profile</b> can only be opened by people who are signed in with a finished profile of their own, by tapping your name or with its link. It shows your first name and last initial, your playing level, a drawing of a woman or a man, your points, games and past nights, and the nights you're signed up for. Your birthday (day and month, with your zodiac sign) and your Instagram name are on it only if you choose to show them, and you can hide them again any time.</li>
+        <li><b>Your profile</b> can only be opened by people who are signed in with a finished profile of their own, by tapping your name or with its link. It shows your first name and last initial, your playing level, a drawing of a woman or a man, your points, games and past nights, and the nights you're signed up for. Your birthday (day and month, with your zodiac sign) and your Instagram name are on it too, unless you hide them. You can do that any time in the menu, under Edit my details.</li>
         <li><b>Your photo</b>, if you add one, is only shown to signed-in players on the same nights as you and to organizers. It is never public.</li>
         <li><b>Photos from a night</b> are only shown to signed-in people who had a place in that night and to organizers, with the first name of whoever added them. They are never public.</li>
         <li><b>Organizers</b> of a night you join also see your level, gender and phone number, to run the night and contact you.</li>

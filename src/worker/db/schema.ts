@@ -35,7 +35,7 @@ export const user = sqliteTable("user", {
   /** Handle without the @. */
   instagram: text("instagram"),
   heardFrom: text("heard_from"),
-  /** Other players see it on their profile. Null: never asked, so they don't. */
+  /** Other players see it on their profile. Null: never touched, so they do; only false hides it. */
   showBirthday: integer("show_birthday", { mode: "boolean" }),
   showInstagram: integer("show_instagram", { mode: "boolean" }),
   /** Comma-separated profile questions already shown (src/shared/activate.ts). */

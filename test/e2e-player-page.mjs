@@ -114,10 +114,9 @@ ok("signed in without a profile: finish it first", (await unfinished.api("GET", 
 const own = (await unfinished.api("GET", "/me/page")).body.path.split("/").pop();
 ok("their own opens all the same", (await unfinished.api("GET", `/players/${own}`)).body.viewer === "you");
 const text = JSON.stringify(await seenBy(stranger));
-ok("nothing private in it", !/Levy|test\.com|\+1512|1990|secret\.handle|dob|phone|email/i.test(text), text);
+ok("nothing private in it", !/Levy|test\.com|\+1512|1990|dob|phone|email/i.test(text.replace("secret.handle", "")), text);
 const early = JSON.parse(text);
-ok("birthday and Instagram stay hidden until she's asked", early.birthday === null && early.instagram === null && early.shows === null);
-ok("she sees them, marked hidden", mine.birthday.sign === "Taurus" && mine.instagram === "secret.handle" && !mine.shows.birthday && !mine.shows.instagram);
+ok("birthday without the year, zodiac sign and Instagram, without her doing anything", early.birthday?.day === 4 && early.birthday.sign === "Taurus" && early.instagram === "secret.handle" && early.shows === null, text);
 const sam = await seenBy(stranger);
 ok("another member: upcoming nights, but no link to them", sam.viewer === "member" && sam.upcoming.length === 2 && sam.upcoming.every((n) => n.code === null) && sam.past.every((n) => n.code === null));
 const friend = await seenBy(dan);
@@ -139,19 +138,17 @@ ok("kept out of search engines", html.headers()["x-robots-tag"] === "noindex");
 ok("a made-up link leads nowhere", (await noa.api("GET", "/players/noa-000000000000")).status === 404);
 
 // --- Screens --------------------------------------------------------------
-// The one-time step: on home, by itself, after the other optional questions.
+// Nothing pops up about what others see; the switches are in her details.
 await noa.api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFrom", "tennis"], instagram: "noa.plays" });
 await noa.page.goto(`${BASE}/app`);
-// Her number isn't confirmed yet, which is asked first.
+// Her number isn't confirmed yet, which is the one thing asked.
 await noa.page.getByRole("button", { name: "Text me a code" }).click();
 await noa.page.getByRole("button", { name: "Do this later" }).click();
-const step = noa.page.getByTestId("activate-sharing");
-await step.getByText("May 4, Taurus. Never the year.").waitFor();
-await shot(noa.page, "sharing-step", false);
-await noa.page.getByRole("button", { name: "Finish" }).click();
-await step.waitFor({ state: "detached" });
+await noa.page.getByRole("dialog").waitFor({ state: "detached" });
+await shot(noa.page, "home", false);
 const shared = await seenBy(stranger);
-ok("shown once she's said so, still without the year", shared.birthday?.day === 4 && shared.instagram === "noa.plays" && !JSON.stringify(shared).includes("1990"));
+ok("a changed Instagram shows, still without the year", shared.birthday?.day === 4 && shared.instagram === "noa.plays" && !JSON.stringify(shared).includes("1990"));
+await noa.page.goto(`${BASE}/app`);
 await noa.page.getByRole("button", { name: "Menu" }).click();
 await noa.page.getByRole("menuitem", { name: "My profile" }).click();
 await noa.page.getByRole("button", { name: "Share my profile" }).waitFor();
@@ -165,7 +162,7 @@ await unfinished.page.goto(BASE + path);
 await unfinished.page.waitForURL((u) => ["/activate", "/profile"].includes(u.pathname) && u.searchParams.get("next") === path);
 
 // Tapping a name: who's signed up, the final table, and the results on a night's link.
-await dan.api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFrom", "tennis", "sharing"] });
+await dan.api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFrom", "tennis"] });
 await dan.page.goto(BASE + next.path.replace("/sessions/", "/app/sessions/"));
 await dan.page.getByRole("link", { name: "Noa Levy" }).first().waitFor();
 await shot(dan.page, "roster");

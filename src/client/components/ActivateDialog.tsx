@@ -8,7 +8,7 @@ import { Api } from "../lib/api";
 import { authClient } from "../lib/auth";
 import { ContactStep } from "./ContactStep";
 import { BigField, BigFieldGroup, BigInput } from "./bigForm";
-import { HeardFromQuestion, InstagramQuestion, ShowSwitch, TennisQuestion, birthdayDetail } from "./ExtraQuestions";
+import { HeardFromQuestion, InstagramQuestion, DOB_HINT, TennisQuestion } from "./ExtraQuestions";
 import { GenderToggle } from "./GenderSelect";
 import { Icon } from "./Icon";
 import { LevelToggle } from "./LevelSelect";
@@ -25,11 +25,10 @@ function heading(step: ActivateStep, organizerSetUp: boolean): { title: string; 
     photo: has("photo") ? "Add your photo" : "Stay in touch",
     about: step.questions.some(isRequired) ? "About you" : "How you found us",
     game: "Your game",
-    sharing: "What other players see",
   };
   return {
     title: titles[step.id],
-    intro: step.id === "sharing" ? "Players can now open each other's profile. It's only for people signed in to the app. Turn off anything you'd rather keep to yourself." : step.id === "about" && has("name") && organizerSetUp ? "The organizer set up your account. Make sure your name is right." : undefined,
+    intro: step.id === "about" && has("name") && organizerSetUp ? "The organizer set up your account. Make sure your name is right." : undefined,
   };
 }
 
@@ -63,9 +62,6 @@ export function ActivateDialog({
     ntrp: user.ntrp,
     instagram: user.instagram ?? "",
     heardFrom: user.heardFrom ?? "",
-    // On to start with, and nothing is shown until this step is saved.
-    showBirthday: user.showBirthday ?? true,
-    showInstagram: user.showInstagram ?? true,
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -91,11 +87,9 @@ export function ActivateDialog({
     ...(has("tennis") && { playsTennis: form.playsTennis, ntrp: form.ntrp }),
     ...(has("instagram") && { instagram: form.instagram }),
     ...(has("heardFrom") && { heardFrom: form.heardFrom }),
-    ...(has("sharing") && { showBirthday: form.showBirthday, ...(form.instagram.trim() && { showInstagram: form.showInstagram }) }),
   });
   const answered =
     required ||
-    has("sharing") ||
     (has("photo") && !!photo) ||
     (has("instagram") && !!form.instagram.trim()) ||
     (has("heardFrom") && !!form.heardFrom.trim()) ||
@@ -148,7 +142,7 @@ export function ActivateDialog({
         {intro && <p className="mt-1 text-[15px] text-help">{intro}</p>}
         <div className="mt-5 space-y-5">
           {has("photo") && <PhotoPicker big name={`${form.firstName} ${form.lastName}`} photo={photo} onChange={setPhoto} />}
-          {has("instagram") && <InstagramQuestion value={form.instagram} onChange={(instagram) => set({ instagram })} />}
+          {has("instagram") && <InstagramQuestion hint="Signed-in players see it on your profile." value={form.instagram} onChange={(instagram) => set({ instagram })} />}
           {has("name") && (
             <div className="grid grid-cols-2 gap-3">
               <BigField label="First name">
@@ -165,7 +159,7 @@ export function ActivateDialog({
             </BigFieldGroup>
           )}
           {has("dob") && (
-            <BigField label="Date of birth">
+            <BigField label="Date of birth" hint={DOB_HINT}>
               <BigInput type="date" value={form.dob} onChange={(e) => set({ dob: e.target.value })} autoComplete="bday" required max={new Date().toISOString().slice(0, 10)} />
             </BigField>
           )}
@@ -174,15 +168,6 @@ export function ActivateDialog({
             <BigFieldGroup label="My level" hint="The organizer uses it for the draw. Signed-in players also see it on your profile.">
               <LevelToggle layout="big" value={form.level} onChange={(level) => set({ level })} />
             </BigFieldGroup>
-          )}
-          {has("sharing") && (
-            <div className="space-y-3">
-              <ShowSwitch label="Birthday and zodiac sign" detail={birthdayDetail(form.dob)} on={form.showBirthday} onChange={(showBirthday) => set({ showBirthday })} />
-              {form.instagram.trim() && (
-                <ShowSwitch label="Instagram" detail={`@${form.instagram.trim().replace(/^@/, "")}`} on={form.showInstagram} onChange={(showInstagram) => set({ showInstagram })} />
-              )}
-              <p className="text-sm text-help">Your profile also has your first name, last initial, level, scores and nights. Your phone, email and birth year are never on it. You can change this any time in the menu, under Edit my details.</p>
-            </div>
           )}
           {has("tennis") && <TennisQuestion value={form} onChange={set} />}
         </div>

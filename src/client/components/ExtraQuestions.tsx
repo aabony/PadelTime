@@ -60,9 +60,9 @@ export function TennisQuestion({ value, onChange }: { value: Tennis; onChange: (
   );
 }
 
-export function InstagramQuestion({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function InstagramQuestion({ value, onChange, hint }: { value: string; hint?: string; onChange: (v: string) => void }) {
   return (
-    <BigField label="What's your Instagram? (optional)">
+    <BigField label="What's your Instagram? (optional)" hint={hint}>
       <BigInput
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -105,6 +105,9 @@ export function ShowSwitch({ label, detail, on, onChange }: { label: string; det
     </button>
   );
 }
+
+/** Where the switch isn't next to the question. */
+export const DOB_HINT = "Signed-in players see the day and month on your profile, never the year.";
 
 /** "May 4, Taurus. Never the year." */
 export function birthdayDetail(dob: string): string {
