@@ -13,7 +13,6 @@ import {
   EMPTY_PROFILE,
   profileStage,
   listWords,
-  finishProfileMessage,
 } from "../src/shared/profile";
 
 const today = new Date(Date.UTC(2026, 10, 1)); // 1 Nov 2026
@@ -186,14 +185,5 @@ describe("listWords", () => {
     expect(listWords(["level"])).toBe("level");
     expect(listWords(["gender", "level"])).toBe("gender and level");
     expect(listWords(["phone", "gender", "level"])).toBe("phone, gender and level");
-  });
-});
-
-describe("finishProfileMessage", () => {
-  it("names the player and links to the profile", () => {
-    expect(finishProfileMessage("Ana", "https://bhpadel.app")).toBe(
-      "Hi Ana! Please check and finish your BH Padel profile before the next game. It takes a minute: https://bhpadel.app/activate",
-    );
-    expect(finishProfileMessage("", "https://bhpadel.app")).toMatch(/^Hi! /);
   });
 });

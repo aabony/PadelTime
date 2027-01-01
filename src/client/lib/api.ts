@@ -13,7 +13,8 @@ import type { TeamFinals } from "../../shared/teamNight";
 import type { PlayerPage, PublicPage } from "../../shared/playerPage";
 import type { ClaimInfo } from "../../shared/claim";
 import type { MembersResponse } from "../../shared/members";
-import type { ProfileReminders, WhatsAppSummary } from "../../shared/whatsapp";
+import type { AutoReminderKind } from "../../shared/whatsapp";
+import type { ReminderKind, RemindersSummary } from "../../shared/reminders";
 import type { NightPhotos } from "../../shared/nightPhotos";
 import type { NightPrices, PayMethod, PaymentsSummary, PayoutDetails } from "../../shared/payments";
 
@@ -130,17 +131,16 @@ export const Api = {
     return req<{ id: string }>(`/sessions/${id}/photos`, { method: "POST", body, headers: undefined }, UPLOAD_TIMEOUT_MS);
   },
   deleteNightPhoto: (id: string, photoId: string) => req<{ ok: true }>(`/sessions/${id}/photos/${photoId}`, { method: "DELETE" }),
-  whatsapp: (id: string) => req<WhatsAppSummary>(`/sessions/${id}/whatsapp`),
-  profileReminders: () => req<ProfileReminders>("/admin/whatsapp/profile"),
-  /** To the admin's own phone, once to each of the `count` people they were shown, or to one person. */
-  sendProfileReminders: (body: { test: true } | { count: number } | { userId: string }) =>
-    req<{ sent: number; failed: { name: string; error: string }[] }>("/admin/whatsapp/profile", post(body)),
   registerWhatsApp: (pin: string) => req<{ ok: true }>("/whatsapp/register", post({ pin })),
-  sendReminder: (id: string, again = false) =>
-    req<{ sent: number; failed: { name: string; error: string }[]; noPhone: string[]; alreadySent: number }>(
-      `/sessions/${id}/whatsapp/remind`,
-      post({ again }),
-    ),
+  /** The nights this person runs that can still get a reminder. */
+  reminderNights: () => req<{ nights: { id: string; name: string; startsAt: number | null }[] }>("/reminders"),
+  reminders: (id: string) => req<RemindersSummary>(`/sessions/${id}/reminders`),
+  /** With `at` it's planned for then; with `count` it goes out now, to the people the organizer was shown. */
+  addReminder: (id: string, body: { kind: ReminderKind; at: number } | { kind: ReminderKind; count: number }) =>
+    req<{ planned?: true; sent?: number; failed?: number }>(`/sessions/${id}/reminders`, post(body)),
+  deleteReminder: (id: string, reminderId: string) => req<{ ok: true }>(`/sessions/${id}/reminders/${reminderId}`, { method: "DELETE" }),
+  setAutoReminder: (id: string, kind: AutoReminderKind, on: boolean) =>
+    req<{ ok: true }>(`/sessions/${id}/reminders/auto`, { method: "PUT", body: JSON.stringify({ kind, on }) }),
 
   payout: () => req<PayoutDetails>("/me/payout"),
   savePayout: (body: Record<string, unknown>) => req<PayoutDetails>("/me/payout", { method: "PUT", body: JSON.stringify(body) }),
