@@ -12,6 +12,7 @@ import { ownPhoto } from "../../shared/photo";
 import { parseAsked } from "../../shared/activate";
 import { photoRoutes } from "./photos";
 import { claimRoutes } from "./claims";
+import { gameTextRoutes } from "./gameTexts";
 import { groupRoutes } from "./groups";
 import { nightPhotoRoutes } from "./nightPhotos";
 import { partnerRoutes } from "./partners";
@@ -60,6 +61,7 @@ api.use("*", async (c, next) => {
         heardFrom: row.heardFrom,
         showBirthday: row.showBirthday,
         showInstagram: row.showInstagram,
+        gameTexts: row.gameTexts,
         asked: parseAsked(row.profileAsked),
       };
     }
@@ -81,3 +83,4 @@ api.route("/", claimRoutes);
 api.route("/", playerRoutes);
 api.route("/", whatsappRoutes);
 api.route("/", paymentRoutes);
+api.route("/", gameTextRoutes);

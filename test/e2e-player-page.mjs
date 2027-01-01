@@ -139,7 +139,7 @@ ok("a made-up link leads nowhere", (await noa.api("GET", "/players/noa-000000000
 
 // --- Screens --------------------------------------------------------------
 // Nothing pops up about what others see; the switches are in her details.
-await noa.api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFrom", "tennis"], instagram: "noa.plays" });
+await noa.api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFrom", "tennis", "texts"], instagram: "noa.plays" });
 await noa.page.goto(`${BASE}/app`);
 // Her number isn't confirmed yet, which is the one thing asked.
 await noa.page.getByRole("button", { name: "Text me a code" }).click();
@@ -162,7 +162,7 @@ await unfinished.page.goto(BASE + path);
 await unfinished.page.waitForURL((u) => ["/activate", "/profile"].includes(u.pathname) && u.searchParams.get("next") === path);
 
 // Tapping a name: who's signed up, the final table, and the results on a night's link.
-await dan.api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFrom", "tennis"] });
+await dan.api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFrom", "tennis", "texts"] });
 await dan.page.goto(BASE + next.path.replace("/sessions/", "/app/sessions/"));
 await dan.page.getByRole("link", { name: "Noa Levy" }).first().waitFor();
 await shot(dan.page, "roster");

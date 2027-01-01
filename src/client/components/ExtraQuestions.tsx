@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { birthdayOf, birthdayText } from "../../shared/birthday";
+import { TEXTS_CONSENT, TEXTS_LABEL } from "../../shared/gameTexts";
 import { NTRP_LEVELS } from "../../shared/profileExtras";
 import type { ProfileExtras } from "../../shared/profileExtras";
 import { BigField, BigFieldGroup, BigInput, Help, bigBoxCls } from "./bigForm";
@@ -103,6 +105,26 @@ export function ShowSwitch({ label, detail, on, onChange }: { label: string; det
         <span className="size-6 rounded-full bg-white shadow-sm" />
       </span>
     </button>
+  );
+}
+
+/** Off until they turn it on, with the whole agreement next to it: both are required for these texts. */
+export function GameTextsSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div>
+      <ShowSwitch label={TEXTS_LABEL} on={on} onChange={onChange} />
+      <Help className="mt-2">
+        {TEXTS_CONSENT}{" "}
+        <Link to="/terms" target="_blank" className="font-semibold text-navy underline">
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link to="/privacy" target="_blank" className="font-semibold text-navy underline">
+          Privacy Policy
+        </Link>
+        .
+      </Help>
+    </div>
   );
 }
 

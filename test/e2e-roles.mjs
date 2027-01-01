@@ -23,7 +23,7 @@ async function visitor(name, email) {
     const r = await ctx.request.fetch(`${BASE}/api${path}`, { method, ...(data ? { data } : {}) });
     return { status: r.status(), body: await r.json().catch(() => null) };
   };
-  await api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFrom", "tennis"] });
+  await api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFrom", "tennis", "texts"] });
   await api("PUT", "/me/profile", { firstName, lastName, phone: `+1512${run}${phones++}`, dob: "1990-05-04", gender: "man", level: 3 });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => ok(`${name}: no page error`, false, e.message));

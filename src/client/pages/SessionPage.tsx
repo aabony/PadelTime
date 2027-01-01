@@ -64,6 +64,7 @@ import { newbiesIn } from "../../shared/newbieCap";
 import { NightSummary } from "../components/NightSummary";
 import { formatMeta } from "../../shared/formatMeta";
 import { WhatsAppCard } from "../components/WhatsAppCard";
+import { AnnounceCard } from "../components/AnnounceCard";
 import { GlassCourt } from "../components/GlassCourt";
 import { GenderMark, PlayerSheet } from "../components/PlayerSheet";
 import { NightPhotos } from "../components/NightPhotos";
@@ -1074,6 +1075,7 @@ function OpenView({ d, isOrganizer, run, busyKey }: ViewProps) {
       <PartnerStrip d={d} />
       <MyStatusCard d={d} run={run} busyKey={busyKey} />
       <InviteCard d={d} />
+      {isOrganizer && <AnnounceCard d={d} />}
       {isOrganizer && (
         <Card className="border-royal/30">
           <SectionHeader title="Game day?" />

@@ -16,9 +16,11 @@ export interface ProfileExtras {
   showBirthday: boolean | null;
   /** The same for Instagram. */
   showInstagram: boolean | null;
+  /** They asked for texts about new games (gameTexts.ts). null: never answered, so none go out; only true turns them on. */
+  gameTexts: boolean | null;
 }
 
-export const EMPTY_EXTRAS: ProfileExtras = { playsTennis: null, ntrp: null, instagram: null, heardFrom: null, showBirthday: null, showInstagram: null };
+export const EMPTY_EXTRAS: ProfileExtras = { playsTennis: null, ntrp: null, instagram: null, heardFrom: null, showBirthday: null, showInstagram: null, gameTexts: null };
 
 /** The ratings to pick from; the ends stand for everything beyond them. */
 export const NTRP_LEVELS: { value: number; label: string }[] = [
@@ -80,6 +82,10 @@ export function readExtras(input: Record<string, unknown>): ExtrasResult {
     if (!(key in input)) continue;
     if (typeof input[key] !== "boolean") return { ok: false, error: "Say whether other players can see it" };
     extras[key] = input[key];
+  }
+  if ("gameTexts" in input) {
+    if (typeof input.gameTexts !== "boolean") return { ok: false, error: "Say yes or no to texts about new games" };
+    extras.gameTexts = input.gameTexts;
   }
   return { ok: true, extras };
 }

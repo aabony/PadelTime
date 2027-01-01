@@ -10,7 +10,7 @@ import { GenderToggle } from "../components/GenderSelect";
 import { PhoneField } from "../components/PhoneField";
 import { EmailAdder } from "../components/EmailAdder";
 import { PhotoPicker } from "../components/PhotoPicker";
-import { HeardFromQuestion, InstagramQuestion, DOB_HINT, ShowSwitch, TennisQuestion, birthdayDetail } from "../components/ExtraQuestions";
+import { GameTextsSwitch, HeardFromQuestion, InstagramQuestion, DOB_HINT, ShowSwitch, TennisQuestion, birthdayDetail } from "../components/ExtraQuestions";
 import { LevelToggle } from "../components/LevelSelect";
 import { Logo } from "../App";
 import { contactToConfirm } from "../../shared/activate";
@@ -100,6 +100,8 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
     // Shown unless they turned it off.
     showBirthday: user.showBirthday ?? true,
     showInstagram: user.showInstagram ?? true,
+    // Off until they turn it on.
+    gameTexts: user.gameTexts ?? false,
   });
   const setExtra = (change: Partial<typeof extras>) => {
     setError(null);
@@ -220,6 +222,7 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
               <ShowSwitch label="Show my Instagram on my profile" detail="For signed-in players only." on={extras.showInstagram} onChange={(showInstagram) => setExtra({ showInstagram })} />
             )}
             <HeardFromQuestion value={extras.heardFrom} onChange={(heardFrom) => setExtra({ heardFrom })} />
+            <GameTextsSwitch on={extras.gameTexts} onChange={(gameTexts) => setExtra({ gameTexts })} />
           </>
         )}
         {!firstTime && (

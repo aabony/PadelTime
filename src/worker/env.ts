@@ -16,6 +16,8 @@ export interface Env {
   TWILIO_ACCOUNT_SID?: string;
   TWILIO_AUTH_TOKEN?: string;
   TWILIO_VERIFY_SERVICE_SID?: string;
+  /** The Messaging Service (MG…) carriers approved for texts about new games. Unset → those texts are off; codes don't need it. */
+  TWILIO_MESSAGING_SERVICE_SID?: string;
   /** "1" only in local dev (.dev.vars): enables GET /api/dev/otp for tests. */
   DEV_MODE?: string;
   /**

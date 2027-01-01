@@ -14,6 +14,7 @@ import type { PlayerPage } from "../../shared/playerPage";
 import type { ClaimInfo } from "../../shared/claim";
 import type { MembersResponse } from "../../shared/members";
 import type { ProfileReminders, WhatsAppSummary } from "../../shared/whatsapp";
+import type { AnnounceResult, AnnounceSummary } from "../../shared/gameTexts";
 import type { NightPhotos } from "../../shared/nightPhotos";
 import type { NightPrices, PayMethod, PaymentsSummary, PayoutDetails } from "../../shared/payments";
 
@@ -141,6 +142,10 @@ export const Api = {
       `/sessions/${id}/whatsapp/remind`,
       post({ again }),
     ),
+
+  announcement: (id: string) => req<AnnounceSummary>(`/sessions/${id}/announce`),
+  /** To the admin's own phone, or to the `count` people they were shown; `more` carries on after a batch. */
+  announce: (id: string, body: { test: true } | { count: number; more?: boolean }) => req<AnnounceResult>(`/sessions/${id}/announce`, post(body), 60000),
 
   payout: () => req<PayoutDetails>("/me/payout"),
   savePayout: (body: Record<string, unknown>) => req<PayoutDetails>("/me/payout", { method: "PUT", body: JSON.stringify(body) }),

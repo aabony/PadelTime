@@ -7,6 +7,7 @@ import type { UserInfo } from "../src/shared/types";
 const user = (over: Partial<UserInfo> = {}): UserInfo => ({
   ...EMPTY_PROFILE,
   ...EMPTY_EXTRAS,
+  gameTexts: false, // answered; its own test is below
   id: "u",
   name: "Ana Ruiz",
   email: "ana@example.com",
@@ -46,6 +47,14 @@ describe("activateSteps", () => {
 it("never asks about what other players see: the switches are on the profile form", () => {
   const asked = parseAsked("photo,instagram,heardFrom,tennis");
   expect(asks(user({ ...full, instagram: "ana", showBirthday: null, showInstagram: null, asked }))).toEqual([]);
+});
+
+it("asks once about texts for new games, and never while signing up for a night", () => {
+  const u = user({ ...full, gameTexts: null, asked: parseAsked("photo,instagram,heardFrom,tennis") });
+  expect(asks(u)).toEqual(["texts: texts"]);
+  expect(asks(u, true)).toEqual([]);
+  expect(asks({ ...u, gameTexts: true })).toEqual([]);
+  expect(asks({ ...u, asked: [...u.asked, "texts"] })).toEqual([]);
 });
 
 describe("contactToConfirm", () => {
