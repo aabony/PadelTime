@@ -456,6 +456,9 @@ export async function buildDetail(
       ? { priceCents: session.priceCents, priceWomenCents: session.priceWomenCents }
       : { priceCents: null, priceWomenCents: null }),
     myPayment: null,
+    approval: session.approval,
+    whatsappCheck: session.whatsappCheck,
+    requests: [], // filled in by the route, for the organizer
     inviteCode: session.inviteCode,
     myRole,
     myPlayerId,

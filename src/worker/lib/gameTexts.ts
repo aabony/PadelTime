@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
-import { sessionPlayers, textMessages, user } from "../db/schema";
+import { joinRequests, sessionPlayers, textMessages, user } from "../db/schema";
 import type { Env } from "../env";
 import { mayTextAt, newGameText, textStatus, textTargets, TEXTS_FROM_HOUR, type NotifyChoice, type TextCandidate } from "../../shared/gameTexts";
 import { nextStatus, whenText } from "../../shared/whatsapp";
@@ -78,8 +78,9 @@ export async function announcementFor(db: DB, sessionId: string, skipFailed = fa
     .where(and(eq(sessionPlayers.sessionId, sessionId), isNotNull(sessionPlayers.userId)));
   const log = await db.select().from(textMessages).where(eq(textMessages.sessionId, sessionId));
   const told = log.filter((m) => skipFailed || m.status !== "failed").map((m) => m.userId);
-  // Someone who dropped out is skipped too: they know about the game.
-  const skip = new Set([...told, ...inGame.flatMap((p) => p.userId ?? [])]);
+  const asked = await db.select({ userId: joinRequests.userId }).from(joinRequests).where(eq(joinRequests.sessionId, sessionId));
+  // Someone who dropped out, asked to join or was turned down is skipped too: they know about the game.
+  const skip = new Set([...told, ...inGame.flatMap((p) => p.userId ?? []), ...asked.map((r) => r.userId)]);
   return { people, log, targets: textTargets(people, skip) };
 }
 

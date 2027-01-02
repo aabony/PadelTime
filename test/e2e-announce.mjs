@@ -55,6 +55,12 @@ await admin.api("POST", `/sessions/${night.id}/status`, { action: "open" });
 ok("players can't", (await dana.api("GET", path)).status === 403 && (await dana.api("POST", path, { count: 1 })).status === 403);
 const before = (await admin.api("GET", path)).body;
 ok("counts only who said yes", before.count === 1 && before.wants.gameTexts === 1 && before.wants.gameWhatsapp === 1 && before.wants.gameEmail === 0 && before.blocked === null, before);
+// Someone waiting for the organizer's yes knows about the game already.
+sql(`UPDATE user SET game_texts = 1 WHERE id = '${ids.noa}'`);
+ok("a new yes is offered", (await admin.api("GET", path)).body.count === 2);
+sql(`INSERT INTO join_requests (id, session_id, user_id, status, created_at) VALUES ('jr-${run}', '${night.id}', '${ids.noa}', 'pending', 1)`);
+ok("but not one who asked to join", (await admin.api("GET", path)).body.count === 1);
+sql(`UPDATE user SET game_texts = NULL WHERE id = '${ids.noa}'`);
 ok("refuses a stale count", (await admin.api("POST", path, { count: 2 })).status === 409);
 await admin.page.goto(`${BASE}/app/sessions/${night.id}`);
 const button = admin.page.getByRole("button", { name: "Text 1 player" });

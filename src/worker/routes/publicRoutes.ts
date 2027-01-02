@@ -1,35 +1,32 @@
 import { crowdOf, standbyOf } from "../../shared/crowd";
 import { nightIcs } from "../../shared/calendar";
 import { fitCourtLabels, parseCourtLabels } from "../../shared/courts";
-import { and, desc, eq, isNotNull, like } from "drizzle-orm";
+import { and, desc, eq, like } from "drizzle-orm";
 import { Hono } from "hono";
 import type { ResultsData, JoinInfo, PlayerStatus, SessionStatus } from "../../shared/types";
 import { teamTable } from "../lib/finals";
 import { teamInfoFor } from "../lib/teamInfo";
-import { inviterOf, teamUp } from "./partners";
-import { loadRoster } from "../lib/teams";
-import { normalizeTeamFinals, partnerIn } from "../../shared/teamNight";
+import { normalizeTeamFinals } from "../../shared/teamNight";
 import { computeStandings } from "../../shared/standings";
-import { groupMembers, sessionPlayers, verification } from "../db/schema";
-import type { DB } from "../lib/detail";
+import { sessionPlayers, verification } from "../db/schema";
 import { beginnerTable, isCoached, loadPlayers, loadRounds, loadSessionByCode, loadTracks, poolStandings, splitTables } from "../lib/detail";
 import { parseGender } from "../../shared/genders";
-import type { Gender } from "../../shared/genders";
-import { NEWBIE, isNewbie, normalizeLevel, parseLevel } from "../../shared/levels";
+import { normalizeLevel, parseLevel } from "../../shared/levels";
 import { isProfileComplete } from "../../shared/profile";
-import { isTestPlayerName } from "../../shared/testPlayers";
 import { beginnerCourtOf } from "../../shared/formats/pools";
-import { keepBeginnerGame } from "../lib/engine";
 import { newbieSpotsLeft } from "../../shared/newbieCap";
+import { enrol, rememberedGender, rememberedLevel } from "../lib/enrol";
+import { askToJoin, myRequestOn, needsApproval, requestOf, settleRequest, tellOrganizer } from "../lib/joinRequests";
+import { canManage } from "./sessions";
 import { myPayment } from "../lib/payments";
 import { priceFor, pricesVary } from "../../shared/payments";
-import { newId, now, trimmed } from "../lib/util";
+import { trimmed } from "../lib/util";
 import { readContact } from "../../shared/contact";
 import { checkAccount } from "../lib/signInCheck";
 import { timeZoneOf } from "../lib/whatsapp";
+import { myWhatsapp, sendWhatsappCheck } from "../lib/whatsappCheck";
 import { inBackground } from "./context";
 import type { ApiCtx } from "./context";
-import { emailAboutNight } from "../lib/nightEmails";
 
 export const publicRoutes = new Hono<ApiCtx>();
 
@@ -62,51 +59,6 @@ publicRoutes.post("/sign-in/check", async (c) => {
   return c.json({ account });
 });
 
-/** The gender a player last gave, so they don't answer every session. */
-async function rememberedGender(db: DB, userId: string): Promise<Gender | null> {
-  const [row] = await db
-    .select({ gender: sessionPlayers.gender })
-    .from(sessionPlayers)
-    .where(and(eq(sessionPlayers.userId, userId), isNotNull(sessionPlayers.gender)))
-    .orderBy(desc(sessionPlayers.joinedAt))
-    .limit(1);
-  return parseGender(row?.gender);
-}
-
-/** The level a player last had (their own or the organizer's rating), so they don't answer every session. */
-async function rememberedLevel(db: DB, userId: string): Promise<number | null> {
-  const [row] = await db
-    .select({ level: sessionPlayers.level })
-    .from(sessionPlayers)
-    .where(and(eq(sessionPlayers.userId, userId), isNotNull(sessionPlayers.level)))
-    .orderBy(desc(sessionPlayers.joinedAt))
-    .limit(1);
-  return normalizeLevel(row?.level);
-}
-
-const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
-const firstName = (s: string) => norm(s).split(" ")[0] ?? "";
-
-/**
- * Organizers often pre-add people by first name ("Daniel"), then the same
- * person joins with an account ("Daniel Bogatin"). If exactly one unclaimed
- * guest matches the account's name, the guest entry becomes theirs instead of
- * a duplicate. Ambiguous cases ("Brandon P" and "Brandon P2") are left for the
- * organizer's merge button.
- */
-function claimableGuest<T extends { userId: string | null; guestName: string | null; status: string }>(
-  players: T[],
-  userName: string | null | undefined,
-): T | null {
-  if (!userName) return null;
-  // Stand-ins from a dry run ("Test-Jessica") are never somebody's entry.
-  const guests = players.filter((p) => !p.userId && p.guestName && p.status !== "dropped" && !isTestPlayerName(p.guestName));
-  const exact = guests.filter((p) => norm(p.guestName!) === norm(userName));
-  if (exact.length === 1) return exact[0];
-  const byFirst = guests.filter((p) => firstName(p.guestName!) === firstName(userName));
-  return byFirst.length === 1 ? byFirst[0] : null;
-}
-
 // Public info for an invite link — enough to decide to join.
 publicRoutes.get("/join/:code", async (c) => {
   const db = c.get("db");
@@ -134,6 +86,7 @@ publicRoutes.get("/join/:code", async (c) => {
   // Names and photos are for the night's own people, never for whoever opens the invite.
   const onTheNight = !!mine && mine.status !== "dropped";
   const owes = payment?.status === "unpaid" && !!payment.amountCents && mine?.status !== "waitlist";
+  const myRequest = u && !onTheNight ? myRequestOn(session, (await requestOf(db, session.id, u.id))?.status) : null;
   const info: JoinInfo = {
     sessionId: session.id,
     name: session.name,
@@ -151,6 +104,10 @@ publicRoutes.get("/join/:code", async (c) => {
     // The round in play (a round dealt on deck doesn't count yet), else how many were played.
     roundsPlayed: await loadRounds(db, session.id).then((r) => r.find((x) => !x.complete)?.number ?? r.length),
     profileNight: session.profileNight,
+    approval: needsApproval(session),
+    runsIt: await canManage(db, session, u),
+    myRequest,
+    myWhatsapp: u && myRequest === "pending" && session.whatsappCheck ? await myWhatsapp(db, session.id, u.id) : null,
     myStatus: (mine?.status as PlayerStatus) ?? null,
     myProfileComplete: u ? isProfileComplete(u) : null,
     myGender,
@@ -207,112 +164,27 @@ publicRoutes.post("/join/:code", async (c) => {
     return c.json({ error: msg }, 400);
   }
   const body = await c.req.json().catch(() => ({}));
-  const playing = ["checkin", "active"].includes(session.status);
-  const here = playing;
-
-  const players = await db
-    .select()
-    .from(sessionPlayers)
-    .where(eq(sessionPlayers.sessionId, session.id));
-  const taken = players.filter((p) => p.status === "confirmed" || p.status === "checked_in").length;
-  const requestedGender = parseGender(body.gender);
-  const requestedLevel = parseLevel(body.level);
-  const existing = players.find((p) => p.userId === u.id);
-  // "You're in", or their place in line. Someone joining a game that's on is at the courts already.
-  const emailThem = (playerId: string, status: string) => {
-    if (!playing) inBackground(c, emailAboutNight(c.env, db, session.id, status === "waitlist" ? "waitlisted" : "signed_up", [playerId]));
-  };
-  // Signed up with a friend's partner link: tapping it is their yes, sending it was the friend's.
-  const pairUp = async (playerId: string) => {
-    if (!session.fixedTeams || session.status !== "open") return;
-    const roster = await loadRoster(db, session.id);
-    const from = inviterOf(roster, body.with);
-    const me = roster.find((p) => p.id === playerId);
-    if (from && me && from.id !== me.id && !partnerIn(roster, from) && !partnerIn(roster, me)) await teamUp(c, session, roster, from.id, me.id, [from.id]);
-  };
-  // The profile is the default for every night; the join page can still override for this one.
-  const gender = requestedGender ?? u.gender ?? (await rememberedGender(db, u.id));
-  const level = requestedLevel ?? normalizeLevel(existing?.level) ?? u.level ?? (await rememberedLevel(db, u.id));
-  // The newbie cap: once the newbie places are gone, a Newbie signing up waits like anyone on a full night.
-  const newbiesFull = (existing?.newbie || isNewbie(level)) && newbieSpotsLeft(session, players) === 0;
-  const target: PlayerStatus = taken >= session.maxPlayers || newbiesFull ? "waitlist" : here ? "checked_in" : "confirmed";
-  const checkedInAt = target === "checked_in" ? now() : null;
-
-  if (existing) {
-    const changes: Partial<typeof sessionPlayers.$inferInsert> = {};
-    if (existing.status === "dropped") {
-      Object.assign(changes, { status: target, joinedAt: now(), checkedInAt });
-    } else if (existing.status === "confirmed" && here) {
-      Object.assign(changes, { status: "checked_in", checkedInAt: now() });
-    }
-    if (requestedGender != null) changes.gender = requestedGender;
-    if (requestedLevel != null) changes.level = requestedLevel;
-    if (Object.keys(changes).length > 0) {
-      await db.update(sessionPlayers).set(changes).where(eq(sessionPlayers.id, existing.id));
-    }
-    await pairUp(existing.id);
-    if (changes.status) emailThem(existing.id, changes.status);
-    return c.json({ status: changes.status ?? existing.status });
+  const picks = { gender: parseGender(body.gender), level: parseLevel(body.level), partnerCode: trimmed(body.with, 64) };
+  const [asked, mine] = await Promise.all([
+    requestOf(db, session.id, u.id),
+    db.select({ status: sessionPlayers.status }).from(sessionPlayers).where(and(eq(sessionPlayers.sessionId, session.id), eq(sessionPlayers.userId, u.id))).limit(1),
+  ]);
+  const onIt = mine.length > 0 && mine[0].status !== "dropped";
+  // Whoever runs the night doesn't ask themselves, and someone with a place keeps it.
+  if (!onIt && (asked?.status === "declined" || needsApproval(session)) && !(await canManage(db, session, u))) {
+    if (asked?.status === "declined") return c.json({ error: "The organizer couldn't fit you in this time" }, 403);
+    if (asked?.status === "pending") return c.json({ status: "requested" });
+    // The organizer decides from the profile, so it's part of asking.
+    if (!isProfileComplete(u)) return c.json({ error: "Finish your profile first, it goes with your request" }, 400);
+    const { first } = await askToJoin(db, session.id, u.id, picks);
+    if (first) inBackground(c, tellOrganizer(c.env, db, session, u.id));
+    // Once the game is on they're standing at the courts, not waiting for a message.
+    if (session.whatsappCheck && session.status === "open") inBackground(c, sendWhatsappCheck(c.env, db, session, u.id, new URL(c.req.url).origin));
+    return c.json({ status: "requested" });
   }
-
-  const guest = claimableGuest(players, u.name);
-  if (guest) {
-    // The organizer already added this person by name — take that entry over.
-    const status = here && guest.status === "confirmed" ? "checked_in" : guest.status;
-    await db
-      .update(sessionPlayers)
-      .set({
-        userId: u.id,
-        guestName: null,
-        status,
-        checkedInAt: status === "checked_in" ? (guest.checkedInAt ?? now()) : guest.checkedInAt,
-        gender: parseGender(guest.gender) ?? gender,
-        // A level the organizer already gave this guest wins over the player's own.
-        level: guest.newbie ? NEWBIE : (normalizeLevel(guest.level) ?? level),
-        // A self-declared Newbie arrives tagged for the beginner court (the organizer's tag stays if already set).
-        newbie: guest.newbie || isNewbie(normalizeLevel(guest.level) ?? level),
-      })
-      .where(eq(sessionPlayers.id, guest.id));
-    await pairUp(guest.id);
-    emailThem(guest.id, status);
-    return c.json({ status });
-  }
-
-  const playerId = newId();
-  await db.insert(sessionPlayers).values({
-    id: playerId,
-    sessionId: session.id,
-    userId: u.id,
-    guestName: null,
-    status: target,
-    joinedAt: now(),
-    checkedInAt,
-    gender,
-    level,
-    // A self-declared Newbie arrives tagged for the beginner court; the organizer can untag them.
-    newbie: isNewbie(level),
-  });
-  // A fourth newbie arriving is what the beginner court was waiting for.
-  if (isNewbie(level)) await keepBeginnerGame(db, session);
-
-  // Joining a session makes you part of its group (recurring-group model, plan §18).
-  const [membership] = await db
-    .select()
-    .from(groupMembers)
-    .where(and(eq(groupMembers.groupId, session.groupId), eq(groupMembers.userId, u.id)))
-    .limit(1);
-  if (!membership) {
-    await db.insert(groupMembers).values({
-      id: newId(),
-      groupId: session.groupId,
-      userId: u.id,
-      role: "member",
-      createdAt: now(),
-    });
-  }
-  await pairUp(playerId);
-  emailThem(playerId, target);
-  return c.json({ status: target });
+  const { status } = await enrol(c, session, u, picks);
+  if (asked) await settleRequest(db, session.id, u.id);
+  return c.json({ status });
 });
 
 // Read-only public results for the invite code (the join page shows them once the night is over).

@@ -1,4 +1,5 @@
 // Shared API contract between the Worker and the web client.
+import type { MyRequest, WhatsappCheck, RequestRow } from "./joinRequests";
 import type { CrowdFace, StandbyRow } from "./crowd";
 import type { ActivateQuestion } from "./activate";
 import type { StoredProfile } from "./profile";
@@ -70,6 +71,12 @@ export interface SessionSummary {
   winnerName?: string | null;
   /** Where the person asking stands on this night; null when they never signed up. */
   myStatus: PlayerStatus | null;
+  /** The organizer approves each player first. */
+  approval: boolean;
+  /** My request to join, while it's waiting or was declined. */
+  myRequest: MyRequest | null;
+  /** Requests waiting for an answer, for whoever runs the night; 0 for everyone else. */
+  pendingRequests: number;
 }
 
 export interface MeResponse {
@@ -236,6 +243,12 @@ export interface SessionDetail extends NightPrices {
   poolsActive: boolean;
   /** What the viewer owes for a night with a price; null on a free night, on the waitlist, or off the roster. */
   myPayment: MyPayment | null;
+  /** The organizer approves each player first. */
+  approval: boolean;
+  /** People asking to join also confirm that our WhatsApp messages reach them. */
+  whatsappCheck: boolean;
+  /** People who asked to join and aren't on the roster, first come first. Empty for everyone but the organizer. */
+  requests: RequestRow[];
   inviteCode: string;
   myRole: "organizer" | "player" | "none";
   myPlayerId: string | null;
@@ -273,6 +286,14 @@ export interface JoinInfo {
   roundsPlayed: number;
   /** A sign-up night: not a game, its link asks people to sign up or check their profile. */
   profileNight: boolean;
+  /** The organizer approves each player first. */
+  approval: boolean;
+  /** I'd go straight in even so: I run this night. */
+  runsIt: boolean;
+  /** My request to join, while it's waiting or was declined. */
+  myRequest: MyRequest | null;
+  /** While my request waits: do our WhatsApp messages reach me? */
+  myWhatsapp: WhatsappCheck | null;
   myStatus: PlayerStatus | null;
   /** Signed in but hasn't finished the profile yet (null when signed out). */
   myProfileComplete: boolean | null;
