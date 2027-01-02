@@ -44,6 +44,12 @@ export const autoReminderTimes = (env: Env): AutoReminderTimes => ({
   timeZone: timeZoneOf(env),
 });
 
+/** `reached`: the players it went out to. */
+export interface SendSummary {
+  sent: number;
+  failed: { name: string; error: string }[];
+  reached: Set<string>;
+}
 export type SendResult = { ok: true; waId: string | null } | { ok: false; error: string };
 
 /** One template message. Retries once on a rate limit or a Meta hiccup; a bad number or template fails straight away. */
@@ -232,7 +238,7 @@ export async function sendToPlayers(
   fetcher: typeof fetch = fetch,
   /** Log the messages under this kind instead (the automatic reminders send game_reminder). */
   logKind: WaLogKind = kind,
-): Promise<{ sent: number; failed: { name: string; error: string }[] }> {
+): Promise<SendSummary> {
   const when = whenText(night.startsAt, timeZoneOf(env));
   const link = `${appUrl.replace(/\/$/, "")}/join/${night.inviteCode}`;
   return sendLogged(db, night.id, logKind, targets, (p) => sendTemplate(env, p.to, kind, [greetingName(p.firstName, p.name), night.name, when, link], fetcher));
@@ -245,9 +251,10 @@ export async function sendLogged<T extends WaCandidate & { to: string }>(
   logKind: WaLogKind,
   targets: T[],
   message: (p: T) => Promise<SendResult>,
-): Promise<{ sent: number; failed: { name: string; error: string }[] }> {
+): Promise<SendSummary> {
   let sent = 0;
   const failed: { name: string; error: string }[] = [];
+  const reached = new Set<string>();
   for (let i = 0; i < targets.length; i += PARALLEL) {
     await Promise.all(
       targets.slice(i, i + PARALLEL).map(async (p) => {
@@ -266,28 +273,31 @@ export async function sendLogged<T extends WaCandidate & { to: string }>(
           createdAt: t,
           updatedAt: t,
         });
-        if (result.ok) sent++;
-        else failed.push({ name: p.name, error: result.error });
+        if (result.ok) {
+          sent++;
+          reached.add(p.playerId);
+        } else failed.push({ name: p.name, error: result.error });
       }),
     );
   }
-  return { sent, failed };
+  return { sent, failed, reached };
 }
 
 /**
- * "You're in": tell players just moved off the waitlist. Fire-and-forget from a
- * request (pass it to waitUntil); does nothing until WhatsApp is connected.
+ * "You're in": tell players just moved off the waitlist, and say who got it. Never
+ * throws (it runs in waitUntil); does nothing until WhatsApp is connected.
  */
-export async function notifyOffWaitlist(env: Env, db: DB, sessionId: string, playerIds: string[], appUrl: string): Promise<void> {
-  if (!whatsappConfigured(env) || playerIds.length === 0) return;
+export async function notifyOffWaitlist(env: Env, db: DB, sessionId: string, playerIds: string[], appUrl: string, fetcher: typeof fetch = fetch): Promise<Set<string>> {
+  if (!whatsappConfigured(env) || playerIds.length === 0) return new Set();
   try {
     const [night] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId)).limit(1);
-    if (!night) return;
+    if (!night) return new Set();
     const players = await candidatesFor(db, sessionId, playerIds);
     const { send } = reminderTargets(players, await alreadySent(db, sessionId, "waitlist_spot_open", true), false, "status");
-    await sendToPlayers(env, db, night, "waitlist_spot_open", send, appUrl);
+    return (await sendToPlayers(env, db, night, "waitlist_spot_open", send, appUrl, fetcher)).reached;
   } catch (e) {
     console.error("WhatsApp waitlist notice failed:", e);
+    return new Set();
   }
 }
 

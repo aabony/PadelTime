@@ -24,11 +24,11 @@ export interface Audience {
 export const payWays = (env: Env): NotifyWay[] => [...(whatsappConfigured(env) ? (["whatsapp"] as const) : []), ...(textsConfig(env) ? (["sms"] as const) : []), "email"];
 
 /**
- * "Your spot isn't paid yet", in every way each player has on. One line in the log per player,
+ * "Your spot isn't paid yet": on WhatsApp, and by SMS to who asked for that. Email is only the
+ * backup, for whoever neither of those reached. One line in the log per player,
  * whichever way it went, so nobody is reminded twice because they're not on WhatsApp.
  */
 export async function sendPaymentReminder(env: Env, db: DB, night: SessionRow, targets: WaTarget[], appUrl: string, fetcher: typeof fetch = fetch) {
-  const emailed = await emailAboutNight(env, db, night.id, "payment_reminder", targets.filter((p) => p.ways.email).map((p) => p.playerId), fetcher);
   const link = `${appUrl.replace(/\/$/, "")}/join/${night.inviteCode}`;
   const when = whenText(night.startsAt, timeZoneOf(env));
   const at = now();
@@ -37,7 +37,7 @@ export async function sendPaymentReminder(env: Env, db: DB, night: SessionRow, t
     const wa = p.ways.whatsapp ? await sendTemplate(env, p.ways.whatsapp, "payment_reminder", [greetingName(p.firstName, p.name), night.name, when, link], fetcher) : null;
     if (wa?.ok) return wa;
     if (wa) console.error("WhatsApp payment reminder failed:", wa.error);
-    if (texted || emailed.has(p.playerId)) return { ok: true, waId: null };
+    if (texted || (p.ways.email && (await emailAboutNight(env, db, night.id, "payment_reminder", [p.playerId], fetcher)).size > 0)) return { ok: true, waId: null };
     return wa ?? { ok: false, error: p.ways.email ? "The email couldn't be sent" : "The text couldn't be sent" };
   });
 }

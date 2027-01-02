@@ -18,8 +18,8 @@ import { asInt, newId, now, trimmed } from "../lib/util";
 import { inBackground } from "./context";
 import type { ApiCtx, AuthedUser } from "./context";
 import { emailAboutNight } from "../lib/nightEmails";
-import { notifyOffWaitlist, timeZoneOf } from "../lib/whatsapp";
-import { textAboutSpot } from "../lib/gameTexts";
+import { timeZoneOf } from "../lib/whatsapp";
+import { tellAboutSpot } from "../lib/spotNews";
 import { normalizeRemindDays } from "../../shared/reminders";
 import { startFinals, stopFinals } from "../lib/finals";
 import { emailPartners, leaveTeams, loadRoster, makeTeams } from "../lib/teams";
@@ -65,12 +65,10 @@ async function promoteWaitlist(c: Context<ApiCtx>, db: DB, session: SessionRow, 
   tellOffWaitlist(c, session.id, promoted);
 }
 
-/** "A spot opened up" on WhatsApp and SMS and by email, to players just moved off the waitlist; never holds up the response. */
+/** "A spot opened up", on WhatsApp first and SMS and by email, to players just moved off the waitlist; never holds up the response. */
 function tellOffWaitlist(c: Context<ApiCtx>, sessionId: string, playerIds: string[]): void {
   if (playerIds.length === 0) return;
-  inBackground(c, notifyOffWaitlist(c.env, c.get("db"), sessionId, playerIds, new URL(c.req.url).origin));
-  inBackground(c, textAboutSpot(c.env, c.get("db"), sessionId, "off_waitlist", playerIds));
-  inBackground(c, emailAboutNight(c.env, c.get("db"), sessionId, "off_waitlist", playerIds));
+  inBackground(c, tellAboutSpot(c.env, c.get("db"), sessionId, "off_waitlist", playerIds, new URL(c.req.url).origin));
 }
 
 sessionRoutes.get("/sessions/:id", async (c) => {

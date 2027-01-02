@@ -1,7 +1,8 @@
 // The Notifications page and the automatic payment reminder, end to end against a running `wrangler dev`.
 // WhatsApp goes to a stand-in for Meta that this script runs, so start the app with:
 //   wrangler dev --test-scheduled --var WHATSAPP_TEST_API:http://127.0.0.1:8799 --var WHATSAPP_TOKEN:t --var WHATSAPP_PHONE_NUMBER_ID:1
-// Run with: node test/e2e-notifications.mjs [screenshot-dir] (between 9 AM and 8 PM Miami time)
+// Run with: E2E_LOG=<file with its output> node test/e2e-notifications.mjs [screenshot-dir] (between 9 AM and 8 PM Miami time)
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
 import { BASE, browser, ok, run, signIn } from "./helpers/phones.mjs";
@@ -18,6 +19,8 @@ const meta = createServer((req, res) => {
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ messages: [{ id: `wamid.${run}.${sent.length}` }] }));
   });
 }).listen(8799, "127.0.0.1");
+/** Without an email service the app logs each email instead. */
+const mailed = (who, words) => readFileSync(process.env.E2E_LOG, "utf8").split("\n").filter((l) => l.includes(`email to ${who.toLowerCase()}${run}@test.com: `) && l.includes(words)).length;
 const settle = () => new Promise((r) => setTimeout(r, 1500));
 
 const admin = await signIn("Avi Admin", `avi${run}@admin.test`);
@@ -35,7 +38,8 @@ const gotten = (who, template) => sent.filter((s) => s === `${template} ${digits
 // The page, from the menu.
 await Dana.page.goto(`${BASE}/app`);
 await Dana.page.getByRole("button", { name: "Menu" }).click();
-await Dana.page.getByRole("menuitem", { name: "Notifications" }).click();
+await Dana.page.getByRole("menuitem", { name: "Edit my details" }).click();
+await Dana.page.getByRole("link", { name: /^Notifications/ }).click();
 const pick = (name) => Dana.page.getByRole("switch", { name, exact: true });
 await pick("Your spot: WhatsApp").waitFor();
 const state = async () => Object.fromEntries(await Dana.page.getByRole("switch").evaluateAll((all) => all.map((x) => [x.getAttribute("aria-label"), x.getAttribute("aria-checked") === "true"])));
@@ -60,6 +64,8 @@ for (const p of Object.values(people)) await p.api("POST", `/join/${night.invite
 await admin.api("POST", `/sessions/${made.id}/requests`, { action: "approve", ids: (await detail()).requests.map((r) => r.id) });
 await settle();
 ok("approved: WhatsApp to who has it on, not to who doesn't", gotten("Noa", "request_approved") === 1 && gotten("Dana", "request_approved") === 0, sent);
+
+ok("approved: email only to who WhatsApp doesn't reach", mailed("Dana", "approved") === 1 && ["Noa", "Maya", "Lior"].every((n) => mailed(n, "approved") === 0));
 
 // The setting, in the game's settings and in its reminders.
 await admin.page.goto(`${BASE}/app/reminders`);
@@ -89,6 +95,7 @@ sql(`UPDATE game_sessions SET starts_at = ${Date.now() + 2 * 86400000 - 600000},
 await tick();
 await tick();
 ok("one WhatsApp, to the one who owes and wants it", gotten("Noa", "payment_reminder") === 1 && ["Dana", "Maya", "Lior"].every((n) => gotten(n, "payment_reminder") === 0), sent);
+ok("payment email only to who has WhatsApp off and email on", mailed("Lior", "isn't paid") === 1 && ["Noa", "Dana", "Maya"].every((n) => mailed(n, "isn't paid") === 0));
 const summary = (await admin.api("GET", `/sessions/${made.id}/reminders`)).body;
 const auto = summary.reminders.filter((r) => r.kind === "payment_reminder");
 ok("counted once, with the one by email", auto.length === 1 && auto[0].sent === 2 && auto[0].failed === 0, auto);
