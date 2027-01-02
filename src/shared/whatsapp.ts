@@ -44,6 +44,23 @@ export const REMINDER_KINDS: WaLogKind[] = ["game_reminder", "reminder_day_befor
 export const waKindLabel = (k: string): string =>
   (WA_TEMPLATES as Record<string, { label: string }>)[k]?.label ?? (AUTO_REMINDERS as Record<string, { label: string }>)[k]?.label ?? k;
 
+/** The business number's name: what WhatsApp shows, and the change Meta holds (APPROVED, PENDING_REVIEW, DECLINED, EXPIRED…). */
+export interface NumberName {
+  name: string | null;
+  newName: string | null;
+  newStatus: string | null;
+}
+
+/** What an admin can do about a name that hasn't switched over yet. */
+export function nameStep(n: NumberName, wanted: string): { text: string; apply: boolean } {
+  const s = n.newName === wanted ? n.newStatus : null;
+  if (s === "PENDING_REVIEW") return { text: `Meta is still reviewing ${wanted}. There's nothing to do until it's approved.`, apply: false };
+  if (s === "DECLINED") return { text: `Meta turned down ${wanted}. Appeal it in Meta's Business Support Home.`, apply: false };
+  if (s === "EXPIRED") return { text: `Meta's approval of ${wanted} ran out. Ask for the name again in WhatsApp Manager.`, apply: false };
+  if (s === "APPROVED" || s === "AVAILABLE_WITHOUT_REVIEW") return { text: `Meta has ${wanted} ready. Enter the number's 6-digit PIN to switch it over.`, apply: true };
+  return { text: `Meta lists no change to ${wanted} waiting. If you've just entered the PIN, give it a day or two. Otherwise enter the number's 6-digit PIN once.`, apply: true };
+}
+
 /** Template language registered in Meta: "English (US)", or plain "English" if that's how it was created. */
 export const WA_LANGUAGE = "en_US";
 export const WA_LANGUAGES = ["en_US", "en"] as const;

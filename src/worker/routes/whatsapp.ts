@@ -42,7 +42,7 @@ whatsappRoutes.post("/whatsapp/webhook", async (c) => {
 // Admins: the name WhatsApp shows. An approved new name only shows after the number is registered again.
 whatsappRoutes.get("/whatsapp/name", async (c) => {
   if (!c.get("user")?.isAdmin) return c.json({ error: "Admins only" }, 403);
-  return c.json({ name: await numberName(c.env), wanted: "BH Padel" });
+  return c.json({ ...(await numberName(c.env)), wanted: "BH Padel" });
 });
 
 // Admins: switch the business number on for sending (fixes 133010 "Account not registered").

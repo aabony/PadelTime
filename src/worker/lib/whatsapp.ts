@@ -16,6 +16,7 @@ import {
   whenText,
   withoutOff,
   type AutoReminderTimes,
+  type NumberName,
   type WaCandidate,
   type WaKind,
   type WaLogKind,
@@ -133,19 +134,26 @@ export async function registerNumber(env: Env, pin: string, fetcher: typeof fetc
   }
 }
 
-/** The name WhatsApp shows for the business number, or null when Meta doesn't say. */
-export async function numberName(env: Env, fetcher: typeof fetch = fetch): Promise<string | null> {
-  if (!whatsappConfigured(env)) return null;
-  try {
-    const res = await fetcher(`https://graph.facebook.com/${GRAPH_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}?fields=verified_name`, {
-      headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` },
-      signal: AbortSignal.timeout(10_000),
-    });
-    const data = (await res.json()) as { verified_name?: string };
-    return (res.ok && data.verified_name) || null;
-  } catch {
-    return null;
-  }
+/**
+ * The name WhatsApp shows for the business number, and the change Meta holds for it, if any.
+ * Asked for apart, so Meta refusing the second question doesn't lose the first answer.
+ */
+export async function numberName(env: Env, fetcher: typeof fetch = fetch): Promise<NumberName> {
+  const ask = async (fields: string): Promise<Record<string, unknown>> => {
+    try {
+      const res = await fetcher(`https://graph.facebook.com/${GRAPH_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}?fields=${fields}`, {
+        headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      return res.ok ? ((await res.json()) as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  };
+  if (!whatsappConfigured(env)) return { name: null, newName: null, newStatus: null };
+  const [now, change] = await Promise.all([ask("verified_name"), ask("new_display_name,new_name_status")]);
+  const text = (v: unknown) => (typeof v === "string" && v) || null;
+  return { name: text(now.verified_name), newName: text(change.new_display_name), newStatus: text(change.new_name_status) };
 }
 
 /** The night's roster with each player's phone and first name, as reminder candidates. */

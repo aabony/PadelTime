@@ -8,6 +8,7 @@ import { parseGender } from "../../shared/genders";
 import { adminRoutes } from "./admin";
 import { isAdminEmail } from "./admins";
 import type { ApiCtx, AuthedUser } from "./context";
+import { emailConfirmed } from "../lib/emailOptIn";
 import { ownPhoto } from "../../shared/photo";
 import { parseAsked } from "../../shared/activate";
 import { photoRoutes } from "./photos";
@@ -47,6 +48,7 @@ api.use("*", async (c, next) => {
         email: row.email,
         emailVerified: row.emailVerified,
         phoneVerified: row.phoneVerified,
+        gameEmailConfirmed: emailConfirmed(row),
         photo: ownPhoto(row.image),
         isOrganizer: isAdmin || row.isOrganizer,
         isAdmin,
@@ -63,7 +65,9 @@ api.use("*", async (c, next) => {
         heardFrom: row.heardFrom,
         showBirthday: row.showBirthday,
         showInstagram: row.showInstagram,
+        gameWhatsapp: row.gameWhatsapp,
         gameTexts: row.gameTexts,
+        gameEmail: row.gameEmail,
         publicPhoto: row.publicPhoto,
         asked: parseAsked(row.profileAsked),
       };
