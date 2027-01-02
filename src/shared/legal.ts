@@ -6,5 +6,5 @@ export const LEGAL = {
   contactEmail: "privacy@bhpadel.app",
   site: "https://bhpadel.app",
   /** "Last updated" on both pages: change it whenever either changes. */
-  updated: "January 1, 2027",
+  updated: "January 2, 2027",
 } as const;

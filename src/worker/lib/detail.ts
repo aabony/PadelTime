@@ -455,6 +455,7 @@ export async function buildDetail(
     ...(myRole === "organizer"
       ? { priceCents: session.priceCents, priceWomenCents: session.priceWomenCents }
       : { priceCents: null, priceWomenCents: null }),
+    paymentRemindDays: session.paymentRemindDays,
     myPayment: null,
     approval: session.approval,
     whatsappCheck: session.whatsappCheck,

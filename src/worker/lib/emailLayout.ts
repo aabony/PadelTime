@@ -54,9 +54,11 @@ export interface EmailPage {
   picture?: { file: string; height: number };
   /** Why this person got the email. */
   reason: string;
+  /** With a link to the page where they choose what they get. */
+  choose?: boolean;
 }
 
-export function emailPage({ appUrl, title, preview, body, picture, reason }: EmailPage): string {
+export function emailPage({ appUrl, title, preview, body, picture, reason, choose }: EmailPage): string {
   const base = escapeHtml(appUrl.replace(/\/+$/, ""));
   return `<!doctype html>
 <html lang="en">
@@ -75,7 +77,7 @@ export function emailPage({ appUrl, title, preview, body, picture, reason }: Ema
 <tr><td bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid ${COLOR.line};border-top:0;border-radius:0 0 20px 20px;padding:32px 28px">
 ${body}
 </td></tr>
-<tr><td align="center" style="padding:20px 24px;font-family:${FONT};font-size:12px;line-height:19px;color:${COLOR.help}">${escapeHtml(reason)}<br><a href="${base}" style="color:${COLOR.help};font-weight:700;text-decoration:none">BH Padel</a> &middot; Miami &middot; <a href="${base}/privacy" style="color:${COLOR.help}">Privacy</a></td></tr>
+<tr><td align="center" style="padding:20px 24px;font-family:${FONT};font-size:12px;line-height:19px;color:${COLOR.help}">${escapeHtml(reason)}<br><a href="${base}" style="color:${COLOR.help};font-weight:700;text-decoration:none">BH Padel</a> &middot; Miami &middot; <a href="${base}/privacy" style="color:${COLOR.help}">Privacy</a>${choose ? ` &middot; <a href="${base}/app/notifications" style="color:${COLOR.help}">Choose what we send you</a>` : ""}</td></tr>
 </table>
 </td></tr></table>
 </body>

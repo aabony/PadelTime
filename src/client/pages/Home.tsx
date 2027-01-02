@@ -22,6 +22,7 @@ import { pickNightType } from "../../shared/nightTypes";
 import type { TeamFinals } from "../../shared/teamNight";
 import { FinalsPicker, TeamSummary } from "../components/TeamSetup";
 import { PriceFields, priceProblem } from "../components/PriceFields";
+import { DEFAULT_PAY_REMIND_DAYS } from "../../shared/reminders";
 import { STANDARD_PRICES, money } from "../../shared/payments";
 import type { NightPrices } from "../../shared/payments";
 import { ApprovalToggle } from "../components/ApprovalToggle";
@@ -353,6 +354,7 @@ export function NewSessionModal({
     competitiveSitouts: last?.competitiveSitouts ?? false,
     competitiveAfterRound: DEFAULT_DROP_AFTER,
     prices: STANDARD_PRICES as NightPrices,
+    paymentRemindDays: DEFAULT_PAY_REMIND_DAYS,
     approval: true,
   });
   // What a night type other than teams starts from.
@@ -388,6 +390,7 @@ export function NewSessionModal({
         competitiveSitouts: form.competitiveSitouts,
         competitiveAfterRound: form.competitiveAfterRound,
         approval: form.approval,
+        paymentRemindDays: form.paymentRemindDays,
         ...form.prices,
       });
       onClose();
@@ -445,8 +448,8 @@ export function NewSessionModal({
             onPick={(pointsPerMatch) => setForm({ ...form, pointsPerMatch })}
           />
         )}
-        <FineTune custom={false} title="More options" what={`${form.prices.priceCents ? `Price (men ${money(form.prices.priceCents)}, women ${money(form.prices.priceWomenCents ?? form.prices.priceCents)})` : "Free game"}, points, court numbers, mixed pairs, levels, beginner court, teams`}>
-          <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
+        <FineTune custom={false} title="More options" what={`${form.prices.priceCents ? `Price (men ${money(form.prices.priceCents)}, women ${money(form.prices.priceWomenCents ?? form.prices.priceCents)})` : "Free game"}, payment reminder, points, court numbers, mixed pairs, levels, beginner court, teams`}>
+          <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} remindDays={form.paymentRemindDays} onRemindDays={(paymentRemindDays) => setForm({ ...form, paymentRemindDays })} />
           <div className="space-y-2 rounded-2xl border border-line px-3.5 py-2">
             <StepperField label="Points per game" value={form.pointsPerMatch} min={4} max={99} onChange={(pointsPerMatch) => setForm({ ...form, pointsPerMatch })} />
             <CourtNumbersField numbersOnly courts={form.courts} value={form.courtLabels} onChange={(courtLabels, courts) => setForm({ ...form, courtLabels, courts })} />

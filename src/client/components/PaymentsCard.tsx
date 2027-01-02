@@ -149,7 +149,8 @@ export function PaymentsCard({ d }: { d: SessionDetail }) {
         )}
       </div>
       {note && <p className="text-sm font-semibold text-mint-dark">{note}</p>}
-      {data.whatsapp && data.noPhone.length > 0 && <p className="text-xs text-muted">No phone number, so no reminder: {data.noPhone.join(", ")}</p>}
+      {data.whatsapp && data.noPhone.length > 0 && <p className="text-xs text-muted">No phone or email, so no reminder: {data.noPhone.join(", ")}</p>}
+      {data.off.length > 0 && <p className="text-xs text-muted">Switched payment messages off: {data.off.join(", ")}</p>}
       <ErrorNote message={problem} />
 
       {here.length === 0 && <p className="text-sm text-muted">Players show up here once they join.</p>}

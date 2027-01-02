@@ -19,6 +19,8 @@ import { inBackground } from "./context";
 import type { ApiCtx, AuthedUser } from "./context";
 import { emailAboutNight } from "../lib/nightEmails";
 import { notifyOffWaitlist, timeZoneOf } from "../lib/whatsapp";
+import { textAboutSpot } from "../lib/gameTexts";
+import { normalizeRemindDays } from "../../shared/reminders";
 import { startFinals, stopFinals } from "../lib/finals";
 import { emailPartners, leaveTeams, loadRoster, makeTeams } from "../lib/teams";
 import { isIn, normalizeTeamFinals, promotableTeams } from "../../shared/teamNight";
@@ -63,10 +65,11 @@ async function promoteWaitlist(c: Context<ApiCtx>, db: DB, session: SessionRow, 
   tellOffWaitlist(c, session.id, promoted);
 }
 
-/** "A spot opened up" on WhatsApp and by email, to players just moved off the waitlist; never holds up the response. */
+/** "A spot opened up" on WhatsApp and SMS and by email, to players just moved off the waitlist; never holds up the response. */
 function tellOffWaitlist(c: Context<ApiCtx>, sessionId: string, playerIds: string[]): void {
   if (playerIds.length === 0) return;
   inBackground(c, notifyOffWaitlist(c.env, c.get("db"), sessionId, playerIds, new URL(c.req.url).origin));
+  inBackground(c, textAboutSpot(c.env, c.get("db"), sessionId, "off_waitlist", playerIds));
   inBackground(c, emailAboutNight(c.env, c.get("db"), sessionId, "off_waitlist", playerIds));
 }
 
@@ -147,6 +150,7 @@ sessionRoutes.patch("/sessions/:id", async (c) => {
   if ("maxNewbies" in body) patch.maxNewbies = normalizeNewbieCap(body.maxNewbies);
   // The prices change together. What somebody already paid stays as it was (paymentView).
   if ("priceCents" in body) Object.assign(patch, normalizePrices(body));
+  if ("paymentRemindDays" in body) patch.paymentRemindDays = normalizeRemindDays(body.paymentRemindDays);
   // The drop round: sit-outs rotate fairly up to it; from the next round dealt after it, the table decides.
   if (asInt(body.competitiveAfterRound) != null) patch.competitiveAfterRound = normalizeDropAfter(asInt(body.competitiveAfterRound));
 

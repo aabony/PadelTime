@@ -14,6 +14,7 @@ import type { TeamFinals } from "../../shared/teamNight";
 import type { PlayerPage, PublicPage } from "../../shared/playerPage";
 import type { ClaimInfo } from "../../shared/claim";
 import type { MembersResponse } from "../../shared/members";
+import type { NotifyTopic, NotifyWay } from "../../shared/notify";
 import type { AnnounceResult, AnnounceSummary } from "../../shared/gameTexts";
 import type { AutoReminderKind, NumberName } from "../../shared/whatsapp";
 import type { ReminderKind, RemindersSummary } from "../../shared/reminders";
@@ -78,7 +79,7 @@ export const Api = {
     req<{ ok: true; name: string; profileComplete: boolean }>(`/admin/members/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   deleteMember: (id: string) => req<{ ok: true; name: string }>(`/admin/members/${id}`, { method: "DELETE" }),
   /** Just my profile, without my tournaments. */
-  profile: () => req<{ user: UserInfo }>("/me/profile"),
+  profile: () => req<{ user: UserInfo; smsReady: boolean }>("/me/profile"),
   /** Someone's own page, by the last part of its address. */
   playerPage: (slug: string) => req<PlayerPage | PublicPage>(`/players/${encodeURIComponent(slug)}`),
   myPage: () => req<{ path: string }>("/me/page"),
@@ -89,6 +90,8 @@ export const Api = {
     req<{ user: UserInfo }>("/me/profile", { method: "PUT", body: JSON.stringify(body) }),
   /** Only these answers, leaving the rest of my profile alone. */
   saveAnswers: (body: Record<string, unknown>) => req<{ user: UserInfo }>("/me/profile", patch(body)),
+  /** One switch on the Notifications page. */
+  setNotification: (topic: NotifyTopic, way: NotifyWay, on: boolean) => req<{ ok: true }>("/me/notifications", { method: "PUT", body: JSON.stringify({ topic, way, on }) }),
   /** Email me the confirmation link again. */
   resendGameEmail: () => req<{ ok: true }>("/me/game-email", post({})),
   /** The link in that email. */
@@ -123,6 +126,7 @@ export const Api = {
       competitiveSitouts?: boolean;
       competitiveAfterRound?: number;
       approval?: boolean;
+      paymentRemindDays?: number;
     } & Partial<NightPrices>,
   ) => req<{ id: string }>(groupId ? `/groups/${groupId}/sessions` : "/sessions", post(body)),
   session: (id: string) => req<SessionDetail>(`/sessions/${id}`),

@@ -1,11 +1,11 @@
 import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
-import { joinRequests, sessionPlayers, textMessages, user } from "../db/schema";
+import { gameSessions, joinRequests, sessionPlayers, textMessages, user } from "../db/schema";
 import type { Env } from "../env";
-import { mayTextAt, newGameText, textStatus, textTargets, TEXTS_FROM_HOUR, type NotifyChoice, type TextCandidate } from "../../shared/gameTexts";
-import { nextStatus, whenText } from "../../shared/whatsapp";
+import { accountText, mayTextAt, newGameText, textStatus, textTargets, TEXTS_FROM_HOUR, type NotifyChoice, type TextCandidate } from "../../shared/gameTexts";
+import { nextStatus, reminderTargets, whenText } from "../../shared/whatsapp";
 import type { DB, SessionRow } from "./detail";
 import { now } from "./util";
-import { timeZoneOf } from "./whatsapp";
+import { candidatesFor, timeZoneOf } from "./whatsapp";
 
 // Texts about new games, through Twilio's Messaging API. Sign-in codes go
 // through Twilio Verify instead (sms.ts) and need none of this. Nothing here
@@ -76,7 +76,8 @@ export async function announcementFor(db: DB, sessionId: string, skipFailed = fa
     .select({ userId: sessionPlayers.userId })
     .from(sessionPlayers)
     .where(and(eq(sessionPlayers.sessionId, sessionId), isNotNull(sessionPlayers.userId)));
-  const log = await db.select().from(textMessages).where(eq(textMessages.sessionId, sessionId));
+  // The texts about someone's spot or payment are in the same table.
+  const log = (await db.select().from(textMessages).where(eq(textMessages.sessionId, sessionId))).filter((m) => m.id.startsWith("new_game:"));
   const told = log.filter((m) => skipFailed || m.status !== "failed").map((m) => m.userId);
   const asked = await db.select({ userId: joinRequests.userId }).from(joinRequests).where(eq(joinRequests.sessionId, sessionId));
   // Someone who dropped out, asked to join or was turned down is skipped too: they know about the game.
@@ -126,12 +127,56 @@ export async function announce(env: Env, db: DB, night: SessionRow, targets: (Te
   return { sent, failed };
 }
 
-/** They replied STOP: their switch in the app says so too. */
+/** They replied STOP, which stops every text: their switches in the app say so too. */
 async function switchOff(db: DB, userId: string, phone: string): Promise<void> {
+  const them = and(eq(user.id, userId), eq(user.phone, phone));
+  await db.update(user).set({ gameTexts: false, gameTextsAt: now() }).where(and(them, ne(user.gameTexts, false)));
   await db
     .update(user)
-    .set({ gameTexts: false, gameTextsAt: now() })
-    .where(and(eq(user.id, userId), eq(user.phone, phone), ne(user.gameTexts, false)));
+    .set({ notify: sql`json_set(coalesce(${user.notify}, '{}'), '$.status_sms', json('false'), '$.payments_sms', json('false'))`, notifySmsAt: now() })
+    .where(and(them, sql`(json_extract(${user.notify}, '$.status_sms') = 1 OR json_extract(${user.notify}, '$.payments_sms') = 1)`));
+}
+
+/** One text about a spot or a payment. `id` is its row in the log: nothing goes out when that one exists. */
+export async function textPlayer(
+  env: Env,
+  db: DB,
+  night: Pick<SessionRow, "id" | "name" | "startsAt" | "inviteCode">,
+  kind: "approved" | "off_waitlist" | "payment",
+  p: { userId: string | null; phone: string },
+  id: string,
+  fetcher: typeof fetch = fetch,
+): Promise<boolean> {
+  const config = textsConfig(env);
+  if (!config || !p.userId) return false;
+  const t = now();
+  const mine = await db
+    .insert(textMessages)
+    .values({ id, sessionId: night.id, userId: p.userId, phone: p.phone, status: "queued", createdAt: t, updatedAt: t })
+    .onConflictDoNothing()
+    .returning({ id: textMessages.id });
+  if (mine.length === 0) return false;
+  const body = accountText(kind, { name: night.name, when: night.startsAt == null ? "" : whenText(night.startsAt, timeZoneOf(env)) }, `${appUrlOf(env)}/join/${night.inviteCode}`);
+  const r = await sendText(config, p.phone, body, `${appUrlOf(env)}/api/texts/status?m=${encodeURIComponent(id)}`, fetcher);
+  await db
+    .update(textMessages)
+    .set(r.ok ? { status: "sent", sid: r.sid, updatedAt: now() } : { status: r.unsure ? "queued" : "failed", error: r.error, updatedAt: now() })
+    .where(and(eq(textMessages.id, id), eq(textMessages.status, "queued")));
+  if (!r.ok && r.code === OPTED_OUT) await switchOff(db, p.userId, p.phone);
+  return r.ok;
+}
+
+/** "You're approved" or "a spot opened", to the ones who want that by SMS. Nothing here throws. */
+export async function textAboutSpot(env: Env, db: DB, sessionId: string, kind: "approved" | "off_waitlist", playerIds: string[], fetcher: typeof fetch = fetch): Promise<void> {
+  if (!textsConfig(env) || playerIds.length === 0) return;
+  try {
+    const [night] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId)).limit(1);
+    if (!night || night.profileNight) return;
+    const { send } = reminderTargets(await candidatesFor(db, sessionId, playerIds), new Set(), false, "status", ["sms"]);
+    for (const p of send) await textPlayer(env, db, night, kind, { userId: p.userId, phone: p.ways.sms! }, `${kind}:${sessionId}:${p.playerId}`, fetcher);
+  } catch (e) {
+    console.error(`Text (${kind}) failed:`, e);
+  }
 }
 
 /** Twilio's update on one text: sent, delivered, or why not. */

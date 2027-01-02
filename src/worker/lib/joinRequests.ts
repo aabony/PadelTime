@@ -152,7 +152,7 @@ export async function tellOrganizer(env: Env, db: DB, night: SessionRow, userId:
 export async function notifyApproved(env: Env, db: DB, night: SessionRow, playerIds: string[], appUrl: string, fetcher: typeof fetch = fetch): Promise<void> {
   if (!whatsappConfigured(env) || playerIds.length === 0) return;
   try {
-    const { send } = reminderTargets(await candidatesFor(db, night.id, playerIds), await alreadySent(db, night.id, "request_approved", true));
+    const { send } = reminderTargets(await candidatesFor(db, night.id, playerIds), await alreadySent(db, night.id, "request_approved", true), false, "status");
     const values = (p: (typeof send)[number]) => [greetingName(p.firstName, p.name), night.name, whenText(night.startsAt, timeZoneOf(env)), `${appUrl.replace(/\/$/, "")}/join/${night.inviteCode}`];
     await sendLogged(db, night.id, "request_approved", send, async (p) => {
       const result = await sendTemplate(env, p.to, "request_approved", values(p), fetcher);

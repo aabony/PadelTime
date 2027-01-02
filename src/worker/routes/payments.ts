@@ -4,10 +4,12 @@ import { payments, payoutDetails } from "../db/schema";
 import { loadPlayers, loadSession } from "../lib/detail";
 import type { DB, SessionRow } from "../lib/detail";
 import { ensureMine, ensurePayments, loadPayments, owes, payoutOf, viewOf } from "../lib/payments";
-import { alreadySent, candidatesFor, sendToPlayers, timeZoneOf, whatsappConfigured } from "../lib/whatsapp";
+import { alreadySent, candidatesFor, timeZoneOf, whatsappConfigured } from "../lib/whatsapp";
 import { hasPayout, parsePayMethod, paymentNote, validatePayout } from "../../shared/payments";
 import type { PaymentRow, PaymentsSummary } from "../../shared/payments";
 import { reminderTargets } from "../../shared/whatsapp";
+import { payWays, sendPaymentReminder } from "../lib/reminders";
+import type { Env } from "../env";
 import { now } from "../lib/util";
 import { inBackground } from "./context";
 import type { ApiCtx, AuthedUser } from "./context";
@@ -102,10 +104,10 @@ async function listFor(db: DB, session: SessionRow, timeZone: string): Promise<(
 }
 
 /** Who hasn't paid, split by whether the app can message them and whether it already has. */
-async function unpaidTargets(db: DB, session: SessionRow, list: { playerId: string; status: string; left: boolean }[], again: boolean) {
+async function unpaidTargets(env: Env, db: DB, session: SessionRow, list: { playerId: string; status: string; left: boolean }[], again: boolean) {
   const unpaid = new Set(list.filter((p) => p.status === "unpaid" && !p.left).map((p) => p.playerId));
   const players = (await candidatesFor(db, session.id)).filter((p) => unpaid.has(p.playerId));
-  return reminderTargets(players, await alreadySent(db, session.id, "payment_reminder"), again);
+  return reminderTargets(players, await alreadySent(db, session.id, "payment_reminder"), again, "payments", payWays(env));
 }
 
 paymentRoutes.get("/sessions/:id/payments", async (c) => {
@@ -116,7 +118,7 @@ paymentRoutes.get("/sessions/:id/payments", async (c) => {
   const { session } = m;
   if (session.priceCents == null) return c.json({ error: "This night is free" }, 400);
   const list = await listFor(db, session, timeZoneOf(c.env));
-  const targets = await unpaidTargets(db, session, list, false);
+  const targets = await unpaidTargets(c.env, db, session, list, false);
   const summary: PaymentsSummary = {
     payments: list.map(({ playerId: _, ...p }) => p),
     payoutReady: hasPayout(await payoutOf(db, session.createdBy)),
@@ -125,6 +127,7 @@ paymentRoutes.get("/sessions/:id/payments", async (c) => {
     toRemind: targets.send.length,
     reminded: targets.alreadySent.length,
     noPhone: targets.noPhone.map((p) => p.name),
+    off: targets.off.map((p) => p.name),
   };
   return c.json(summary);
 });
@@ -179,6 +182,6 @@ paymentRoutes.post("/sessions/:id/payments/remind", async (c) => {
   if (session.status === "cancelled") return c.json({ error: "This night was cancelled" }, 400);
   if (!whatsappConfigured(c.env)) return c.json({ error: "WhatsApp isn't connected yet" }, 400);
   const body = (await c.req.json().catch(() => ({}))) as { again?: boolean };
-  const { send } = await unpaidTargets(db, session, await listFor(db, session, timeZoneOf(c.env)), body.again === true);
-  return c.json(await sendToPlayers(c.env, db, session, "payment_reminder", send, new URL(c.req.url).origin));
+  const { send } = await unpaidTargets(c.env, db, session, await listFor(db, session, timeZoneOf(c.env)), body.again === true);
+  return c.json(await sendPaymentReminder(c.env, db, session, send, new URL(c.req.url).origin));
 });

@@ -4,8 +4,8 @@ import { gameSessions, nightReminders } from "../db/schema";
 import { loadSession, type SessionRow } from "../lib/detail";
 import { audienceFor, problemsFor, sendReminder } from "../lib/reminders";
 import { newId, now } from "../lib/util";
-import { autoReminderTimes, whatsappConfigured } from "../lib/whatsapp";
-import { isReminderKind, kindsFor, parseOff, scheduleProblem, type AutoReminder, type ReminderKind, type RemindersSummary, type ReminderStatus } from "../../shared/reminders";
+import { autoReminderTimes, timeZoneOf, whatsappConfigured } from "../lib/whatsapp";
+import { isReminderKind, kindsFor, parseOff, paymentRemindAt, scheduleProblem, type AutoReminder, type ReminderKind, type RemindersSummary, type ReminderStatus } from "../../shared/reminders";
 import { AUTO_REMINDERS, autoReminderAt, type AutoReminderKind } from "../../shared/whatsapp";
 import type { ApiCtx } from "./context";
 import { canManage } from "./sessions";
@@ -57,12 +57,13 @@ reminderRoutes.get("/sessions/:id/reminders", async (c) => {
     configured: whatsappConfigured(c.env),
     open,
     autos: autosOf(c, s),
+    payment: s.priceCents && !s.profileNight ? { days: s.paymentRemindDays, at: paymentRemindAt(s, timeZoneOf(c.env)) } : null,
     reminders: rows.map((r) => ({ id: r.id, kind: r.kind as ReminderKind, at: r.sendAt, status: r.status as ReminderStatus, sent: r.sent, failed: r.failed })),
     kinds: open
       ? await Promise.all(
           kindsFor(s).map(async (kind) => {
-            const a = await audienceFor(db, s, kind);
-            return { kind, people: a.send.map((p) => p.name), noPhone: a.noPhone };
+            const a = await audienceFor(c.env, db, s, kind);
+            return { kind, people: a.send.map((p) => p.name), noPhone: a.noPhone, off: a.off };
           }),
         )
       : [],
@@ -87,14 +88,15 @@ reminderRoutes.post("/sessions/:id/reminders", async (c) => {
     const at = Math.round(Number(body.at));
     const planned = await db.select().from(nightReminders).where(and(eq(nightReminders.sessionId, s.id), eq(nightReminders.status, "planned")));
     if (planned.length >= MAX_PLANNED) return c.json({ error: "That's enough reminders for one night" }, 400);
-    const others = [...autosOf(c, s).filter((a) => a.on), ...planned.map((p) => ({ kind: p.kind as ReminderKind, at: p.sendAt }))];
+    const payAt = paymentRemindAt(s, timeZoneOf(c.env));
+    const others = [...autosOf(c, s).filter((a) => a.on), ...(payAt == null ? [] : [{ kind: "payment_reminder" as const, at: payAt }]), ...planned.map((p) => ({ kind: p.kind as ReminderKind, at: p.sendAt }))];
     const problem = scheduleProblem(kind, at, now(), s.startsAt, others);
     if (problem) return c.json({ error: problem }, 400);
     await db.insert(nightReminders).values({ ...row, sendAt: at, status: "planned" });
     return c.json({ planned: true });
   }
 
-  const audience = await audienceFor(db, s, kind);
+  const audience = await audienceFor(c.env, db, s, kind);
   // Messages can't be taken back: only send to the number of people the organizer was shown.
   if (body.count !== audience.send.length) return c.json({ error: "The list has changed. Check it and send again." }, 409);
   if (audience.send.length === 0) return c.json({ error: "Nobody needs this one right now" }, 400);

@@ -3,6 +3,8 @@ import { gameSessions, sessionPlayers, user, waMessages } from "../db/schema";
 import type { Env } from "../env";
 import type { DB } from "./detail";
 import { newId, now } from "./util";
+import { parseNotify } from "../../shared/notify";
+import { realEmail } from "../../shared/phone";
 import { parseOff, REMINDER_GAP_MS } from "../../shared/reminders";
 import {
   REMINDER_KINDS,
@@ -42,7 +44,7 @@ export const autoReminderTimes = (env: Env): AutoReminderTimes => ({
   timeZone: timeZoneOf(env),
 });
 
-export type SendResult = { ok: true; waId: string } | { ok: false; error: string };
+export type SendResult = { ok: true; waId: string | null } | { ok: false; error: string };
 
 /** One template message. Retries once on a rate limit or a Meta hiccup; a bad number or template fails straight away. */
 /** The template language that last worked for each template (per isolate), so the fallback is tried once. */
@@ -171,6 +173,10 @@ export async function candidatesFor(db: DB, sessionId: string, playerIds?: strin
       name: user.name,
       firstName: user.firstName,
       phone: user.phone,
+      phoneVerified: user.phoneVerified,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      notify: user.notify,
     })
     .from(sessionPlayers)
     .leftJoin(user, eq(sessionPlayers.userId, user.id))
@@ -182,6 +188,9 @@ export async function candidatesFor(db: DB, sessionId: string, playerIds?: strin
     firstName: r.firstName,
     phone: r.phone,
     status: r.status,
+    phoneVerified: r.phoneVerified === true,
+    email: (r.emailVerified && realEmail(r.email)) || null,
+    notify: parseNotify(r.notify),
   }));
 }
 
@@ -275,7 +284,7 @@ export async function notifyOffWaitlist(env: Env, db: DB, sessionId: string, pla
     const [night] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId)).limit(1);
     if (!night) return;
     const players = await candidatesFor(db, sessionId, playerIds);
-    const { send } = reminderTargets(players, await alreadySent(db, sessionId, "waitlist_spot_open", true));
+    const { send } = reminderTargets(players, await alreadySent(db, sessionId, "waitlist_spot_open", true), false, "status");
     await sendToPlayers(env, db, night, "waitlist_spot_open", send, appUrl);
   } catch (e) {
     console.error("WhatsApp waitlist notice failed:", e);

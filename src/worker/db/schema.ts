@@ -54,6 +54,10 @@ export const user = sqliteTable("user", {
   gameEmailConfirmedAt: integer("game_email_confirmed_at"),
   /** When the last confirmation link went out. */
   gameEmailSentAt: integer("game_email_sent_at"),
+  /** What they let us send them and how, as JSON of what they changed (src/shared/notify.ts). */
+  notify: text("notify"),
+  /** When they last said yes or no to texts about their spot or payments: the record of consent. */
+  notifySmsAt: integer("notify_sms_at"),
   /** Their photo is on the public version of their profile too. Null: never said so, so it isn't. */
   publicPhoto: integer("public_photo", { mode: "boolean" }),
   /** Comma-separated profile questions already shown (src/shared/activate.ts). */
@@ -187,6 +191,8 @@ export const gameSessions = sqliteTable(
     /** What the night costs, in cents (src/shared/payments.ts); null = free, or no separate price. */
     priceCents: integer("price_cents"),
     priceWomenCents: integer("price_women_cents"),
+    /** The automatic payment reminder goes out this many days before the game; 0 = not sent (src/shared/reminders.ts). */
+    paymentRemindDays: integer("payment_remind_days").notNull().default(2),
     // price_newbie_cents is in the table too, no longer used: there are two prices, men and women.
     /** A sign-up night: not a game, its link asks people to sign up or check their profile. */
     profileNight: integer("profile_night", { mode: "boolean" }).notNull().default(false),
@@ -369,6 +375,7 @@ export const scoreAudit = sqliteTable(
 );
 
 // WhatsApp messages the app sent (src/shared/whatsapp.ts), kept up to date by Meta's status webhooks.
+// A payment reminder is one row per player even when it went by email or text instead: `phone` is then where it went.
 export const waMessages = sqliteTable(
   "wa_messages",
   {

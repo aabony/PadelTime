@@ -3,6 +3,7 @@ import { Api, useLoad } from "../lib/api";
 import { fmtDateTime, fromLocalInputValue, plural, toLocalInputValue } from "../lib/format";
 import { REMINDERS, type NightReminder, type ReminderKind, type RemindersSummary } from "../../shared/reminders";
 import { nameStep, type AutoReminderKind } from "../../shared/whatsapp";
+import { RemindDays } from "./PriceFields";
 import { Icon } from "./Icon";
 import { Button, Card, cls, ErrorNote, Input, Modal, SectionHeader } from "./ui";
 
@@ -13,7 +14,7 @@ export interface ReminderNight {
 }
 
 /**
- * Organizer only: what goes out on WhatsApp for this night. The automatic reminders (each can be
+ * Organizer only: what goes out for this night, on WhatsApp (payment reminders by email and SMS too). The automatic reminders (each can be
  * switched off), the ones the organizer planned, and a button to send or plan another.
  */
 export function RemindersCard({ night, players, title = "Reminders" }: { night: ReminderNight; /** Reload when this changes. */ players?: number; title?: React.ReactNode }) {
@@ -39,6 +40,19 @@ export function RemindersCard({ night, players, title = "Reminders" }: { night: 
   };
   const planned = data.reminders.filter((r) => r.status === "planned");
   const done = data.reminders.filter((r) => r.status !== "planned").reverse();
+  const pay = data.open ? data.payment : null;
+  const payAhead = pay?.at != null && pay.at > Date.now();
+  const payRow = pay && (
+    <li key="payment" className="flex items-center gap-3 py-2.5 first:pt-0">
+      <div className={cls("min-w-0 flex-1", !payAhead && "opacity-60")}>
+        <p className="font-bold text-navy">Payment reminder</p>
+        <p className="text-sm text-muted">
+          {payAhead ? fmtDateTime(pay.at) : pay.days === 0 ? "Off" : pay.at == null ? "Once the game has a date" : "That time has passed"}
+        </p>
+      </div>
+      <RemindDays value={pay.days} disabled={busy !== null} onChange={(paymentRemindDays) => void act("payment", () => Api.updateSession(night.id, { paymentRemindDays }))} />
+    </li>
+  );
   const upcoming = [
     ...data.autos.filter((a) => a.at > Date.now()).map((a) => ({ at: a.at, auto: a, own: null })),
     ...planned.map((r) => ({ at: r.at, auto: null, own: r })),
@@ -61,9 +75,10 @@ export function RemindersCard({ night, players, title = "Reminders" }: { night: 
         <p className="text-sm text-muted">WhatsApp isn't connected yet. Once the WhatsApp keys are added, reminders can go out from here.</p>
       ) : (
         <div className="space-y-3">
-          {data.open && upcoming.length === 0 && <p className="text-sm text-muted">{night.startsAt == null ? "Set the date and time to plan reminders." : "Nothing planned."}</p>}
-          {data.open && upcoming.length > 0 && (
+          {data.open && upcoming.length === 0 && !pay && <p className="text-sm text-muted">{night.startsAt == null ? "Set the date and time to plan reminders." : "Nothing planned."}</p>}
+          {data.open && (upcoming.length > 0 || pay) && (
             <ul className="divide-y divide-line">
+              {payRow}
               {upcoming.map(({ at, auto, own }) => (
                 <li key={auto?.kind ?? own!.id} className="flex items-center gap-3 py-2.5 first:pt-0">
                   <div className={cls("min-w-0 flex-1", auto && !auto.on && "opacity-50")}>
@@ -141,6 +156,7 @@ export function RemindersCard({ night, players, title = "Reminders" }: { night: 
 function outcome(r: NightReminder): string {
   if (r.status === "sending") return "sending";
   if (r.status === "missed") return "not sent, its time had passed";
+  if (r.sent === 0 && r.failed === 0) return "nobody needed it";
   return `sent to ${r.sent}${r.failed ? `, ${r.failed} couldn't be sent` : ""}`;
 }
 
@@ -256,7 +272,8 @@ function AddReminder({ night, data, onDone, onStale }: { night: ReminderNight; d
           </details>
         )
       )}
-      {(picked?.noPhone.length ?? 0) > 0 && <p className="text-xs text-help">No phone number on file: {picked!.noPhone.join(", ")}</p>}
+      {(picked?.noPhone.length ?? 0) > 0 && <p className="text-xs text-help">{kind === "payment_reminder" ? "No phone or email" : "No phone number"} on file: {picked!.noPhone.join(", ")}</p>}
+      {(picked?.off.length ?? 0) > 0 && <p className="text-xs text-help">Switched these messages off: {picked!.off.join(", ")}</p>}
       <ErrorNote message={error} />
       <Button className="w-full" variant={sure ? "danger" : "primary"} busy={busy} disabled={busy || (!later && n === 0)} onClick={() => void go()}>
         {later ? "Schedule reminder" : n === 0 ? "Nobody needs this one right now" : sure ? `Tap again to message ${plural(n, "player")}` : `Send to ${plural(n, "player")} now`}

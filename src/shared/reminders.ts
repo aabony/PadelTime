@@ -1,7 +1,7 @@
 // The Reminders section of a night: what an organizer can send on WhatsApp, now or at a time they pick,
 // next to the automatic day-before, morning-of and two-hour ones.
 
-import { AUTO_REMINDERS } from "./whatsapp";
+import { AUTO_REMINDERS, localDate, zonedInstant } from "./whatsapp";
 import type { AutoReminderKind } from "./whatsapp";
 
 export const REMINDERS = {
@@ -51,12 +51,36 @@ export interface RemindersSummary {
   /** Open, and not started: something can still be sent. */
   open: boolean;
   autos: AutoReminder[];
+  /** The automatic payment reminder; null on a free night. `at` is null when it's off or there's no date. */
+  payment: { days: number; at: number | null } | null;
   reminders: NightReminder[];
   /** What can be sent for this night, and who would get it now. */
-  kinds: { kind: ReminderKind; people: string[]; noPhone: string[] }[];
+  kinds: { kind: ReminderKind; people: string[]; noPhone: string[]; off: string[] }[];
   /** The latest message to each player that couldn't be sent. */
   problems: { name: string; error: string }[];
 }
+
+/** Days before the game the automatic payment reminder can go out; 0 = not sent. */
+export const PAY_REMIND_DAYS = [0, 1, 2, 3, 4, 5, 7] as const;
+export const DEFAULT_PAY_REMIND_DAYS = 2;
+export const normalizeRemindDays = (v: unknown): number => ((PAY_REMIND_DAYS as readonly unknown[]).includes(v) ? (v as number) : DEFAULT_PAY_REMIND_DAYS);
+export const remindDaysLabel = (days: number): string => (days === 0 ? "Don't send" : `${days} day${days === 1 ? "" : "s"} before`);
+
+/** Earliest and latest it goes out, in minutes after midnight: a 7 AM game doesn't wake anyone up two days before. */
+const PAY_FROM = 9 * 60;
+const PAY_UNTIL = 20 * 60;
+
+/** When the automatic payment reminder goes out: that many days before, at the time the game starts. Null: it doesn't. */
+export function paymentRemindAt(night: { startsAt: number | null; priceCents: number | null; profileNight: boolean; paymentRemindDays: number }, timeZone: string): number | null {
+  if (night.startsAt == null || !night.priceCents || night.profileNight || night.paymentRemindDays <= 0) return null;
+  const { y, m, d } = localDate(night.startsAt, timeZone);
+  const minutes = Math.floor((night.startsAt - zonedInstant(y, m, d, 0, timeZone)) / 60_000);
+  const day = new Date(Date.UTC(y, m - 1, d - night.paymentRemindDays));
+  return zonedInstant(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), Math.min(Math.max(minutes, PAY_FROM), PAY_UNTIL), timeZone);
+}
+
+/** Someone reminded to pay this recently is left out of the automatic one. */
+export const PAY_GAP_MS = 24 * 3600_000;
 
 /** Two game reminders closer together than this are one too many. */
 export const REMINDER_GAP_MS = 3600_000;

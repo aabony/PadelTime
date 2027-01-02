@@ -4,6 +4,7 @@ import type { Env } from "../env";
 import { standbyOf } from "../../shared/crowd";
 import { money, PAY_METHOD_LABEL } from "../../shared/payments";
 import type { MyPayment, PayMethod } from "../../shared/payments";
+import { parseNotify, wants, type NotifyTopic } from "../../shared/notify";
 import { realEmail } from "../../shared/phone";
 import { greetingName, whenText } from "../../shared/whatsapp";
 import { loadPlayers } from "./detail";
@@ -20,7 +21,7 @@ import { timeZoneOf } from "./whatsapp";
 // that one player. They only go to an address its owner confirmed with a code,
 // and a failed email is logged, never shown: the change it's about is saved.
 
-export type NightEmailKind = "signed_up" | "approved" | "waitlisted" | "off_waitlist" | "payment_confirmed" | PartnerEmailKind;
+export type NightEmailKind = "signed_up" | "approved" | "waitlisted" | "off_waitlist" | "payment_confirmed" | "payment_reminder" | PartnerEmailKind;
 /** Team nights: news about who they play with. */
 export type PartnerEmailKind = "partner_asked" | "partner_yes" | "partner_no" | "partner_left" | "partner_matched" | "first_sub";
 
@@ -89,6 +90,13 @@ export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailConte
       action: "See the night",
       note: f.past ? "Thanks for playing with us." : "See you on court.",
     },
+    payment_reminder: {
+      subject: `Your spot for ${day} isn't paid yet`,
+      title: "Your spot isn't paid yet",
+      intro: `Hi ${f.first}, you're in, and your payment is all that's missing.`,
+      action: pay,
+      note: "Already sent it? Open the game and tap Confirm Payment so the organizer knows.",
+    },
     partner_asked: {
       subject: `${who} wants to play with you on ${day}`,
       title: `${who} wants to play with you`,
@@ -142,13 +150,14 @@ export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailConte
   const reason = "You got this because you signed up for a BH Padel night.";
   return {
     subject: copy.subject,
-    text: [copy.title, copy.intro, facts.map(([k, v]) => `${k}: ${v}`).join("\n"), `${copy.action}: ${f.link}`, copy.note, `${reason}\nBH Padel, Miami`].join("\n\n"),
+    text: [copy.title, copy.intro, facts.map(([k, v]) => `${k}: ${v}`).join("\n"), `${copy.action}: ${f.link}`, copy.note, `${reason}\nChoose what we send you: ${f.appUrl}/app/notifications\nBH Padel, Miami`].join("\n\n"),
     html: emailPage({
       appUrl: f.appUrl,
       title: copy.title,
       preview: copy.intro,
       body: heading(copy.title) + paragraph(copy.intro) + factList(facts) + button(copy.action, f.link) + smallPrint(copy.note),
       reason,
+      choose: true,
     }),
   };
 }
@@ -158,24 +167,29 @@ const PARALLEL = 5;
 const dueOf = (p: MyPayment | null) => (p?.status === "unpaid" && p.amountCents > 0 ? { amountCents: p.amountCents, memo: p.note } : null);
 
 /**
- * Email these players about a night, as it stands now. Fire-and-forget (pass it
- * to waitUntil): nothing here throws. A player who has moved on since (left, or
+ * Email these players about a night, as it stands now, and say who got one. Fire-and-forget (pass it
+ * to waitUntil): nothing here throws. Someone who switched these emails off is skipped. A player who has moved on since (left, or
  * got a spot already) is skipped, and so is a sign-up night, which isn't a game.
  */
-export async function emailAboutNight(env: Env, db: DB, sessionId: string, kind: NightEmailKind, playerIds: string[], fetcher: typeof fetch = fetch, partners: Map<string, string> = new Map()): Promise<void> {
-  if (playerIds.length === 0) return;
+export async function emailAboutNight(env: Env, db: DB, sessionId: string, kind: NightEmailKind, playerIds: string[], fetcher: typeof fetch = fetch, partners: Map<string, string> = new Map()): Promise<Set<string>> {
+  const emailed = new Set<string>();
+  if (playerIds.length === 0) return emailed;
   try {
     const [night] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId)).limit(1);
-    if (!night || night.profileNight) return;
+    if (!night || night.profileNight) return emailed;
     const roster = await loadPlayers(db, sessionId);
     const targets = roster.filter((p) => playerIds.includes(p.id) && fits(kind, p.status));
     for (let i = 0; i < targets.length; i += PARALLEL) {
-      await Promise.all(targets.slice(i, i + PARALLEL).map((p) => emailPlayer(env, db, night, roster, p, kind, fetcher, partners.get(p.id))));
+      await Promise.all(targets.slice(i, i + PARALLEL).map(async (p) => (await emailPlayer(env, db, night, roster, p, kind, fetcher, partners.get(p.id))) && emailed.add(p.id)));
     }
   } catch (e) {
     console.error(`Night email (${kind}) failed:`, e);
   }
+  return emailed;
 }
+
+/** The switch on the Notifications page that an email belongs to. */
+export const topicOf = (kind: NightEmailKind): NotifyTopic => (kind === "payment_confirmed" || kind === "payment_reminder" ? "payments" : "status");
 
 const fits = (kind: NightEmailKind, status: string): boolean =>
   kind === "payment_confirmed" || (kind.startsWith("partner_") && status === "waitlist") || (kind === "waitlisted" ? status === "waitlist" : status === "confirmed" || status === "checked_in");
@@ -189,16 +203,17 @@ async function emailPlayer(
   kind: NightEmailKind,
   fetcher: typeof fetch,
   partner?: string,
-): Promise<void> {
-  if (!player.userId) return; // a guest has no account to write to
+): Promise<boolean> {
+  if (!player.userId) return false; // a guest has no account to write to
   try {
-    const [u] = await db.select({ email: user.email, verified: user.emailVerified, firstName: user.firstName }).from(user).where(eq(user.id, player.userId)).limit(1);
+    const [u] = await db.select({ email: user.email, verified: user.emailVerified, firstName: user.firstName, notify: user.notify }).from(user).where(eq(user.id, player.userId)).limit(1);
     const to = u?.verified ? realEmail(u.email) : "";
-    if (!to) return;
+    if (!to || !wants(parseNotify(u.notify), topicOf(kind), "email")) return false;
     const timeZone = timeZoneOf(env);
     const appUrl = (env.APP_URL || "https://bhpadel.app").replace(/\/+$/, "");
     const payment = kind === "waitlisted" ? null : await myPayment(db, night, player, timeZone);
-    if (kind === "payment_confirmed" && (payment?.status !== "confirmed" || payment.amountCents === 0)) return;
+    if (kind === "payment_confirmed" && (payment?.status !== "confirmed" || payment.amountCents === 0)) return false;
+    if (kind === "payment_reminder" && !dueOf(payment)) return false;
     const content = nightEmail(kind, {
       first: greetingName(u.firstName, player.name),
       night: night.name,
@@ -212,8 +227,9 @@ async function emailPlayer(
       partner,
       past: night.startsAt != null && night.startsAt < now(),
     });
-    await deliver(env, to, content, fetcher);
+    return await deliver(env, to, content, fetcher);
   } catch (e) {
     console.error(`Night email (${kind}) failed:`, e);
+    return false;
   }
 }

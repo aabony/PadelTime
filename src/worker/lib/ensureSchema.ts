@@ -110,6 +110,9 @@ export const COLUMNS: Column[] = [
   { migration: "0036_join_requests.sql", table: "game_sessions", column: "approval", type: NN0 },
   { migration: "0036_join_requests.sql", table: "game_sessions", column: "whatsapp_check", type: NN0 },
   { migration: "0036_join_requests.sql", table: "user", column: "whatsapp_ok_for", type: "text" },
+  { migration: "0037_notifications.sql", table: "user", column: "notify", type: "text" },
+  { migration: "0037_notifications.sql", table: "user", column: "notify_sms_at", type: "integer" },
+  { migration: "0037_notifications.sql", table: "game_sessions", column: "payment_remind_days", type: "integer NOT NULL DEFAULT 2" },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */

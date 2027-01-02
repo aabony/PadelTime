@@ -3,6 +3,7 @@ import type { MyRequest, WhatsappCheck, RequestRow } from "./joinRequests";
 import type { CrowdFace, StandbyRow } from "./crowd";
 import type { ActivateQuestion } from "./activate";
 import type { StoredProfile } from "./profile";
+import type { NotifyPrefs } from "./notify";
 import type { ProfileExtras } from "./profileExtras";
 import type { FinalPlace, TeamFinals } from "./teamNight";
 import type { MyPayment, NightPrices, PaymentStatus } from "./payments";
@@ -32,6 +33,8 @@ export interface UserInfo extends StoredProfile, ProfileExtras {
   isAdmin: boolean;
   /** Every required profile field is filled in (src/shared/profile.ts). */
   profileComplete: boolean;
+  /** What they let us send them, and how: only what they changed (src/shared/notify.ts). */
+  notify: NotifyPrefs;
   /** Profile questions they have been shown already, answered or skipped (src/shared/activate.ts). */
   asked: ActivateQuestion[];
 }
@@ -241,6 +244,8 @@ export interface SessionDetail extends NightPrices {
   finalPlaces: FinalPlace[] | null;
   /** The beginner court is running tonight (toggle on, newbies checked in, enough players). */
   poolsActive: boolean;
+  /** The automatic payment reminder: this many days before, 0 = not sent. */
+  paymentRemindDays: number;
   /** What the viewer owes for a night with a price; null on a free night, on the waitlist, or off the roster. */
   myPayment: MyPayment | null;
   /** The organizer approves each player first. */

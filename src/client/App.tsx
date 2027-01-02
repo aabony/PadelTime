@@ -12,6 +12,7 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { ActivatePage } from "./pages/ActivatePage";
 import { PlayerPage } from "./pages/PlayerPage";
 import { RemindersPage } from "./pages/RemindersPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 import { PayoutPage } from "./pages/PayoutPage";
 import { MembersPage } from "./pages/MembersPage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
@@ -91,6 +92,7 @@ export function App() {
         <Route path="/app/sessions/:id" element={<SessionPage />} />
         <Route path="/app/members" element={<MembersPage />} />
         <Route path="/app/reminders" element={<RemindersPage />} />
+        <Route path="/app/notifications" element={<NotificationsPage />} />
         <Route path="/app/payout" element={<PayoutPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -78,18 +78,18 @@ export function TermsPage() {
       <p>
         By adding your phone number you agree that {P} may send you messages about your account and the game nights you sign
         up for: sign-in codes, game reminders, waitlist updates and payment reminders. These go by text message (SMS) or
-        WhatsApp. How many you get depends on how many nights you join, usually a few a week at most. Message and data rates
-        may apply. Reply STOP to a text to stop texts, or email <Mail /> to stop WhatsApp messages. Your number isn't shared
+        WhatsApp. Apart from sign-in codes, texts about your games are off until you turn them on. How many you get depends on how many nights you join, usually a few a week at most. Message and data rates
+        may apply. Reply STOP to a text to stop texts, and choose what you get by WhatsApp, SMS and email under Notifications in the menu. Your number isn't shared
         for anyone else's marketing.
       </p>
       <p>
-        <b>News about new games.</b> You can turn on "{TEXTS_LABEL}" and pick WhatsApp, SMS or email, in your profile or at{" "}
+        <b>News about new games.</b> You can turn on "{TEXTS_LABEL}" and pick WhatsApp, SMS or email, under Notifications in the menu or at{" "}
         <Link to="/texts" className="font-semibold text-royal">
           {LEGAL.site.replace("https://", "")}/texts
         </Link>
         . If you pick SMS, {P} texts you when a new game opens, usually 1 or 2 a week. These are marketing texts sent automatically. They
         are off until you turn them on, and you don't need them to play or buy anything. Message and data rates may apply.
-        Reply STOP to stop them, or turn them off in your profile. Reply HELP for help, or email <Mail />. Carriers aren't
+        Reply STOP to stop them, or turn them off under Notifications. Reply HELP for help, or email <Mail />. Carriers aren't
         liable for delayed or undelivered messages.
       </p>
 
@@ -180,8 +180,8 @@ export function PrivacyPage() {
       <ul>
         <li>Edit your profile, choose whether other players see your birthday and Instagram, or change or remove your photo, any time from your name at the top of the app.</li>
         <li>Delete a photo you added to a night any time by opening it. To take down a photo of you that someone else added, ask the organizer or email us.</li>
-        <li>Choose how you hear about new games, or turn it off, in your profile.</li>
-        <li>Stop texts by replying STOP. Stop WhatsApp messages by emailing us.</li>
+        <li>Choose what we send you, and whether it comes by WhatsApp, SMS or email, under Notifications in the menu.</li>
+        <li>Stop all texts by replying STOP.</li>
         <li>Ask for a copy of your data, a correction or deletion by emailing <Mail />. We'll respond within 30 days.</li>
       </ul>
 
