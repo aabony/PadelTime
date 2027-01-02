@@ -9,13 +9,14 @@ import {
   nameStep,
   nextStatus,
   reminderTargets,
+  saysTwoHours,
   templateMessage,
   waRecipient,
   whenText,
   withoutOff,
   type WaCandidate,
 } from "../src/shared/whatsapp";
-import { autoReminderTimes, numberName, registerNumber, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
+import { autoReminderTimes, numberName, registerNumber, sendStartsSoon, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
 import type { Env } from "../src/worker/env";
 
 const env = { WHATSAPP_TOKEN: "tok", WHATSAPP_PHONE_NUMBER_ID: "123" } as Env;
@@ -329,6 +330,49 @@ describe("the two-hour reminder", () => {
     expect(dueAutoReminder(early, nine, times)).toBeNull();
     expect(kinds(eleven, ["reminder_two_hours"])).toEqual(["reminder_day_before", "reminder_morning", "reminder_two_hours"]);
     expect(dueAutoReminder({ startsAt: eleven, status: "open" }, nine, withoutOff(times, ["reminder_two_hours"]))?.kind).toBe("reminder_morning");
+  });
+
+  it("says 2 hours only when it's about two hours", () => {
+    const since = start - 120 * MIN;
+    expect(saysTwoHours("reminder_two_hours", since, since + 15 * MIN)).toBe(true);
+    expect(saysTwoHours("reminder_two_hours", since, since + 30 * MIN)).toBe(false);
+    expect(saysTwoHours("reminder_morning", since, since)).toBe(false);
+  });
+
+  const send = async (reply: (template: string) => [number, unknown]) => {
+    const sent: unknown[] = [];
+    const logged: { kind: string; status: string }[] = [];
+    const fetcher = (async (_url: string, init: RequestInit) => {
+      const t = JSON.parse(String(init.body)).template;
+      const [status, body] = reply(t.name);
+      if (status === 200) sent.push([t.name, t.components[0].parameters.map((p: { text: string }) => p.text)]);
+      return new Response(JSON.stringify(body), { status });
+    }) as unknown as typeof fetch;
+    const db = { insert: () => ({ values: async (v: { kind: string; status: string }) => void logged.push({ kind: v.kind, status: v.status }) }) } as unknown as Parameters<typeof sendStartsSoon>[1];
+    const player = { playerId: "p1", userId: "u1", name: "Dana K", firstName: "Dana", phone: "+13055550001", to: "13055550001", status: "confirmed" };
+    await sendStartsSoon(env, db, { id: "n1", name: "Social Mexicano", startsAt: start, inviteCode: "ABC" }, [player], "https://bhpadel.app", fetcher);
+    return { sent, logged };
+  };
+  const ok: [number, unknown] = [200, { messages: [{ id: "wamid.1" }] }];
+
+  it("sends its own wording, with the time only", async () => {
+    expect(await send(() => ok)).toEqual({
+      sent: [["game_starts_soon", ["Dana", "Social Mexicano", "7:00 PM", "https://bhpadel.app/join/ABC"]]],
+      logged: [{ kind: "reminder_two_hours", status: "sent" }],
+    });
+  });
+
+  it("sends the plain game reminder until Meta approves it, or if it's paused", async () => {
+    for (const code of [132001, 132015]) {
+      const r = await send((name) => (name === "game_starts_soon" ? [400, { error: { code, message: "no" } }] : ok));
+      expect(r.sent).toEqual([["game_reminder", ["Dana", "Social Mexicano", "Thu Jan 7 at 7:00 PM", "https://bhpadel.app/join/ABC"]]]);
+      expect(r.logged).toEqual([{ kind: "reminder_two_hours", status: "sent" }]);
+    }
+  });
+
+  it("doesn't message twice over any other problem", async () => {
+    const r = await send(() => [400, { error: { code: 131026, message: "Undeliverable" } }]);
+    expect(r).toEqual({ sent: [], logged: [{ kind: "reminder_two_hours", status: "failed" }] });
   });
 
   it("is switched on in the settings", () => {

@@ -10,6 +10,8 @@
 export const WA_TEMPLATES = {
   /** "Hi {{1}}, a reminder that you're signed up for {{2}} on {{3}}. …: {{4}} See you on court!" */
   game_reminder: { label: "Game reminder" },
+  /** Two hours before. "Hey {{1}}, reminder that your game starts in 2 hours. {{2}} is at {{3}}, and the details are here: {{4}} See you on court!" {{3}} is the time only. */
+  game_starts_soon: { label: "2-hour reminder" },
   /** "Hi {{1}}, good news: a spot opened up and you're now in for {{2}} on {{3}}. Details: {{4}} …" */
   waitlist_spot_open: { label: "Off the waitlist" },
   /** "Hi {{1}}, we got your request to join {{2}} on {{3}}. Tap to confirm you get our messages here: {{4}} We'll let you know when the organizer answers." */
@@ -27,7 +29,8 @@ export const WA_KINDS = Object.keys(WA_TEMPLATES) as WaKind[];
 export const isWaKind = (v: unknown): v is WaKind => typeof v === "string" && v in WA_TEMPLATES;
 
 /**
- * The automatic reminders. Each one sends the game_reminder template, but is
+ * The automatic reminders. Each one sends the game_reminder template (the
+ * two-hour one game_starts_soon, when it can), but is
  * logged under its own kind so each goes out once per player.
  */
 export const AUTO_REMINDERS = {
@@ -103,6 +106,13 @@ export function whenText(startsAt: number | null, timeZone: string): string {
   }
   return `${date.replace(",", "")} at ${time}`;
 }
+
+/** "7:00 PM" in the organizer's time zone. */
+export const timeText = (startsAt: number, timeZone: string): string => whenText(startsAt, timeZone).split(" at ")[1]!;
+
+/** The two-hour reminder says "starts in 2 hours", so someone who signs up later than this after it went out gets the plain game reminder. */
+const SAYS_TWO_HOURS_MS = 20 * 60_000;
+export const saysTwoHours = (kind: AutoReminderKind, since: number, now: number): boolean => kind === "reminder_two_hours" && now - since < SAYS_TWO_HOURS_MS;
 
 /** What the template says to call them: the first name from their profile, else the first word of their name. */
 export function greetingName(firstName: string | null | undefined, name: string | null | undefined): string {

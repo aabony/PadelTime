@@ -11,7 +11,9 @@ import {
   greetingName,
   nextStatus,
   reminderTargets,
+  saysTwoHours,
   templateMessage,
+  timeText,
   WA_LANGUAGES,
   whenText,
   withoutOff,
@@ -229,6 +231,27 @@ export async function sendToPlayers(
   return sendLogged(db, night.id, logKind, targets, (p) => sendTemplate(env, p.to, kind, [greetingName(p.firstName, p.name), night.name, when, link], fetcher));
 }
 
+/** Meta's 132xxx errors are about the template itself (not approved yet, paused, different values): nothing was sent. */
+const templateProblem = (r: SendResult): boolean => !r.ok && /^132\d{3}:/.test(r.error);
+
+/** "Your game starts in 2 hours", or the plain game reminder while Meta doesn't have that template ready. */
+export function sendStartsSoon(
+  env: Env,
+  db: DB,
+  night: Night & { startsAt: number },
+  targets: (WaCandidate & { to: string })[],
+  appUrl: string,
+  fetcher: typeof fetch = fetch,
+): Promise<{ sent: number; failed: { name: string; error: string }[] }> {
+  const tz = timeZoneOf(env);
+  const link = `${appUrl.replace(/\/$/, "")}/join/${night.inviteCode}`;
+  return sendLogged(db, night.id, "reminder_two_hours", targets, async (p) => {
+    const name = greetingName(p.firstName, p.name);
+    const r = await sendTemplate(env, p.to, "game_starts_soon", [name, night.name, timeText(night.startsAt, tz), link], fetcher);
+    return templateProblem(r) ? sendTemplate(env, p.to, "game_reminder", [name, night.name, whenText(night.startsAt, tz), link], fetcher) : r;
+  });
+}
+
 /** Send each of these players their message, a few at a time, logging every one. */
 export async function sendLogged<T extends WaCandidate & { to: string }>(
   db: DB,
@@ -303,7 +326,10 @@ export async function sendDueReminders(env: Env, db: DB, at = now(), fetcher: ty
     // Someone the organizer reminded just before this one opened doesn't need it as well.
     const { send } = reminderTargets(players, await alreadySent(db, night.id, REMINDER_KINDS, true, due.since - REMINDER_GAP_MS));
     if (send.length === 0) continue;
-    const { sent } = await sendToPlayers(env, db, night, "game_reminder", send, appUrl, fetcher, due.kind);
+    const { sent } =
+      night.startsAt != null && saysTwoHours(due.kind, due.since, at)
+        ? await sendStartsSoon(env, db, { ...night, startsAt: night.startsAt }, send, appUrl, fetcher)
+        : await sendToPlayers(env, db, night, "game_reminder", send, appUrl, fetcher, due.kind);
     total += sent;
   }
   return total;
