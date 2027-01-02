@@ -33,13 +33,14 @@ export const isWaKind = (v: unknown): v is WaKind => typeof v === "string" && v 
 export const AUTO_REMINDERS = {
   reminder_day_before: { label: "Day-before reminder" },
   reminder_morning: { label: "Morning-of reminder" },
+  reminder_two_hours: { label: "2-hour reminder" },
 } as const;
 export type AutoReminderKind = keyof typeof AUTO_REMINDERS;
 
 /** What a row in the message log can be: a template's name, or one of the automatic reminders. */
 export type WaLogKind = WaKind | AutoReminderKind;
 /** Every log kind that is a game reminder (the organizer's button and the automatic ones). */
-export const REMINDER_KINDS: WaLogKind[] = ["game_reminder", "reminder_day_before", "reminder_morning"];
+export const REMINDER_KINDS: WaLogKind[] = ["game_reminder", "reminder_day_before", "reminder_morning", "reminder_two_hours"];
 export const waKindLabel = (k: string): string =>
   (WA_TEMPLATES as Record<string, { label: string }>)[k]?.label ?? (AUTO_REMINDERS as Record<string, { label: string }>)[k]?.label ?? k;
 
@@ -170,27 +171,17 @@ export function reminderTargets(
   return { send, noPhone, alreadySent: skipped };
 }
 
-/** Automatic reminders: a night is due once it starts within `hours` and hasn't started yet. */
-export function dueForAutoReminder(
-  s: { startsAt: number | null; status: string; profileNight?: boolean },
-  now: number,
-  hours: number,
-): boolean {
-  // Nobody plays on a sign-up night, so there is no game to remind anyone about.
-  if (s.profileNight) return false;
-  if (!(hours > 0) || s.startsAt == null) return false;
-  if (s.status !== "open" && s.status !== "checkin") return false;
-  return s.startsAt > now && s.startsAt - now <= hours * 3600_000;
-}
-
 // ---------------------------------------------------------------------------
-// Day-before and morning-of reminders, at set local times.
+// Day-before and morning-of reminders, at set local times, and one two hours before the start.
 
 const HOUR = 3600_000;
 /** No automatic message after this local hour (10 PM): a late sign-up waits for the morning one. */
 const QUIET_FROM_HOUR = 22;
-/** The morning one stops this long before the start: by then players are on their way. */
-const MORNING_CUTOFF = HOUR;
+/** Nothing automatic goes out this close to the start: by then players are on their way. */
+const CUTOFF = HOUR;
+const TWO_HOURS = 2 * HOUR;
+/** The morning one is left out when the two-hour one follows it sooner than this. */
+const MORNING_GAP = 2 * HOUR;
 
 /** "18:00" → minutes after midnight. "", "0", "off" or anything unreadable → null (that reminder is off). */
 export function parseClock(v: string | null | undefined): number | null {
@@ -236,17 +227,38 @@ export interface AutoReminderTimes {
   /** Minutes after midnight, local time; null = that reminder is off. */
   dayBefore: number | null;
   morning: number | null;
+  /** The one two hours before the start. */
+  twoHours: boolean;
   timeZone: string;
 }
 
-/** When a night's automatic reminders go out, for the organizer. Leaves out one that would come too close to the start. */
-export function autoReminderAt(startsAt: number, times: AutoReminderTimes): { kind: AutoReminderKind; at: number }[] {
+/** This night's times, without the reminders its organizer switched off. */
+export const withoutOff = (times: AutoReminderTimes, off: AutoReminderKind[]): AutoReminderTimes => ({
+  ...times,
+  dayBefore: off.includes("reminder_day_before") ? null : times.dayBefore,
+  morning: off.includes("reminder_morning") ? null : times.morning,
+  twoHours: times.twoHours && !off.includes("reminder_two_hours"),
+});
+
+/** Is a morning reminder at this time worth sending, or is it too close to the start or to the two-hour one? */
+const morningFits = (at: number, startsAt: number, twoHours: boolean): boolean =>
+  twoHours ? at <= startsAt - TWO_HOURS - MORNING_GAP : at < startsAt - CUTOFF;
+
+/**
+ * When a night's automatic reminders go out, for the organizer, switched-off ones included.
+ * Leaves out one that would come too close to the start, or a morning one the two-hour one makes pointless.
+ */
+export function autoReminderAt(startsAt: number, times: AutoReminderTimes, off: AutoReminderKind[] = []): { kind: AutoReminderKind; at: number }[] {
   const { y, m, d } = localDate(startsAt, times.timeZone);
   const prev = new Date(Date.UTC(y, m - 1, d - 1));
   const out: { kind: AutoReminderKind; at: number }[] = [];
   if (times.dayBefore != null) out.push({ kind: "reminder_day_before", at: zonedInstant(prev.getUTCFullYear(), prev.getUTCMonth() + 1, prev.getUTCDate(), times.dayBefore, times.timeZone) });
-  if (times.morning != null) out.push({ kind: "reminder_morning", at: zonedInstant(y, m, d, times.morning, times.timeZone) });
-  return out.filter((r) => r.at < startsAt - MORNING_CUTOFF);
+  if (times.morning != null) {
+    const at = zonedInstant(y, m, d, times.morning, times.timeZone);
+    if (morningFits(at, startsAt, withoutOff(times, off).twoHours)) out.push({ kind: "reminder_morning", at });
+  }
+  if (times.twoHours) out.push({ kind: "reminder_two_hours", at: startsAt - TWO_HOURS });
+  return out.filter((r) => r.at < startsAt - CUTOFF);
 }
 
 /**
@@ -256,7 +268,8 @@ export function autoReminderAt(startsAt: number, times: AutoReminderTimes): { ki
  * night moved to another day gets a fresh one.
  *
  * - Day before: from that time until 10 PM the evening before.
- * - Morning of: from that time until an hour before the start.
+ * - Morning of: from that time until the two-hour one takes over (an hour before the start if that one is off).
+ * - Two hours before: until an hour before the start.
  */
 export function dueAutoReminder(
   s: { startsAt: number | null; status: string; profileNight?: boolean },
@@ -266,7 +279,9 @@ export function dueAutoReminder(
   // Nobody plays on a sign-up night, so there is no game to remind anyone about.
   if (s.profileNight || s.startsAt == null) return null;
   if (s.status !== "open" && s.status !== "checkin") return null;
-  if (now >= s.startsAt) return null;
+  if (now >= s.startsAt - CUTOFF) return null;
+  const twoHoursBefore = s.startsAt - TWO_HOURS;
+  if (times.twoHours && now >= twoHoursBefore) return { kind: "reminder_two_hours", since: twoHoursBefore };
   let tz = times.timeZone;
   try {
     localDate(s.startsAt, tz);
@@ -276,14 +291,14 @@ export function dueAutoReminder(
   const day = localDate(s.startsAt, tz);
   if (times.morning != null) {
     const from = zonedInstant(day.y, day.m, day.d, times.morning, tz);
-    if (now >= from && now < s.startsAt - MORNING_CUTOFF) return { kind: "reminder_morning", since: from };
+    if (now >= from && morningFits(from, s.startsAt, times.twoHours)) return { kind: "reminder_morning", since: from };
   }
   if (times.dayBefore != null) {
     // Date.UTC rolls "day 0" back into the previous month.
     const prev = new Date(Date.UTC(day.y, day.m - 1, day.d - 1));
     const y = prev.getUTCFullYear(), m = prev.getUTCMonth() + 1, d = prev.getUTCDate();
     const from = zonedInstant(y, m, d, times.dayBefore, tz);
-    const until = Math.min(Math.max(zonedInstant(y, m, d, QUIET_FROM_HOUR * 60, tz), from + HOUR), s.startsAt - MORNING_CUTOFF);
+    const until = Math.min(Math.max(zonedInstant(y, m, d, QUIET_FROM_HOUR * 60, tz), from + HOUR), s.startsAt - CUTOFF);
     if (now >= from && now < until) return { kind: "reminder_day_before", since: from };
   }
   return null;

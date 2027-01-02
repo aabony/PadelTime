@@ -30,7 +30,7 @@ const isOpen = (s: SessionRow) => (s.status === "open" || s.status === "checkin"
 function autosOf(c: Context<ApiCtx>, s: SessionRow): AutoReminder[] {
   if (s.profileNight || s.startsAt == null) return [];
   const off = parseOff(s.remindersOff);
-  return autoReminderAt(s.startsAt, autoReminderTimes(c.env)).map((r) => ({ ...r, label: AUTO_REMINDERS[r.kind].label, on: !off.includes(r.kind) }));
+  return autoReminderAt(s.startsAt, autoReminderTimes(c.env), off).map((r) => ({ ...r, label: AUTO_REMINDERS[r.kind].label, on: !off.includes(r.kind) }));
 }
 
 /** The nights this person runs that can still get a reminder, soonest first. */

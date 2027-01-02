@@ -7,7 +7,6 @@ import { parseOff, REMINDER_GAP_MS } from "../../shared/reminders";
 import {
   REMINDER_KINDS,
   dueAutoReminder,
-  dueForAutoReminder,
   parseClock,
   greetingName,
   nextStatus,
@@ -15,6 +14,7 @@ import {
   templateMessage,
   WA_LANGUAGES,
   whenText,
+  withoutOff,
   type AutoReminderTimes,
   type NumberName,
   type WaCandidate,
@@ -34,15 +34,11 @@ const PARALLEL = 5;
 
 export const whatsappConfigured = (env: Env): boolean => !!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID);
 export const timeZoneOf = (env: Env): string => env.TIME_ZONE || "America/New_York";
-export const autoRemindHours = (env: Env): number => {
-  const h = Number(env.WHATSAPP_AUTO_REMIND_HOURS);
-  return Number.isFinite(h) && h > 0 ? Math.min(h, 72) : 0;
-};
-
-/** The day-before and morning-of send times (WHATSAPP_REMIND_DAY_BEFORE / WHATSAPP_REMIND_MORNING, "HH:MM" local; unset or "off" = not sent). */
+/** When the automatic reminders go out (WHATSAPP_REMIND_DAY_BEFORE / WHATSAPP_REMIND_MORNING, "HH:MM" local; WHATSAPP_REMIND_TWO_HOURS, "on"; unset or "off" = not sent). */
 export const autoReminderTimes = (env: Env): AutoReminderTimes => ({
   dayBefore: parseClock(env.WHATSAPP_REMIND_DAY_BEFORE),
   morning: parseClock(env.WHATSAPP_REMIND_MORNING),
+  twoHours: env.WHATSAPP_REMIND_TWO_HOURS === "on",
   timeZone: timeZoneOf(env),
 });
 
@@ -287,15 +283,13 @@ export async function notifyOffWaitlist(env: Env, db: DB, sessionId: string, pla
 }
 
 /**
- * The scheduled check (every 15 minutes): the day-before and morning-of reminders,
- * plus the older "N hours before" one if WHATSAPP_AUTO_REMIND_HOURS is set.
+ * The scheduled check (every 15 minutes): the day-before, morning-of and two-hour reminders.
  * Each automatic send fails at most once per player: a failure isn't retried.
  */
 export async function sendDueReminders(env: Env, db: DB, at = now(), fetcher: typeof fetch = fetch): Promise<number> {
   if (!whatsappConfigured(env)) return 0;
-  const hours = autoRemindHours(env);
   const times = autoReminderTimes(env);
-  if (hours === 0 && times.dayBefore == null && times.morning == null) return 0;
+  if (times.dayBefore == null && times.morning == null && !times.twoHours) return 0;
   const nights = await db
     .select()
     .from(gameSessions)
@@ -303,25 +297,14 @@ export async function sendDueReminders(env: Env, db: DB, at = now(), fetcher: ty
   const appUrl = env.APP_URL || "https://bhpadel.app";
   let total = 0;
   for (const night of nights) {
-    const due: { logKind: WaLogKind; since?: number }[] = [];
-    const off = parseOff(night.remindersOff);
-    const scheduled = dueAutoReminder(night, at, {
-      ...times,
-      dayBefore: off.includes("reminder_day_before") ? null : times.dayBefore,
-      morning: off.includes("reminder_morning") ? null : times.morning,
-    });
-    if (scheduled) due.push({ logKind: scheduled.kind, since: scheduled.since });
-    if (dueForAutoReminder(night, at, hours)) due.push({ logKind: "game_reminder" });
-    if (due.length === 0) continue;
+    const due = dueAutoReminder(night, at, withoutOff(times, parseOff(night.remindersOff)));
+    if (!due) continue;
     const players = await candidatesFor(db, night.id);
-    for (const d of due) {
-      // Someone the organizer reminded just before this one opened doesn't need it as well.
-      const already = d.since == null ? await alreadySent(db, night.id, d.logKind, true) : await alreadySent(db, night.id, REMINDER_KINDS, true, d.since - REMINDER_GAP_MS);
-      const { send } = reminderTargets(players, already);
-      if (send.length === 0) continue;
-      const { sent } = await sendToPlayers(env, db, night, "game_reminder", send, appUrl, fetcher, d.logKind);
-      total += sent;
-    }
+    // Someone the organizer reminded just before this one opened doesn't need it as well.
+    const { send } = reminderTargets(players, await alreadySent(db, night.id, REMINDER_KINDS, true, due.since - REMINDER_GAP_MS));
+    if (send.length === 0) continue;
+    const { sent } = await sendToPlayers(env, db, night, "game_reminder", send, appUrl, fetcher, due.kind);
+    total += sent;
   }
   return total;
 }

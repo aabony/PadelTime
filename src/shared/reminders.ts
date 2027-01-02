@@ -1,5 +1,5 @@
 // The Reminders section of a night: what an organizer can send on WhatsApp, now or at a time they pick,
-// next to the automatic day-before and morning-of ones.
+// next to the automatic day-before, morning-of and two-hour ones.
 
 import { AUTO_REMINDERS } from "./whatsapp";
 import type { AutoReminderKind } from "./whatsapp";

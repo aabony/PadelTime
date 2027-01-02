@@ -37,12 +37,12 @@ export interface Env {
   WHATSAPP_APP_SECRET?: string;
   /** Any string the organizer picks, typed into Meta's webhook setup too. */
   WHATSAPP_VERIFY_TOKEN?: string;
-  /** Send each player a game reminder this many hours before the night starts ("0" or unset = off). */
-  WHATSAPP_AUTO_REMIND_HOURS?: string;
   /** Local time ("18:00") for the reminder the day before each night ("off" or unset = not sent). */
   WHATSAPP_REMIND_DAY_BEFORE?: string;
   /** Local time ("09:00") for the reminder on the morning of each night ("off" or unset = not sent). */
   WHATSAPP_REMIND_MORNING?: string;
+  /** "on" sends the reminder two hours before the start. */
+  WHATSAPP_REMIND_TWO_HOURS?: string;
   /** The organizer's time zone, for the time in messages, e.g. "America/New_York". */
   TIME_ZONE?: string;
   /** The app's public address, for links in messages sent outside a request (the hourly reminder check). */

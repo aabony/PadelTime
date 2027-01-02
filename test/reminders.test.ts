@@ -51,7 +51,7 @@ describe("sending a planned reminder", () => {
 });
 
 describe("the automatic ones", () => {
-  const times = { dayBefore: 18 * 60, morning: 9 * 60, timeZone: "America/New_York" };
+  const times = { dayBefore: 18 * 60, morning: 9 * 60, twoHours: false, timeZone: "America/New_York" };
   it("shows when each goes out", () => {
     expect(autoReminderAt(start, times)).toEqual([
       { kind: "reminder_day_before", at: at("2027-01-06T23:00:00Z") },
