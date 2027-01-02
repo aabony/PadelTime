@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { activateSteps, contactToConfirm, isRequired } from "../../shared/activate";
 import type { ActivateQuestion, ActivateStep, ActivateStepId } from "../../shared/activate";
+import { realEmail } from "../../shared/phone";
+import { wantsNews } from "../../shared/gameTexts";
 import type { Gender } from "../../shared/genders";
 import { namesFromLegacy, profileStage } from "../../shared/profile";
 import type { UserInfo } from "../../shared/types";
@@ -8,7 +10,7 @@ import { Api } from "../lib/api";
 import { authClient } from "../lib/auth";
 import { ContactStep } from "./ContactStep";
 import { BigField, BigFieldGroup, BigInput } from "./bigForm";
-import { GameTextsSwitch, HeardFromQuestion, InstagramQuestion, DOB_HINT, TennisQuestion } from "./ExtraQuestions";
+import { GameNotify, HeardFromQuestion, InstagramQuestion, DOB_HINT, TennisQuestion } from "./ExtraQuestions";
 import { GenderToggle } from "./GenderSelect";
 import { Icon } from "./Icon";
 import { LevelToggle } from "./LevelSelect";
@@ -63,7 +65,9 @@ export function ActivateDialog({
     ntrp: user.ntrp,
     instagram: user.instagram ?? "",
     heardFrom: user.heardFrom ?? "",
+    gameWhatsapp: false,
     gameTexts: false,
+    gameEmail: false,
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -90,7 +94,7 @@ export function ActivateDialog({
     ...(has("instagram") && { instagram: form.instagram }),
     ...(has("heardFrom") && { heardFrom: form.heardFrom }),
     // Left off is a skip, not a no.
-    ...(has("texts") && form.gameTexts && { gameTexts: true }),
+    ...(has("texts") && wantsNews(form) && { gameWhatsapp: form.gameWhatsapp, gameTexts: form.gameTexts, gameEmail: form.gameEmail }),
   });
   const answered =
     required ||
@@ -98,7 +102,7 @@ export function ActivateDialog({
     (has("instagram") && !!form.instagram.trim()) ||
     (has("heardFrom") && !!form.heardFrom.trim()) ||
     (has("tennis") && form.playsTennis != null) ||
-    (has("texts") && form.gameTexts);
+    (has("texts") && wantsNews(form));
 
   const forward = () => (last ? onDone() : setAt(at + 1));
   const next = async (e: React.FormEvent) => {
@@ -175,7 +179,7 @@ export function ActivateDialog({
             </BigFieldGroup>
           )}
           {has("tennis") && <TennisQuestion value={form} onChange={set} />}
-          {has("texts") && <GameTextsSwitch on={form.gameTexts} onChange={(gameTexts) => set({ gameTexts })} />}
+          {has("texts") && <GameNotify value={form} email={{ address: realEmail(user.email), confirmed: user.gameEmailConfirmed }} onChange={({ gameWhatsapp, gameTexts, gameEmail }) => set({ gameWhatsapp: gameWhatsapp === true, gameTexts: gameTexts === true, gameEmail: gameEmail === true })} />}
         </div>
         {/* Always in reach, however long the step is. */}
         <div className="sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-4 -mb-[max(1.25rem,env(safe-area-inset-bottom))] mt-6 space-y-2 bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">

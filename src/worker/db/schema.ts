@@ -44,6 +44,16 @@ export const user = sqliteTable("user", {
   gameTexts: integer("game_texts", { mode: "boolean" }),
   /** When they last said yes or no to them (epoch ms): the record of consent. */
   gameTextsAt: integer("game_texts_at"),
+  /** The same by WhatsApp and by email: what they'd like, not sent by the app yet. */
+  gameWhatsapp: integer("game_whatsapp", { mode: "boolean" }),
+  gameWhatsappAt: integer("game_whatsapp_at"),
+  gameEmail: integer("game_email", { mode: "boolean" }),
+  gameEmailAt: integer("game_email_at"),
+  /** The address they confirmed for those emails by tapping the link (lib/emailOptIn.ts), and when. */
+  gameEmailFor: text("game_email_for"),
+  gameEmailConfirmedAt: integer("game_email_confirmed_at"),
+  /** When the last confirmation link went out. */
+  gameEmailSentAt: integer("game_email_sent_at"),
   /** Their photo is on the public version of their profile too. Null: never said so, so it isn't. */
   publicPhoto: integer("public_photo", { mode: "boolean" }),
   /** Comma-separated profile questions already shown (src/shared/activate.ts). */

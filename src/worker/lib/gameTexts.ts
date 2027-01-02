@@ -1,7 +1,7 @@
-import { and, eq, inArray, isNotNull, ne } from "drizzle-orm";
-import { sessionPlayers, textMessages, user } from "../db/schema";
+import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { joinRequests, sessionPlayers, textMessages, user } from "../db/schema";
 import type { Env } from "../env";
-import { mayTextAt, newGameText, textStatus, textTargets, TEXTS_FROM_HOUR, type TextCandidate } from "../../shared/gameTexts";
+import { mayTextAt, newGameText, textStatus, textTargets, TEXTS_FROM_HOUR, type NotifyChoice, type TextCandidate } from "../../shared/gameTexts";
 import { nextStatus, whenText } from "../../shared/whatsapp";
 import type { DB, SessionRow } from "./detail";
 import { now } from "./util";
@@ -69,8 +69,8 @@ export function announceBlocked(night: Pick<SessionRow, "status" | "profileNight
 }
 
 export async function announcementFor(db: DB, sessionId: string, skipFailed = false) {
-  const people: TextCandidate[] = await db
-    .select({ id: user.id, name: user.name, phone: user.phone, phoneVerified: user.phoneVerified, gameTexts: user.gameTexts })
+  const people: (TextCandidate & NotifyChoice)[] = await db
+    .select({ id: user.id, name: user.name, phone: user.phone, phoneVerified: user.phoneVerified, gameWhatsapp: user.gameWhatsapp, gameTexts: user.gameTexts, gameEmail: sql<boolean | null>`${user.gameEmail} = 1 AND ${user.gameEmailFor} = lower(${user.email})`.mapWith(Boolean) })
     .from(user);
   const inGame = await db
     .select({ userId: sessionPlayers.userId })
@@ -78,8 +78,9 @@ export async function announcementFor(db: DB, sessionId: string, skipFailed = fa
     .where(and(eq(sessionPlayers.sessionId, sessionId), isNotNull(sessionPlayers.userId)));
   const log = await db.select().from(textMessages).where(eq(textMessages.sessionId, sessionId));
   const told = log.filter((m) => skipFailed || m.status !== "failed").map((m) => m.userId);
-  // Someone who dropped out is skipped too: they know about the game.
-  const skip = new Set([...told, ...inGame.flatMap((p) => p.userId ?? [])]);
+  const asked = await db.select({ userId: joinRequests.userId }).from(joinRequests).where(eq(joinRequests.sessionId, sessionId));
+  // Someone who dropped out, asked to join or was turned down is skipped too: they know about the game.
+  const skip = new Set([...told, ...inGame.flatMap((p) => p.userId ?? []), ...asked.map((r) => r.userId)]);
   return { people, log, targets: textTargets(people, skip) };
 }
 

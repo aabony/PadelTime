@@ -16,6 +16,8 @@ import type { MemberRow, MemberSort } from "../../shared/members";
 import { ROLES, ROLE_LOCK_REASON, roleOf } from "../../shared/roles";
 import type { Role } from "../../shared/roles";
 import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, ageAt, listWords, namesFromLegacy, stillMissing, validateProfilePatch } from "../../shared/profile";
+import { NOTIFY_WAYS, TEXTS_LABEL, notifyLabel } from "../../shared/gameTexts";
+import type { NotifyKey } from "../../shared/gameTexts";
 import { tennisLabel } from "../../shared/profileExtras";
 
 // Admin only: everyone who has registered — who they are, how to reach them,
@@ -76,11 +78,13 @@ export function MembersPage() {
   const [sort, setSort] = useState<MemberSort>("newest");
 
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
+  /** Only the ones who want to hear about new games this way. */
+  const [way, setWay] = useState<NotifyKey | null>(null);
 
   const all = data?.members ?? [];
   const shown = useMemo(
-    () => sortMembers(filterMembers(all, query, level), sort).filter((m) => !onlyUnfinished || !m.profileComplete),
-    [all, query, level, sort, onlyUnfinished],
+    () => sortMembers(filterMembers(all, query, level), sort).filter((m) => (!onlyUnfinished || !m.profileComplete) && (!way || m[way])),
+    [all, query, level, sort, onlyUnfinished, way],
   );
 
   if (loading) return <PageSpinner />;
@@ -156,6 +160,21 @@ export function MembersPage() {
             {unfinished} incomplete profile{unfinished === 1 ? "" : "s"}
           </button>
         )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={TEXTS_LABEL}>
+        <span className="text-sm font-semibold text-muted">New games by</span>
+        {NOTIFY_WAYS.map((w) => (
+          <button
+            key={w.key}
+            type="button"
+            aria-pressed={way === w.key}
+            onClick={() => setWay(way === w.key ? null : w.key)}
+            className={cls("h-10 rounded-2xl px-3 text-sm font-semibold", way === w.key ? "bg-royal text-white" : "bg-royal-soft text-royal")}
+          >
+            {w.label} {all.filter((m) => m[w.key]).length}
+          </button>
+        ))}
       </div>
 
       {shown.length === 0 ? (
@@ -298,6 +317,7 @@ function MemberCard({
           </a>
         )}
       </div>
+      {notifyLabel(m) && <p className="mt-1 text-sm text-muted">New games by: <b className="text-navy">{notifyLabel(m)}</b></p>}
       {m.heardFrom && <p className="mt-1 break-words text-sm text-muted">Invited by / heard from: {m.heardFrom}</p>}
 
       {!m.profileComplete && (

@@ -53,7 +53,7 @@ it("asks once about texts for new games, and never while signing up for a night"
   const u = user({ ...full, gameTexts: null, asked: parseAsked("photo,instagram,heardFrom,tennis") });
   expect(asks(u)).toEqual(["texts: texts"]);
   expect(asks(u, true)).toEqual([]);
-  expect(asks({ ...u, gameTexts: true })).toEqual([]);
+  expect(asks({ ...u, gameEmail: true })).toEqual([]);
   expect(asks({ ...u, asked: [...u.asked, "texts"] })).toEqual([]);
 });
 

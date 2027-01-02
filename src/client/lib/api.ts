@@ -89,6 +89,10 @@ export const Api = {
     req<{ user: UserInfo }>("/me/profile", { method: "PUT", body: JSON.stringify(body) }),
   /** Only these answers, leaving the rest of my profile alone. */
   saveAnswers: (body: Record<string, unknown>) => req<{ user: UserInfo }>("/me/profile", patch(body)),
+  /** Email me the confirmation link again. */
+  resendGameEmail: () => req<{ ok: true }>("/me/game-email", post({})),
+  /** The link in that email. */
+  confirmGameEmail: (token: string) => req<{ ok: true }>("/game-email/confirm", post({ token })),
   createGroup: (name: string) => req<{ id: string }>("/groups", post({ name })),
   group: (id: string) => req<GroupDetail>(`/groups/${id}`),
   setMemberRole: (groupId: string, userId: string, role: string) =>

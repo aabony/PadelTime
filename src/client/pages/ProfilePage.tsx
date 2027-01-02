@@ -10,11 +10,11 @@ import { GenderToggle } from "../components/GenderSelect";
 import { PhoneField } from "../components/PhoneField";
 import { EmailAdder } from "../components/EmailAdder";
 import { PhotoPicker } from "../components/PhotoPicker";
-import { GameTextsSwitch, HeardFromQuestion, InstagramQuestion, DOB_HINT, ShowSwitch, TennisQuestion, birthdayDetail } from "../components/ExtraQuestions";
+import { GameNotify, HeardFromQuestion, InstagramQuestion, DOB_HINT, ShowSwitch, TennisQuestion, birthdayDetail } from "../components/ExtraQuestions";
 import { LevelToggle } from "../components/LevelSelect";
 import { Logo } from "../App";
 import { contactToConfirm } from "../../shared/activate";
-import { formatPhone, isPhoneAccountEmail } from "../../shared/phone";
+import { formatPhone, isPhoneAccountEmail, realEmail } from "../../shared/phone";
 import { PLAYTOMIC_MAX, PLAYTOMIC_MIN, listWords, missingProfileFields, namesFromLegacy, profileStage, validateProfile } from "../../shared/profile";
 import type { ProfileStage } from "../../shared/profile";
 import type { Gender } from "../../shared/genders";
@@ -101,7 +101,9 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
     showBirthday: user.showBirthday ?? true,
     showInstagram: user.showInstagram ?? true,
     // Off until they turn it on.
+    gameWhatsapp: user.gameWhatsapp ?? false,
     gameTexts: user.gameTexts ?? false,
+    gameEmail: user.gameEmail ?? false,
     // The other way around: private unless they turn it on.
     publicPhoto: user.publicPhoto ?? false,
   });
@@ -227,7 +229,7 @@ export function ProfileForm({ user, next }: { user: UserInfo; next: string | nul
               <ShowSwitch label="Show my Instagram on my profile" detail="For signed-in players only." on={extras.showInstagram} onChange={(showInstagram) => setExtra({ showInstagram })} />
             )}
             <HeardFromQuestion value={extras.heardFrom} onChange={(heardFrom) => setExtra({ heardFrom })} />
-            <GameTextsSwitch on={extras.gameTexts} onChange={(gameTexts) => setExtra({ gameTexts })} />
+            <GameNotify value={extras} email={{ address: realEmail(user.email), confirmed: user.gameEmailConfirmed }} onChange={({ gameWhatsapp, gameTexts, gameEmail }) => setExtra({ gameWhatsapp: gameWhatsapp === true, gameTexts: gameTexts === true, gameEmail: gameEmail === true })} />
           </>
         )}
         {!firstTime && (
