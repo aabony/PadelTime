@@ -9,12 +9,12 @@ import { BASE, browser, newPhone, ok, run, signIn } from "./helpers/phones.mjs";
 const SHOTS = process.argv[2] ?? null;
 const shot = async (page, name) => SHOTS && (await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }));
 const sql = (q) => JSON.parse(execFileSync("npx", ["wrangler", "d1", "execute", "padeltime-db", "--local", "--json", "--command", q], { encoding: "utf8" }))[0].results;
-// Runs on one local database share it: only this run's people want texts.
-sql("UPDATE user SET game_texts = 0");
 
 const admin = await signIn("Avi Admin", `avi${run}@admin.test`);
 const dana = await signIn("Dana Levy", `dana${run}@test.com`);
 const noa = await signIn("Noa Cohen", `noa${run}@test.com`);
+// Runs on one local database share it: only this run's people want texts.
+sql("UPDATE user SET game_texts = NULL, game_whatsapp = NULL, game_email = NULL");
 const ids = {};
 for (const [k, p] of Object.entries({ admin, dana, noa })) ids[k] = (await p.api("GET", "/me")).body.user.id;
 // A number is only confirmed by a texted code, which these accounts didn't go through.
@@ -25,7 +25,7 @@ await admin.api("PATCH", "/me/profile", { asked: ["photo", "instagram", "heardFr
 const guest = await newPhone();
 await guest.page.goto(`${BASE}/texts`);
 await guest.page.getByText("Reply STOP to stop, HELP for help").waitFor();
-ok("off for a visitor", (await guest.page.getByRole("switch").getAttribute("aria-checked")) === "false");
+ok("off for a visitor", (await guest.page.getByRole("switch", { checked: false }).count()) === 4);
 await shot(guest.page, "1-texts-page");
 
 // Asked once on the home screen; skipping isn't a yes.
@@ -38,8 +38,12 @@ await noa.page.getByTestId("activate-texts").waitFor({ state: "detached" });
 ok("skipping isn't a yes", (await noa.api("GET", "/me/profile")).body.user.gameTexts === null);
 
 await dana.page.goto(`${BASE}/texts`);
-await dana.page.getByRole("switch").click();
+const pick = (page, name) => page.getByRole("switch", { name, exact: true });
+await pick(dana.page, "WhatsApp").click();
 await dana.page.getByText("You're on the list").waitFor();
+ok("WhatsApp alone isn't a yes to texts", (await dana.api("GET", "/me/profile")).body.user.gameTexts === false);
+await pick(dana.page, "SMS").click();
+await dana.page.getByText("text START").waitFor();
 await shot(dana.page, "3-on");
 const [row] = sql(`SELECT game_texts, game_texts_at FROM user WHERE id = '${ids.dana}'`);
 ok("yes is kept with its time", row.game_texts === 1 && Date.now() - row.game_texts_at < 60000, row);
@@ -50,7 +54,13 @@ ok("not before sign-up is open", (await admin.api("POST", path, { count: 1 })).s
 await admin.api("POST", `/sessions/${night.id}/status`, { action: "open" });
 ok("players can't", (await dana.api("GET", path)).status === 403 && (await dana.api("POST", path, { count: 1 })).status === 403);
 const before = (await admin.api("GET", path)).body;
-ok("counts only who said yes", before.count === 1 && before.optedIn === 1 && before.blocked === null, before);
+ok("counts only who said yes", before.count === 1 && before.wants.gameTexts === 1 && before.wants.gameWhatsapp === 1 && before.wants.gameEmail === 0 && before.blocked === null, before);
+// Someone waiting for the organizer's yes knows about the game already.
+sql(`UPDATE user SET game_texts = 1 WHERE id = '${ids.noa}'`);
+ok("a new yes is offered", (await admin.api("GET", path)).body.count === 2);
+sql(`INSERT INTO join_requests (id, session_id, user_id, status, created_at) VALUES ('jr-${run}', '${night.id}', '${ids.noa}', 'pending', 1)`);
+ok("but not one who asked to join", (await admin.api("GET", path)).body.count === 1);
+sql(`UPDATE user SET game_texts = NULL WHERE id = '${ids.noa}'`);
 ok("refuses a stale count", (await admin.api("POST", path, { count: 2 })).status === 409);
 await admin.page.goto(`${BASE}/app/sessions/${night.id}`);
 const button = admin.page.getByRole("button", { name: "Text 1 player" });
@@ -82,7 +92,7 @@ ok("an unsigned update is refused", (await twilio({ MessageSid: "SM1", MessageSt
 ok("a signed one counts", (await twilio({ MessageSid: "SM1", MessageStatus: "delivered" })) === 204 && (await admin.api("GET", path)).body.delivered === 1);
 ok("nobody is texted twice", (await admin.api("GET", path)).body.count === 0);
 await admin.page.reload();
-await admin.page.getByText("Everyone who asked is already").waitFor();
+await admin.page.getByText("Everyone who picked SMS is already").waitFor();
 await shot(admin.page, "7-delivered");
 if (SHOTS) {
   await admin.page.setViewportSize({ width: 1280, height: 900 });
@@ -90,5 +100,17 @@ if (SHOTS) {
 }
 sql(`UPDATE text_messages SET status = 'sent' WHERE id = '${id}'`);
 await twilio({ MessageSid: "SM1", MessageStatus: "failed", ErrorCode: "21610" });
+ok("STOP turns SMS off and leaves WhatsApp on", (await dana.api("GET", "/me/profile")).body.user.gameWhatsapp === true);
 ok("STOP turns their switch off", (await dana.api("GET", "/me/profile")).body.user.gameTexts === false);
+// The admin sees who likes what, and the main switch turns everything off.
+await admin.page.goto(`${BASE}/app/members`);
+await admin.page.getByRole("button", { name: /^WhatsApp 1$/ }).click();
+ok("Members can show only who picked WhatsApp", (await admin.page.getByTestId("members").locator("> li").count()) === 1);
+await admin.page.setViewportSize({ width: 390, height: 844 });
+if (SHOTS) await admin.page.screenshot({ path: `${SHOTS}/9-members.png` });
+await dana.page.reload();
+await pick(dana.page, "Notify me about new games").click();
+await dana.page.waitForTimeout(700);
+const off = (await dana.api("GET", "/me/profile")).body.user;
+ok("the main switch turns all of it off", !off.gameWhatsapp && !off.gameTexts && !off.gameEmail, off);
 await browser.close();

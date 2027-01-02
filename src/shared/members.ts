@@ -2,6 +2,7 @@
 // and what they've played. Search, sort and the CSV export live here so the
 // page and the tests agree.
 import { genderMeta } from "./genders";
+import { notifyLabel } from "./gameTexts";
 import { levelMeta } from "./levels";
 import { normalizePhone } from "./phone";
 import { ageAt } from "./profile";
@@ -25,12 +26,14 @@ export interface MemberStats {
   lastPlayedAt: number | null;
 }
 
-export interface MemberRow extends StoredProfile, Omit<ProfileExtras, "showBirthday" | "showInstagram" | "publicPhoto" | "gameTexts"> {
+export interface MemberRow extends StoredProfile, Omit<ProfileExtras, "showBirthday" | "showInstagram" | "publicPhoto"> {
   id: string;
   name: string;
   email: string;
   /** Address of their profile photo, or null. */
   photo: string | null;
+  /** They tapped the link emailed to the address they have now, so emails about new games may go there. */
+  gameEmailConfirmed: boolean;
   isOrganizer: boolean;
   isAdmin: boolean;
   /** Why their role can't be changed from the list, or null when it can. */
@@ -196,6 +199,7 @@ export const CSV_HEADER = [
   "Tennis",
   "Instagram",
   "Invited by / heard from",
+  "New games by",
   "Registered",
   "Tournaments",
   "Games",
@@ -224,6 +228,7 @@ export function membersCsv(members: MemberRow[], today = new Date()): string {
     tennisLabel(m) ?? "",
     m.instagram ?? "",
     m.heardFrom ?? "",
+    notifyLabel(m),
     isoDate(m.registeredAt),
     m.stats.tournaments,
     m.stats.games,

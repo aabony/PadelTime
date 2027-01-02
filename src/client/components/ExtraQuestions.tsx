@@ -1,7 +1,9 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { birthdayOf, birthdayText } from "../../shared/birthday";
-import { TEXTS_CONSENT, TEXTS_LABEL } from "../../shared/gameTexts";
+import { NOTIFY_WAYS, TEXTS_CONSENT, TEXTS_LABEL, wantsNews } from "../../shared/gameTexts";
+import type { NotifyChoice } from "../../shared/gameTexts";
 import { NTRP_LEVELS } from "../../shared/profileExtras";
 import type { ProfileExtras } from "../../shared/profileExtras";
 import { BigField, BigFieldGroup, BigInput, Help, bigBoxCls } from "./bigForm";
@@ -108,22 +110,69 @@ export function ShowSwitch({ label, detail, on, onChange }: { label: string; det
   );
 }
 
-/** Off until they turn it on, with the whole agreement next to it: both are required for these texts. */
-export function GameTextsSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+/**
+ * "Notify me about new games", and underneath it which ways. Everything is off
+ * until they turn it on, and SMS has its whole agreement right below it: US
+ * rules for these texts ask for both. Turning the main switch off turns off all.
+ * email: where the emails would go; they start once it is confirmed.
+ * showAll: the ways are in view before the main switch is on (the public page).
+ */
+export function GameNotify({ value, onChange, email, showAll = false }: { value: NotifyChoice; email?: { address: string; confirmed: boolean }; onChange: (v: NotifyChoice) => void; showAll?: boolean }) {
+  const any = wantsNews(value);
+  const [open, setOpen] = useState(false);
+  const on = open || any;
   return (
     <div>
-      <ShowSwitch label={TEXTS_LABEL} on={on} onChange={onChange} />
-      <Help className="mt-2">
-        {TEXTS_CONSENT}{" "}
-        <Link to="/terms" target="_blank" className="font-semibold text-navy underline">
-          Terms
-        </Link>{" "}
-        and{" "}
-        <Link to="/privacy" target="_blank" className="font-semibold text-navy underline">
-          Privacy Policy
-        </Link>
-        .
-      </Help>
+      <ShowSwitch
+        label={TEXTS_LABEL}
+        on={on}
+        onChange={(v) => {
+          setOpen(v);
+          if (!v && any) onChange({ gameWhatsapp: false, gameTexts: false, gameEmail: false });
+        }}
+      />
+      {(on || showAll) && (
+        <div role="group" aria-label="I prefer" className="mt-4">
+          <p className="mb-2 text-[15px] font-bold text-navy">
+            I prefer <span className="font-normal text-help">(pick one or more)</span>
+          </p>
+          <div className="space-y-2">
+            {NOTIFY_WAYS.map((w) => (
+              <ShowSwitch
+                key={w.key}
+                label={w.label}
+                on={value[w.key] === true}
+                onChange={(v) => {
+                  setOpen(true); // the last one off doesn't fold the others away
+                  onChange({ ...value, [w.key]: v });
+                }}
+              />
+            ))}
+          </div>
+          {email && value.gameEmail && !email.confirmed && (
+            <Help className="mt-2">
+              {email.address ? (
+                <>
+                  We'll email <b className="break-all text-navy">{email.address}</b> a link. Tap it to confirm.
+                </>
+              ) : (
+                "Add your email to your profile too, so we know where to write."
+              )}
+            </Help>
+          )}
+          <Help className="mt-2">
+            <b className="text-navy">If you turn on SMS:</b> {TEXTS_CONSENT}{" "}
+            <Link to="/terms" target="_blank" className="font-semibold text-navy underline">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link to="/privacy" target="_blank" className="font-semibold text-navy underline">
+              Privacy Policy
+            </Link>
+            .
+          </Help>
+        </div>
+      )}
     </div>
   );
 }

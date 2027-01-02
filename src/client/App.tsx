@@ -15,6 +15,7 @@ import { RemindersPage } from "./pages/RemindersPage";
 import { PayoutPage } from "./pages/PayoutPage";
 import { MembersPage } from "./pages/MembersPage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
+import { ConfirmEmailPage } from "./pages/ConfirmEmailPage";
 import { TextsPage } from "./pages/TextsPage";
 import { LegalFooter } from "./components/LegalFooter";
 import { AccountMenu } from "./components/AccountMenu";
@@ -82,6 +83,7 @@ export function App() {
       <Route path="/print" element={<PrintSheetPage />} />
       <Route path="/plan" element={<PlanPage />} />
       <Route path="/texts" element={<TextsPage />} />
+      <Route path="/confirm-email" element={<ConfirmEmailPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route element={<AppLayout />}>

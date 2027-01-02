@@ -83,11 +83,11 @@ export function TermsPage() {
         for anyone else's marketing.
       </p>
       <p>
-        <b>Texts about new games.</b> If you turn on "{TEXTS_LABEL}" in your profile or at{" "}
+        <b>News about new games.</b> You can turn on "{TEXTS_LABEL}" and pick WhatsApp, SMS or email, in your profile or at{" "}
         <Link to="/texts" className="font-semibold text-royal">
           {LEGAL.site.replace("https://", "")}/texts
         </Link>
-        , {P} also texts you when a new game opens, usually 1 or 2 a week. These are marketing texts sent automatically. They
+        . If you pick SMS, {P} texts you when a new game opens, usually 1 or 2 a week. These are marketing texts sent automatically. They
         are off until you turn them on, and you don't need them to play or buy anything. Message and data rates may apply.
         Reply STOP to stop them, or turn them off in your profile. Reply HELP for help, or email <Mail />. Carriers aren't
         liable for delayed or undelivered messages.
@@ -142,7 +142,7 @@ export function PrivacyPage() {
         <li>To know whether you're an adult: that's why we ask you to confirm your date of birth. You need to give it to finish your profile.</li>
         <li>To run game nights: spots, waitlists, balanced pairings by level and gender, scores and standings.</li>
         <li>To send you sign-in codes, game reminders, sign-up confirmations, waitlist updates, and payment reminders and confirmations by text, WhatsApp or email.</li>
-        <li>To text you when a new game opens, only if you turned that on. We keep your answer and when you gave it.</li>
+        <li>To tell you when a new game opens, by WhatsApp, SMS or email, only in the ways you turned on. We keep your answers and when you gave them.</li>
         <li>To fix problems and improve the app.</li>
       </ul>
 
@@ -180,7 +180,7 @@ export function PrivacyPage() {
       <ul>
         <li>Edit your profile, choose whether other players see your birthday and Instagram, or change or remove your photo, any time from your name at the top of the app.</li>
         <li>Delete a photo you added to a night any time by opening it. To take down a photo of you that someone else added, ask the organizer or email us.</li>
-        <li>Turn texts about new games on or off in your profile.</li>
+        <li>Choose how you hear about new games, or turn it off, in your profile.</li>
         <li>Stop texts by replying STOP. Stop WhatsApp messages by emailing us.</li>
         <li>Ask for a copy of your data, a correction or deletion by emailing <Mail />. We'll respond within 30 days.</li>
       </ul>

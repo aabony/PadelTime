@@ -1,3 +1,4 @@
+import { emailConfirmed } from "../lib/emailOptIn";
 import { desc, eq, isNotNull, ne, and, sql } from "drizzle-orm";
 import type { DB } from "../lib/detail";
 import { Hono } from "hono";
@@ -100,6 +101,10 @@ adminRoutes.get("/admin/members", async (c) => {
       ntrp: row.ntrp,
       instagram: row.instagram,
       heardFrom: row.heardFrom,
+      gameWhatsapp: row.gameWhatsapp,
+      gameTexts: row.gameTexts,
+      gameEmail: row.gameEmail,
+      gameEmailConfirmed: emailConfirmed(row),
       ...profile,
     };
   });
