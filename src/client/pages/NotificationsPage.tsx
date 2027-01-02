@@ -41,11 +41,11 @@ function Switches({ user, smsReady }: { user: UserInfo; smsReady: boolean }) {
   return (
     <div className="mx-auto max-w-md space-y-4">
       <div>
-        <Link to="/app" className="text-xs font-bold uppercase tracking-wider text-muted hover:text-royal">
-          <Icon name="back" /> Home
+        <Link to="/profile" className="text-xs font-bold uppercase tracking-wider text-muted hover:text-royal">
+          <Icon name="back" /> My details
         </Link>
         <h1 className="text-2xl font-black tracking-tight text-navy">Notifications</h1>
-        <p className="text-[15px] text-help">Choose what we send you, and how. Changes save as you tap.</p>
+        <p className="text-[15px] text-help">We use WhatsApp first. Email is a backup, for when WhatsApp is off or can't reach you, and for a few confirmations. Changes save as you tap.</p>
       </div>
       <ErrorNote message={problem} />
 

@@ -147,18 +147,22 @@ export async function tellOrganizer(env: Env, db: DB, night: SessionRow, userId:
 
 /**
  * "You're approved" on WhatsApp. Until Meta approves request_approved, the spot-opened
- * message goes out instead: it says they're in and carries the same link.
+ * message goes out instead: it says they're in and carries the same link. Says who got it.
  */
-export async function notifyApproved(env: Env, db: DB, night: SessionRow, playerIds: string[], appUrl: string, fetcher: typeof fetch = fetch): Promise<void> {
-  if (!whatsappConfigured(env) || playerIds.length === 0) return;
+export async function notifyApproved(env: Env, db: DB, sessionId: string, playerIds: string[], appUrl: string, fetcher: typeof fetch = fetch): Promise<Set<string>> {
+  if (!whatsappConfigured(env) || playerIds.length === 0) return new Set();
   try {
+    const [night] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId)).limit(1);
+    if (!night) return new Set();
     const { send } = reminderTargets(await candidatesFor(db, night.id, playerIds), await alreadySent(db, night.id, "request_approved", true), false, "status");
     const values = (p: (typeof send)[number]) => [greetingName(p.firstName, p.name), night.name, whenText(night.startsAt, timeZoneOf(env)), `${appUrl.replace(/\/$/, "")}/join/${night.inviteCode}`];
-    await sendLogged(db, night.id, "request_approved", send, async (p) => {
+    const { reached } = await sendLogged(db, night.id, "request_approved", send, async (p) => {
       const result = await sendTemplate(env, p.to, "request_approved", values(p), fetcher);
       return result.ok || !NO_TEMPLATE.test(result.error) ? result : sendTemplate(env, p.to, "waitlist_spot_open", values(p), fetcher);
     });
+    return reached;
   } catch (e) {
     console.error("WhatsApp approval notice failed:", e);
+    return new Set();
   }
 }

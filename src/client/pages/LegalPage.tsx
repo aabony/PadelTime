@@ -79,11 +79,11 @@ export function TermsPage() {
         By adding your phone number you agree that {P} may send you messages about your account and the game nights you sign
         up for: sign-in codes, game reminders, waitlist updates and payment reminders. These go by text message (SMS) or
         WhatsApp. Apart from sign-in codes, texts about your games are off until you turn them on. How many you get depends on how many nights you join, usually a few a week at most. Message and data rates
-        may apply. Reply STOP to a text to stop texts, and choose what you get by WhatsApp, SMS and email under Notifications in the menu. Your number isn't shared
+        may apply. Reply STOP to a text to stop texts, and choose what you get by WhatsApp, SMS and email in the menu under Edit my details, Notifications. Your number isn't shared
         for anyone else's marketing.
       </p>
       <p>
-        <b>News about new games.</b> You can turn on "{TEXTS_LABEL}" and pick WhatsApp, SMS or email, under Notifications in the menu or at{" "}
+        <b>News about new games.</b> You can turn on "{TEXTS_LABEL}" and pick WhatsApp, SMS or email, in the menu under Edit my details, Notifications or at{" "}
         <Link to="/texts" className="font-semibold text-royal">
           {LEGAL.site.replace("https://", "")}/texts
         </Link>
@@ -180,7 +180,7 @@ export function PrivacyPage() {
       <ul>
         <li>Edit your profile, choose whether other players see your birthday and Instagram, or change or remove your photo, any time from your name at the top of the app.</li>
         <li>Delete a photo you added to a night any time by opening it. To take down a photo of you that someone else added, ask the organizer or email us.</li>
-        <li>Choose what we send you, and whether it comes by WhatsApp, SMS or email, under Notifications in the menu.</li>
+        <li>Choose what we send you, and whether it comes by WhatsApp, SMS or email, in the menu under Edit my details, Notifications.</li>
         <li>Stop all texts by replying STOP.</li>
         <li>Ask for a copy of your data, a correction or deletion by emailing <Mail />. We'll respond within 30 days.</li>
       </ul>

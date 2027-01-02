@@ -166,17 +166,19 @@ export async function textPlayer(
   return r.ok;
 }
 
-/** "You're approved" or "a spot opened", to the ones who want that by SMS. Nothing here throws. */
-export async function textAboutSpot(env: Env, db: DB, sessionId: string, kind: "approved" | "off_waitlist", playerIds: string[], fetcher: typeof fetch = fetch): Promise<void> {
-  if (!textsConfig(env) || playerIds.length === 0) return;
+/** "You're approved" or "a spot opened", to the ones who want that by SMS, and who got it. Nothing here throws. */
+export async function textAboutSpot(env: Env, db: DB, sessionId: string, kind: "approved" | "off_waitlist", playerIds: string[], fetcher: typeof fetch = fetch): Promise<Set<string>> {
+  const reached = new Set<string>();
+  if (!textsConfig(env) || playerIds.length === 0) return reached;
   try {
     const [night] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId)).limit(1);
-    if (!night || night.profileNight) return;
+    if (!night || night.profileNight) return reached;
     const { send } = reminderTargets(await candidatesFor(db, sessionId, playerIds), new Set(), false, "status", ["sms"]);
-    for (const p of send) await textPlayer(env, db, night, kind, { userId: p.userId, phone: p.ways.sms! }, `${kind}:${sessionId}:${p.playerId}`, fetcher);
+    for (const p of send) if (await textPlayer(env, db, night, kind, { userId: p.userId, phone: p.ways.sms! }, `${kind}:${sessionId}:${p.playerId}`, fetcher)) reached.add(p.playerId);
   } catch (e) {
     console.error(`Text (${kind}) failed:`, e);
   }
+  return reached;
 }
 
 /** Twilio's update on one text: sent, delivered, or why not. */

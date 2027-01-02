@@ -98,8 +98,9 @@ export async function enrol(
   const taken = players.filter((p) => p.status === "confirmed" || p.status === "checked_in").length;
   const existing = players.find((p) => p.userId === person.id);
   // "You're in", or their place in line. Someone joining a game that's on is at the courts already.
+  // An approved player hears it from whoever approved them (lib/spotNews.ts).
   const emailThem = (playerId: string, status: string) => {
-    if (!playing) inBackground(c, emailAboutNight(c.env, db, session.id, status === "waitlist" ? "waitlisted" : o.approved ? "approved" : "signed_up", [playerId]));
+    if (!playing && (status === "waitlist" || !o.approved)) inBackground(c, emailAboutNight(c.env, db, session.id, status === "waitlist" ? "waitlisted" : "signed_up", [playerId]));
   };
   // Signed up with a friend's partner link: tapping it is their yes, sending it was the friend's.
   const pairUp = async (playerId: string) => {

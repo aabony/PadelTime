@@ -6,8 +6,8 @@ import { isRequestAction } from "../../shared/joinRequests";
 import { joinRequests, user } from "../db/schema";
 import { loadSession, loadSessionByCode } from "../lib/detail";
 import { enrol } from "../lib/enrol";
-import { textAboutSpot } from "../lib/gameTexts";
-import { notifyApproved, requestOf } from "../lib/joinRequests";
+import { tellAboutSpot } from "../lib/spotNews";
+import { requestOf } from "../lib/joinRequests";
 import { now, trimmed } from "../lib/util";
 import { confirmWhatsapp, sendWhatsappCheck } from "../lib/whatsappCheck";
 import { inBackground } from "./context";
@@ -106,9 +106,6 @@ joinRequestRoutes.post("/sessions/:id/requests", async (c) => {
     }
   }
   // While the game is on they're standing at the courts; before it, this is the message they're waiting for.
-  if (!["checkin", "active"].includes(session.status)) {
-    inBackground(c, notifyApproved(c.env, db, session, approved, new URL(c.req.url).origin));
-    inBackground(c, textAboutSpot(c.env, db, session.id, "approved", approved));
-  }
+  if (!["checkin", "active"].includes(session.status)) inBackground(c, tellAboutSpot(c.env, db, session.id, "approved", approved, new URL(c.req.url).origin));
   return c.json({ ok: true, approved: approved.length, waitlisted });
 });
