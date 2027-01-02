@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Api, useLoad } from "../lib/api";
 import { fmtDateTime, fromLocalInputValue, plural, toLocalInputValue } from "../lib/format";
 import { REMINDERS, type NightReminder, type ReminderKind, type RemindersSummary } from "../../shared/reminders";
-import type { AutoReminderKind } from "../../shared/whatsapp";
+import { nameStep, type AutoReminderKind } from "../../shared/whatsapp";
 import { Icon } from "./Icon";
 import { Button, Card, cls, ErrorNote, Input, Modal, SectionHeader } from "./ui";
 
@@ -286,15 +286,21 @@ export function WhatsAppName() {
   const [done, setDone] = useState(false);
   if (!data?.name) return null;
   if (data.name === data.wanted) return done ? <p className="text-sm font-semibold text-mint-dark"><Icon name="check" /> WhatsApp now shows {data.name}.</p> : null;
+  const step = nameStep(data, data.wanted);
   return (
     <Card className="space-y-2 p-4">
       <p className="font-bold text-navy">WhatsApp still shows your name as {data.name}</p>
       <p className="text-sm text-muted">
-        Once Meta has approved {data.wanted}, enter the number's 6-digit PIN to switch it over. If you don't remember the PIN, set a new one in WhatsApp Manager first: Phone numbers, the gear, Two-step verification.
+        {step.text}
       </p>
+      {data.newStatus && (
+        <p className="text-xs text-help">
+          Meta's answer: {data.newName ?? "no new name"}, {data.newStatus.toLowerCase().replace(/_/g, " ")}
+        </p>
+      )}
       {done ? (
         <p className="text-sm font-semibold text-ink">Meta accepted it. The new name can take a little while to show, so check back later.</p>
-      ) : (
+      ) : step.apply && (
         <PinForm
           label="Apply the new name"
           onDone={() => {

@@ -6,6 +6,7 @@ import {
   parseClock,
   zonedInstant,
   greetingName,
+  nameStep,
   nextStatus,
   reminderTargets,
   templateMessage,
@@ -187,16 +188,23 @@ describe("connecting the number", () => {
 });
 
 describe("the number's name", () => {
-  it("reads the name WhatsApp shows, and nothing when Meta refuses", async () => {
-    let url = "";
-    const ok = (async (u: string) => {
-      url = u;
-      return new Response(JSON.stringify({ verified_name: "Old Name", id: "123" }), { status: 200 });
+  const meta = (change: [number, object]) =>
+    (async (u: string) => {
+      const [status, body] = u.endsWith("/123?fields=verified_name") ? [200, { verified_name: "Old Name" }] : change;
+      return new Response(JSON.stringify(body), { status: status as number });
     }) as unknown as typeof fetch;
-    expect(await numberName(env, ok)).toBe("Old Name");
-    expect(url).toBe("https://graph.facebook.com/v23.0/123?fields=verified_name");
-    const no = (async () => new Response(JSON.stringify({ error: { code: 190 } }), { status: 401 })) as unknown as typeof fetch;
-    expect(await numberName(env, no)).toBeNull();
+
+  it("reads the name shown and the change Meta holds", async () => {
+    expect(await numberName(env, meta([200, { new_display_name: "New", new_name_status: "APPROVED" }]))).toEqual({ name: "Old Name", newName: "New", newStatus: "APPROVED" });
+    // Meta refusing the second question keeps the first answer.
+    expect(await numberName(env, meta([400, { error: { code: 100 } }]))).toEqual({ name: "Old Name", newName: null, newStatus: null });
+  });
+
+  it("offers the PIN only when it can help", () => {
+    const step = (newStatus: string | null, newName: string | null = "New") => nameStep({ name: "Old", newName, newStatus }, "New").apply;
+    expect(["APPROVED", "AVAILABLE_WITHOUT_REVIEW", null].map((s) => step(s))).toEqual([true, true, true]);
+    expect(["PENDING_REVIEW", "DECLINED", "EXPIRED"].map((s) => step(s))).toEqual([false, false, false]);
+    expect(nameStep({ name: "Old", newName: "Other", newStatus: "DECLINED" }, "New").text).toMatch(/no change to New/);
   });
 });
 

@@ -15,7 +15,7 @@ import type { PlayerPage, PublicPage } from "../../shared/playerPage";
 import type { ClaimInfo } from "../../shared/claim";
 import type { MembersResponse } from "../../shared/members";
 import type { AnnounceResult, AnnounceSummary } from "../../shared/gameTexts";
-import type { AutoReminderKind } from "../../shared/whatsapp";
+import type { AutoReminderKind, NumberName } from "../../shared/whatsapp";
 import type { ReminderKind, RemindersSummary } from "../../shared/reminders";
 import type { NightPhotos } from "../../shared/nightPhotos";
 import type { NightPrices, PayMethod, PaymentsSummary, PayoutDetails } from "../../shared/payments";
@@ -135,7 +135,7 @@ export const Api = {
   },
   deleteNightPhoto: (id: string, photoId: string) => req<{ ok: true }>(`/sessions/${id}/photos/${photoId}`, { method: "DELETE" }),
   /** Admins: the name WhatsApp shows for the business number, and the one it should show. */
-  whatsAppName: () => req<{ name: string | null; wanted: string }>("/whatsapp/name"),
+  whatsAppName: () => req<NumberName & { wanted: string }>("/whatsapp/name"),
   registerWhatsApp: (pin: string) => req<{ ok: true }>("/whatsapp/register", post({ pin })),
   /** The nights this person runs that can still get a reminder. */
   reminderNights: () => req<{ nights: { id: string; name: string; startsAt: number | null }[] }>("/reminders"),
