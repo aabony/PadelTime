@@ -32,7 +32,7 @@ export const ACTIVATE_META: PageMeta = {
 
 /** What someone needs to decide from a chat: when, where, what it's like, and whether to hurry. */
 export function inviteText(
-  night: { startsAt: number | null; venue: string | null; maxPlayers: number; fixedTeams: boolean; mixedPairs: boolean; status: string },
+  night: { startsAt: number | null; venue: string | null; maxPlayers: number; fixedTeams: boolean; mixedPairs: boolean; status: string; approval?: boolean },
   inCount: number,
   timeZone: string,
 ): string {
@@ -43,7 +43,7 @@ export function inviteText(
   const spots =
     left === 0 ? "Full, but you can join the waitlist" : left <= night.maxPlayers / 4 ? `Only ${left} spot${left === 1 ? "" : "s"} left` : inCount >= 8 ? `${inCount} people are in` : null;
   const play = night.fixedTeams ? "Same partner all night" : night.mixedPairs ? "A new partner every game, one woman and one man per team" : "A new partner every game";
-  const go = night.status === "active" ? "We're playing now, so come join the next round" : left === 0 ? null : "Tap to save your spot";
+  const go = night.status === "active" ? "We're playing now, so come join the next round" : left === 0 ? null : night.approval ? "Tap to ask for a spot" : "Tap to save your spot";
   return [whenWhere, play, spots, go]
     .filter(Boolean)
     .map((x) => `${x}.`)

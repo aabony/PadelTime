@@ -100,6 +100,9 @@ export const COLUMNS: Column[] = [
   { migration: "0033_game_texts.sql", table: "user", column: "game_texts", type: "integer" },
   { migration: "0033_game_texts.sql", table: "user", column: "game_texts_at", type: "integer" },
   { migration: "0034_public_photo.sql", table: "user", column: "public_photo", type: "integer" },
+  { migration: "0036_join_requests.sql", table: "game_sessions", column: "approval", type: NN0 },
+  { migration: "0036_join_requests.sql", table: "game_sessions", column: "whatsapp_check", type: NN0 },
+  { migration: "0036_join_requests.sql", table: "user", column: "whatsapp_ok_for", type: "text" },
 ];
 
 /** Tables added since 0001, created whole when missing (statements from the migration, all IF NOT EXISTS). */
@@ -170,6 +173,14 @@ export const NEW_TABLES: { migration: string; table: string; statements: string[
     statements: [
       "CREATE TABLE IF NOT EXISTS night_reminders (id text PRIMARY KEY NOT NULL, session_id text NOT NULL REFERENCES game_sessions(id) ON DELETE CASCADE, kind text NOT NULL, send_at integer NOT NULL, status text NOT NULL DEFAULT 'planned', sent integer NOT NULL DEFAULT 0, failed integer NOT NULL DEFAULT 0, created_by text, created_at integer NOT NULL)",
       "CREATE INDEX IF NOT EXISTS ix_night_reminders_due ON night_reminders (status, send_at)",
+    ],
+  },
+  {
+    migration: "0036_join_requests.sql",
+    table: "join_requests",
+    statements: [
+      "CREATE TABLE IF NOT EXISTS join_requests (id text PRIMARY KEY NOT NULL, session_id text NOT NULL REFERENCES game_sessions(id) ON DELETE CASCADE, user_id text NOT NULL REFERENCES user(id) ON DELETE CASCADE, status text NOT NULL DEFAULT 'pending', gender text, level integer, partner_code text, created_at integer NOT NULL, decided_at integer, decided_by text)",
+      "CREATE UNIQUE INDEX IF NOT EXISTS uq_join_request ON join_requests (session_id, user_id)",
     ],
   },
 ];

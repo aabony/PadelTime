@@ -20,7 +20,7 @@ import { timeZoneOf } from "./whatsapp";
 // that one player. They only go to an address its owner confirmed with a code,
 // and a failed email is logged, never shown: the change it's about is saved.
 
-export type NightEmailKind = "signed_up" | "waitlisted" | "off_waitlist" | "payment_confirmed" | PartnerEmailKind;
+export type NightEmailKind = "signed_up" | "approved" | "waitlisted" | "off_waitlist" | "payment_confirmed" | PartnerEmailKind;
 /** Team nights: news about who they play with. */
 export type PartnerEmailKind = "partner_asked" | "partner_yes" | "partner_no" | "partner_left" | "partner_matched" | "first_sub";
 
@@ -59,6 +59,13 @@ export function nightEmail(kind: NightEmailKind, f: NightEmailFacts): EmailConte
       title: `You're in, ${f.first}`,
       intro: due ? "Your spot is saved. Pay to open the session." : "Your spot is saved. See you on court.",
       action: pay,
+      note: giveUp,
+    },
+    approved: {
+      subject: `You're approved for ${day}`,
+      title: `You're approved, ${f.first}`,
+      intro: due ? "You're on the list. Pay the entry fee to confirm your spot." : "The organizer approved your request. See you on court.",
+      action: due ? "Confirm your spot" : pay,
       note: giveUp,
     },
     waitlisted: {

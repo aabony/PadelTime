@@ -15,7 +15,7 @@ import { Badge, Button, Card, ErrorNote, cls } from "./ui";
 // A team night on the invite page: how it plays, then everything about finding
 // a partner, one screen for each place a player can be in.
 
-type Act = (key: string, fn: () => Promise<unknown>) => Promise<void>;
+type Act = (key: string, fn: () => Promise<unknown>) => Promise<unknown>;
 type Me = NonNullable<TeamInfo["me"]>;
 
 const first = (name: string) => name.split(" ")[0] || name;

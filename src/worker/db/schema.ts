@@ -20,6 +20,8 @@ export const user = sqliteTable("user", {
   phone: text("phone"),
   /** Set once the player has signed in with a code texted to `phone`; cleared when the number changes. */
   phoneVerified: integer("phone_verified", { mode: "boolean" }).notNull().default(false),
+  /** The number (digits only) where they tapped our WhatsApp link. Counts only while it's still their number. */
+  whatsappOkFor: text("whatsapp_ok_for"),
   /** ISO date "YYYY-MM-DD". */
   dob: text("dob"),
   /** "woman" | "man". */
@@ -180,6 +182,10 @@ export const gameSessions = sqliteTable(
     profileNight: integer("profile_night", { mode: "boolean" }).notNull().default(false),
     /** Automatic reminders switched off for this night, comma-separated (src/shared/reminders.ts). */
     remindersOff: text("reminders_off"),
+    /** Players ask to join and the organizer approves them (src/shared/joinRequests.ts). */
+    approval: integer("approval", { mode: "boolean" }).notNull().default(false),
+    /** With approval: they also tap a link we send on WhatsApp (lib/whatsappCheck.ts). Off until Meta has approved that message. */
+    whatsappCheck: integer("whatsapp_check", { mode: "boolean" }).notNull().default(false),
     status: text("status").notNull().default("draft"),
     inviteCode: text("invite_code").notNull().unique(),
     createdBy: text("created_by")
@@ -233,6 +239,30 @@ export const sessionPlayers = sqliteTable(
     index("ix_sp_session").on(t.sessionId),
     uniqueIndex("uq_sp_user").on(t.sessionId, t.userId),
   ],
+);
+
+/** Someone asking to join a night that needs approval. Not on the roster until approved. */
+export const joinRequests = sqliteTable(
+  "join_requests",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => gameSessions.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** pending | approved | declined | cant_go (they took it back). */
+    status: text("status").notNull().default("pending"),
+    // What they picked on the invite page, used when they're approved.
+    gender: text("gender"),
+    level: integer("level"),
+    partnerCode: text("partner_code"),
+    createdAt: integer("created_at").notNull(),
+    decidedAt: integer("decided_at"),
+    decidedBy: text("decided_by"),
+  },
+  (t) => [uniqueIndex("uq_join_request").on(t.sessionId, t.userId)],
 );
 
 export const rounds = sqliteTable(

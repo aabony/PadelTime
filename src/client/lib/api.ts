@@ -1,3 +1,4 @@
+import type { RequestAction } from "../../shared/joinRequests";
 import type { AccountCheck } from "../../shared/contact";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
@@ -117,6 +118,7 @@ export const Api = {
       maxNewbies?: number | null;
       competitiveSitouts?: boolean;
       competitiveAfterRound?: number;
+      approval?: boolean;
     } & Partial<NightPrices>,
   ) => req<{ id: string }>(groupId ? `/groups/${groupId}/sessions` : "/sessions", post(body)),
   session: (id: string) => req<SessionDetail>(`/sessions/${id}`),
@@ -205,7 +207,13 @@ export const Api = {
   },
   /** `with`: a friend's partner code, which makes the two of them a team. */
   join: (code: string, opts: { here?: boolean; gender?: "woman" | "man" | null; level?: number | null; with?: string } = {}) =>
-    req<{ status: PlayerStatus }>(`/join/${code}`, post(opts)),
+    req<{ status: PlayerStatus | "requested" }>(`/join/${code}`, post(opts)),
+  takeBackRequest: (code: string) => req<{ ok: true }>(`/join/${code}/request`, { method: "DELETE" }),
+  /** They opened the link we sent on WhatsApp. */
+  confirmWhatsapp: (code: string, id: string) => req<{ ok: true }>(`/join/${code}/whatsapp`, post({ id })),
+  sendWhatsappCheck: (code: string) => req<{ ok: true }>(`/join/${code}/whatsapp/send`, post({})),
+  /** The organizer answers people who asked to join. */
+  answerRequests: (id: string, ids: string[], action: RequestAction) => req<{ ok: true; approved?: number; waitlisted?: number }>(`/sessions/${id}/requests`, post({ ids, action })),
   claims: (code: string) => req<ClaimInfo>(`/join/${code}/claims`),
   saveClaimCard: (code: string, hash: string, png: Blob) =>
     req<{ ok: true }>(`/join/${code}/card?hash=${hash}`, { method: "PUT", body: png, headers: { "Content-Type": "image/png" } }),

@@ -85,7 +85,7 @@ export async function sendPlannedReminders(env: Env, db: DB, at = now(), fetcher
 
 /** The latest message to each player for this night, when it couldn't be sent. */
 export async function problemsFor(db: DB, sessionId: string): Promise<{ name: string; error: string }[]> {
-  const rows = await db.select().from(waMessages).where(eq(waMessages.sessionId, sessionId)).orderBy(desc(waMessages.createdAt)).limit(300);
+  const rows = await db.select().from(waMessages).where(and(eq(waMessages.sessionId, sessionId), ne(waMessages.kind, "request_confirm"))).orderBy(desc(waMessages.createdAt)).limit(300);
   const names = new Map((await candidatesFor(db, sessionId)).map((p) => [p.playerId, p.name]));
   const seen = new Set<string>();
   const out: { name: string; error: string }[] = [];
