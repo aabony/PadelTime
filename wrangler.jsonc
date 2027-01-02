@@ -26,9 +26,10 @@
     // turns one off). A late sign-up gets whichever one is still open.
     "WHATSAPP_REMIND_DAY_BEFORE": "18:00",
     "WHATSAPP_REMIND_MORNING": "09:00",
-    // The older reminder this many hours before the start ("0" = off).
+    // And one two hours before the start ("on" or "off"). It replaces the
+    // morning one when they'd be under two hours apart (games before 1 PM).
     // The WhatsApp keys themselves are Cloudflare secrets (see src/worker/env.ts).
-    "WHATSAPP_AUTO_REMIND_HOURS": "0",
+    "WHATSAPP_REMIND_TWO_HOURS": "on",
     // Times in messages ("Thu Dec 17 at 7:00 PM") are in this time zone.
     "TIME_ZONE": "America/New_York",
     "APP_URL": "https://bhpadel.app"

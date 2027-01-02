@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cleanParam,
   dueAutoReminder,
-  dueForAutoReminder,
+  autoReminderAt,
   parseClock,
   zonedInstant,
   greetingName,
@@ -11,9 +11,10 @@ import {
   templateMessage,
   waRecipient,
   whenText,
+  withoutOff,
   type WaCandidate,
 } from "../src/shared/whatsapp";
-import { autoReminderTimes, autoRemindHours, numberName, registerNumber, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
+import { autoReminderTimes, numberName, registerNumber, sendTemplate, statusUpdates, validSignature } from "../src/worker/lib/whatsapp";
 import type { Env } from "../src/worker/env";
 
 const env = { WHATSAPP_TOKEN: "tok", WHATSAPP_PHONE_NUMBER_ID: "123" } as Env;
@@ -80,27 +81,6 @@ describe("who gets a reminder", () => {
 
   it("one message per number even on two roster rows", () => {
     expect(reminderTargets([p("a", "+15550000001"), p("b", "+15550000001")], new Set()).send).toHaveLength(1);
-  });
-});
-
-describe("automatic reminders", () => {
-  const now = Date.UTC(2026, 11, 17, 18);
-  const hour = 3600_000;
-  it("fires within the window before an open night, not after it starts", () => {
-    expect(dueForAutoReminder({ startsAt: now + 3 * hour, status: "open" }, now, 4)).toBe(true);
-    expect(dueForAutoReminder({ startsAt: now + 5 * hour, status: "open" }, now, 4)).toBe(false);
-    expect(dueForAutoReminder({ startsAt: now - hour, status: "open" }, now, 4)).toBe(false);
-    expect(dueForAutoReminder({ startsAt: now + hour, status: "active" }, now, 4)).toBe(false);
-    expect(dueForAutoReminder({ startsAt: now + hour, status: "draft" }, now, 4)).toBe(false);
-    expect(dueForAutoReminder({ startsAt: null, status: "open" }, now, 4)).toBe(false);
-    expect(dueForAutoReminder({ startsAt: now + hour, status: "open", profileNight: true }, now, 4)).toBe(false);
-    expect(dueForAutoReminder({ startsAt: now + hour, status: "open" }, now, 0)).toBe(false);
-  });
-
-  it("reads the hours setting, off when unset", () => {
-    expect(autoRemindHours({ WHATSAPP_AUTO_REMIND_HOURS: "4" } as Env)).toBe(4);
-    expect(autoRemindHours({} as Env)).toBe(0);
-    expect(autoRemindHours({ WHATSAPP_AUTO_REMIND_HOURS: "nope" } as Env)).toBe(0);
   });
 });
 
@@ -225,7 +205,7 @@ describe("template language", () => {
 
 describe("day-before and morning-of reminders", () => {
   const tz = "America/New_York";
-  const times = { dayBefore: 18 * 60, morning: 9 * 60, timeZone: tz };
+  const times = { dayBefore: 18 * 60, morning: 9 * 60, twoHours: false, timeZone: tz };
   const at = (iso: string) => Date.parse(iso);
   // Thu Jan 7 2027, 7 PM in New York (EST, UTC-5).
   const night = { startsAt: at("2027-01-08T00:00:00Z"), status: "open" };
@@ -306,8 +286,45 @@ describe("day-before and morning-of reminders", () => {
     expect(autoReminderTimes({ ...env, WHATSAPP_REMIND_DAY_BEFORE: "18:00", WHATSAPP_REMIND_MORNING: "off" } as Env)).toEqual({
       dayBefore: 1080,
       morning: null,
+      twoHours: false,
       timeZone: tz,
     });
-    expect(autoReminderTimes(env)).toEqual({ dayBefore: null, morning: null, timeZone: tz });
+    expect(autoReminderTimes(env)).toEqual({ dayBefore: null, morning: null, twoHours: false, timeZone: tz });
+  });
+});
+
+describe("the two-hour reminder", () => {
+  const times = { dayBefore: 18 * 60, morning: 9 * 60, twoHours: true, timeZone: "America/New_York" };
+  const at = (iso: string) => Date.parse(iso);
+  const MIN = 60_000;
+  // Thu Jan 7 2027, 7 PM in New York.
+  const start = at("2027-01-08T00:00:00Z");
+  const night = { startsAt: start, status: "open" };
+  const kinds = (s: number, off: Parameters<typeof withoutOff>[1] = []) => autoReminderAt(s, times, off).map((r) => r.kind);
+
+  it("goes two hours before, until an hour before", () => {
+    expect(dueAutoReminder(night, start - 121 * MIN, times)?.kind).toBe("reminder_morning");
+    expect(dueAutoReminder(night, start - 120 * MIN, times)).toEqual({ kind: "reminder_two_hours", since: start - 120 * MIN });
+    expect(dueAutoReminder(night, start - 61 * MIN, times)?.kind).toBe("reminder_two_hours");
+    expect(dueAutoReminder(night, start - 60 * MIN, times)).toBeNull();
+    expect(dueAutoReminder({ ...night, status: "cancelled" }, start - 90 * MIN, times)).toBeNull();
+    expect(dueAutoReminder({ ...night, profileNight: true }, start - 90 * MIN, times)).toBeNull();
+  });
+
+  it("replaces the morning one before 1 PM, unless it's switched off", () => {
+    const eleven = at("2027-01-07T16:00:00Z");
+    const nine = at("2027-01-07T14:00:00Z");
+    expect(kinds(start)).toEqual(["reminder_day_before", "reminder_morning", "reminder_two_hours"]);
+    expect(kinds(at("2027-01-07T18:00:00Z"))).toContain("reminder_morning"); // 1 PM
+    expect(kinds(at("2027-01-07T17:30:00Z"))).not.toContain("reminder_morning"); // 12:30 PM
+    const early = { startsAt: at("2027-01-07T17:30:00Z"), status: "open" };
+    expect(dueAutoReminder(early, nine, times)).toBeNull();
+    expect(kinds(eleven, ["reminder_two_hours"])).toEqual(["reminder_day_before", "reminder_morning", "reminder_two_hours"]);
+    expect(dueAutoReminder({ startsAt: eleven, status: "open" }, nine, withoutOff(times, ["reminder_two_hours"]))?.kind).toBe("reminder_morning");
+  });
+
+  it("is switched on in the settings", () => {
+    expect(autoReminderTimes({ ...env, WHATSAPP_REMIND_TWO_HOURS: "on" } as Env).twoHours).toBe(true);
+    expect(autoReminderTimes({ ...env, WHATSAPP_REMIND_TWO_HOURS: "off" } as Env).twoHours).toBe(false);
   });
 });
