@@ -79,6 +79,8 @@ export interface PaymentsSummary {
   reminded: number;
   /** Unpaid players the app can't message. */
   noPhone: string[];
+  /** Unpaid players who switched payment messages off. */
+  off: string[];
 }
 
 export const MAX_PRICE_CENTS = 100_000;

@@ -16,7 +16,7 @@ export function RemindersPage() {
           <Icon name="back" /> Home
         </Link>
         <h1 className="text-2xl font-black tracking-tight text-navy">Reminders</h1>
-        <p className="text-sm text-muted">WhatsApp messages to the players of your upcoming games.</p>
+        <p className="text-sm text-muted">Messages to the players of your upcoming games.</p>
       </div>
       <ErrorNote message={error} />
       <WhatsAppName />

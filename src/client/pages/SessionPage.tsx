@@ -506,6 +506,7 @@ function SettingsModal({
     competitiveSitouts: d.competitiveSitouts,
     competitiveAfterRound: d.competitiveAfterRound,
     prices: { priceCents: d.priceCents, priceWomenCents: d.priceWomenCents ?? d.priceCents },
+    paymentRemindDays: d.paymentRemindDays,
     approval: d.approval,
   });
   const pricesWrong = priceProblem(form.prices);
@@ -555,8 +556,8 @@ function SettingsModal({
             note={d.approval ? undefined : "People ask to join. They get a spot, and see how to pay, once you approve them. Everyone already in stays in."}
           />
         )}
-        <FineTune custom={nightTypeOf(form) == null} what="price, style, mixed pairs, levels, beginner court, teams">
-          <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
+        <FineTune custom={nightTypeOf(form) == null} what="price, payment reminder, style, mixed pairs, levels, beginner court, teams">
+          <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} remindDays={form.paymentRemindDays} onRemindDays={(paymentRemindDays) => setForm({ ...form, paymentRemindDays })} />
           {d.status !== "complete" && <StylePicker value={form.format} onChange={(format) => setForm({ ...form, format })} teams={form.fixedTeams} />}
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line px-3.5 py-3">
             <input
@@ -633,6 +634,7 @@ function SettingsModal({
                 competitiveAfterRound: form.competitiveAfterRound,
                 approval: form.approval,
                 ...form.prices,
+                paymentRemindDays: form.paymentRemindDays,
               });
               onClose();
             })

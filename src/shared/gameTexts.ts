@@ -60,6 +60,17 @@ export function newGameText(night: { name: string; when: string; venue: string |
   return `BH Padel: new game! ${what}. Save your spot: ${link} Reply STOP to stop.`;
 }
 
+/** About a spot or a payment, to someone who switched SMS on for it (notify.ts). */
+export function accountText(kind: "approved" | "off_waitlist" | "payment", night: { name: string; when: string }, link: string): string {
+  const what = [plain(night.name, 40) || "the game", plain(night.when, 40)].filter(Boolean).join(", ");
+  const says = {
+    approved: `you're approved for ${what}. Your spot and how to pay:`,
+    off_waitlist: `a spot opened and you're in for ${what}. Details:`,
+    payment: `your spot for ${what} isn't marked as paid yet. Pay here:`,
+  }[kind];
+  return `BH Padel: ${says} ${link} Reply STOP to stop.`;
+}
+
 /** Everything about an account that decides whether it may be texted. */
 export interface TextCandidate extends Pick<NotifyChoice, "gameTexts"> {
   id: string;

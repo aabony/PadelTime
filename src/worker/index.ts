@@ -12,7 +12,7 @@ import { pageMeta } from "../shared/playerPage";
 import type { DB } from "./lib/detail";
 import { matchDueNights } from "./lib/teams";
 import { sendDueReminders } from "./lib/whatsapp";
-import { sendPlannedReminders } from "./lib/reminders";
+import { sendAutoPaymentReminders, sendPlannedReminders } from "./lib/reminders";
 import { newAddressFor } from "../shared/oldHost";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -112,6 +112,7 @@ export default {
         await matchDueNights(env, drizzle(env.DB, { schema })).catch((e) => console.error("Matching partners failed:", e));
         // The organizers' own first: the automatic ones then skip whoever just got one.
         const planned = await sendPlannedReminders(env, drizzle(env.DB, { schema })).catch((e) => (console.error("Planned reminders failed:", e), 0));
+        await sendAutoPaymentReminders(env, drizzle(env.DB, { schema })).catch((e) => console.error("Payment reminders failed:", e));
         const sent = planned + (await sendDueReminders(env, drizzle(env.DB, { schema })));
         if (sent > 0) console.log(`WhatsApp: sent ${sent} game reminder(s)`);
       })().catch((e) => console.error("WhatsApp reminder check failed:", e)),

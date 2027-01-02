@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type * as schema from "../db/schema";
 import type { ActivateQuestion } from "../../shared/activate";
+import type { NotifyPrefs } from "../../shared/notify";
 import type { ProfileExtras } from "../../shared/profileExtras";
 import type { StoredProfile } from "../../shared/profile";
 import type { Env } from "../env";
@@ -22,6 +23,8 @@ export interface AuthedUser extends StoredProfile, ProfileExtras {
   isOrganizer: boolean;
   /** Runs every night and manages members (ADMIN_EMAILS or the is_admin column). */
   isAdmin: boolean;
+  /** What they let us send them (src/shared/notify.ts). */
+  notify: NotifyPrefs;
   /** Profile questions they have been shown already (src/shared/activate.ts). */
   asked: ActivateQuestion[];
 }

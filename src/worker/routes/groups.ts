@@ -12,6 +12,9 @@ import type { GroupRole, MeResponse, PlayerStatus, SessionStatus, SessionSummary
 import { displayName, isProfileComplete, validateProfile, validateProfileAnswers } from "../../shared/profile";
 import { readExtras, type ProfileExtras } from "../../shared/profileExtras";
 import type { NotifyKey } from "../../shared/gameTexts";
+import { textsConfig } from "../lib/gameTexts";
+import { isPref, prefKey, type NotifyTopic, type NotifyWay } from "../../shared/notify";
+import { normalizeRemindDays } from "../../shared/reminders";
 import { addAsked, parseAsked } from "../../shared/activate";
 import { beginnerCourtOf } from "../../shared/formats/pools";
 import { normalizeDropAfter } from "../../shared/drop";
@@ -219,6 +222,7 @@ async function createSession(
         competitiveSitouts: body.competitiveSitouts === true,
         competitiveAfterRound: normalizeDropAfter(body.competitiveAfterRound),
         ...normalizePrices(body),
+        paymentRemindDays: normalizeRemindDays(body.paymentRemindDays),
         approval: body.approval === true,
         status: "draft",
         inviteCode: inviteCode(),
@@ -263,6 +267,7 @@ function toUserInfo(u: AuthedUser): UserInfo {
     gameTexts: u.gameTexts,
     gameEmail: u.gameEmail,
     publicPhoto: u.publicPhoto,
+    notify: u.notify,
     asked: u.asked,
   };
 }
@@ -288,6 +293,22 @@ groupRoutes.post("/me/game-email", async (c) => {
   if (!u) return c.json({ error: "Sign in required" }, 401);
   if (!u.gameEmail || u.gameEmailConfirmed) return c.json({ error: "There's nothing to confirm" }, 400);
   return (await sendOptIn(c.env, c.get("db"), u)) ? c.json({ ok: true }) : c.json({ error: "We couldn't send it. Wait a minute and try again." }, 429);
+});
+
+/** One switch on the Notifications page: `{ topic, way, on }`. Written as one key, so two quick taps can't undo each other. */
+groupRoutes.put("/me/notifications", async (c) => {
+  const u = c.get("user");
+  if (!u) return c.json({ error: "Sign in required" }, 401);
+  const body = (await c.req.json().catch(() => ({}))) as { topic?: unknown; way?: unknown; on?: unknown };
+  if (!isPref(body.topic, body.way) || typeof body.on !== "boolean") return c.json({ error: "Pick a notification" }, 400);
+  const way = body.way as NotifyWay;
+  const path = `$.${prefKey(body.topic as NotifyTopic, way)}`;
+  await c
+    .get("db")
+    .update(user)
+    .set({ notify: sql`json_set(coalesce(${user.notify}, '{}'), ${path}, json(${body.on ? "true" : "false"}))`, ...(way === "sms" && { notifySmsAt: now() }) })
+    .where(eq(user.id, u.id));
+  return c.json({ ok: true });
 });
 
 /** The link in that email. No sign-in: whoever has it can open that inbox. */
@@ -366,7 +387,7 @@ groupRoutes.patch("/me/profile", async (c) => {
 /** Just the profile, without the tournaments: cheap enough to ask on every visit. */
 groupRoutes.get("/me/profile", (c) => {
   const u = c.get("user");
-  return u ? c.json({ user: toUserInfo(u) }) : c.json({ error: "Sign in required" }, 401);
+  return u ? c.json({ user: toUserInfo(u), smsReady: textsConfig(c.env) !== null }) : c.json({ error: "Sign in required" }, 401);
 });
 
 groupRoutes.get("/me", async (c) => {

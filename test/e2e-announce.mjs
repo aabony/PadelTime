@@ -80,6 +80,21 @@ const after = (await admin.api("GET", path)).body;
 ok("a refused text shows why, and can be tried again", after.failed.length === 1 && after.failed[0].name === "Dana Levy" && after.count === 1, after);
 await shot(admin.page, "6-failed");
 
+// About her own spot and payment: only once she says yes to those, and the announcement doesn't count them.
+const own = (await admin.api("POST", "/sessions", { name: "Own night", format: "mexicano", courts: 2, maxPlayers: 8, startsAt: Date.now() + 7 * 86400000, approval: true, priceCents: 3600, priceWomenCents: 800 })).body;
+await admin.api("POST", `/sessions/${own.id}/status`, { action: "open" });
+await dana.api("PUT", "/me/notifications", { topic: "status", way: "sms", on: true });
+for (const p of [dana, noa]) await p.api("POST", `/join/${(await admin.api("GET", `/sessions/${own.id}`)).body.inviteCode}`, {});
+await admin.api("POST", `/sessions/${own.id}/requests`, { action: "approve", ids: (await admin.api("GET", `/sessions/${own.id}`)).body.requests.map((r) => r.id) });
+await admin.page.waitForTimeout(2500);
+const texts = () => sql(`SELECT id, user_id FROM text_messages WHERE session_id = '${own.id}'`);
+ok("approved by SMS, to the one who wants it", texts().length === 1 && texts()[0].user_id === ids.dana && texts()[0].id.startsWith("approved:"), texts());
+await dana.api("PUT", "/me/notifications", { topic: "payments", way: "sms", on: true });
+const owe = (await admin.api("GET", `/sessions/${own.id}/reminders`)).body.kinds.find((k) => k.kind === "payment_reminder").people;
+ok("both can be reminded to pay", owe.length === 2, owe);
+const announced = (await admin.api("GET", `/sessions/${own.id}/announce`)).body;
+ok("the announcement doesn't count them", announced.sent === 0 && announced.failed.length === 0, announced);
+
 // Twilio's updates. The message as if it had gone out.
 const id = `new_game:${night.id}:${ids.dana}`;
 const twilio = async (fields, token = "testtoken") => {
@@ -102,6 +117,8 @@ sql(`UPDATE text_messages SET status = 'sent' WHERE id = '${id}'`);
 await twilio({ MessageSid: "SM1", MessageStatus: "failed", ErrorCode: "21610" });
 ok("STOP turns SMS off and leaves WhatsApp on", (await dana.api("GET", "/me/profile")).body.user.gameWhatsapp === true);
 ok("STOP turns their switch off", (await dana.api("GET", "/me/profile")).body.user.gameTexts === false);
+const mine = (await dana.api("GET", "/me/profile")).body.user.notify;
+ok("STOP stops the ones about her games too", mine.status_sms === false && mine.payments_sms === false, mine);
 // The admin sees who likes what, and the main switch turns everything off.
 await admin.page.goto(`${BASE}/app/members`);
 await admin.page.getByRole("button", { name: /^WhatsApp 1$/ }).click();

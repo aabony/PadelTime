@@ -7,6 +7,8 @@
 // The wording lives in Meta (WhatsApp Manager > Message templates): the app
 // only names the template and fills the values in.
 
+import { onlyWanted, reach, type NotifyPrefs, type NotifyTopic, type NotifyWay, type Ways } from "./notify";
+
 export const WA_TEMPLATES = {
   /** "Hi {{1}}, a reminder that you're signed up for {{2}} on {{3}}. …: {{4}} See you on court!" */
   game_reminder: { label: "Game reminder" },
@@ -137,27 +139,41 @@ export interface WaCandidate {
   firstName: string | null;
   phone: string | null;
   status: string;
+  /** A confirmed email address of theirs, or null. */
+  email?: string | null;
+  phoneVerified?: boolean;
+  /** What they let us send (shared/notify.ts). */
+  notify?: NotifyPrefs;
 }
 
+/** Someone to message: `to` names them in the log, `ways` is every way it goes out. */
+export type WaTarget = WaCandidate & { to: string; ways: Ways };
+
 /**
- * Who a game reminder goes to: everyone in (confirmed or checked in) with a
- * usable phone, skipping anyone already sent this kind for this night unless
- * `again`. Also says who was left out and why, for the organizer.
+ * Who a message about a night goes to: everyone in (confirmed or checked in) who
+ * can be reached and hasn't switched this topic off, skipping anyone already sent
+ * this kind for this night unless `again`. Also says who was left out and why, for the organizer.
+ * `can`: the ways this message can go out.
  */
 export function reminderTargets(
   players: WaCandidate[],
   alreadySent: Set<string>,
   again = false,
-): { send: (WaCandidate & { to: string })[]; noPhone: WaCandidate[]; alreadySent: WaCandidate[] } {
-  const send: (WaCandidate & { to: string })[] = [];
+  topic: NotifyTopic = "reminders",
+  can: readonly NotifyWay[] = ["whatsapp"],
+): { send: WaTarget[]; noPhone: WaCandidate[]; off: WaCandidate[]; alreadySent: WaCandidate[] } {
+  const send: WaTarget[] = [];
+  const off: WaCandidate[] = [];
   const noPhone: WaCandidate[] = [];
   const skipped: WaCandidate[] = [];
   const seen = new Set<string>();
   for (const p of players) {
     if (p.status !== "confirmed" && p.status !== "checked_in") continue;
-    const to = waRecipient(p.phone);
+    const any = reach({ ...p, to: waRecipient(p.phone) }, can);
+    const ways = onlyWanted(any, p.notify ?? {}, topic);
+    const to = ways.whatsapp ?? ways.sms ?? ways.email;
     if (!to) {
-      noPhone.push(p);
+      (Object.keys(any).length > 0 ? off : noPhone).push(p);
       continue;
     }
     if (!again && alreadySent.has(p.playerId)) {
@@ -166,9 +182,9 @@ export function reminderTargets(
     }
     if (seen.has(to)) continue; // one number on two roster rows: one message
     seen.add(to);
-    send.push({ ...p, to });
+    send.push({ ...p, to, ways });
   }
-  return { send, noPhone, alreadySent: skipped };
+  return { send, noPhone, off, alreadySent: skipped };
 }
 
 // ---------------------------------------------------------------------------
@@ -193,7 +209,7 @@ export function parseClock(v: string | null | undefined): number | null {
 }
 
 /** The calendar date of an instant in a time zone. */
-function localDate(at: number, timeZone: string): { y: number; m: number; d: number } {
+export function localDate(at: number, timeZone: string): { y: number; m: number; d: number } {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date(at));
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
   return { y: get("year"), m: get("month"), d: get("day") };

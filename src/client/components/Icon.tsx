@@ -27,6 +27,7 @@ const SHAPES: Record<IconName, ReactNode> = {
       <path d="M5 12l1.5 1.5L9 10.5" />
     </>
   ),
+  bell: <path d="M5 17.5h14c-1.5-1.6-2-3-2-6.5a5 5 0 0 0-10 0c0 3.5-.5 4.9-2 6.5zM10 20.5h4M12 6V3.5" />,
   cake: <path d="M4 20.5v-8h16v8zM4 16c2.7 2 5.3-2 8 0s5.3-2 8 0M12 12.5V8.5M12 5.5v-2" />,
   camera: (
     <>

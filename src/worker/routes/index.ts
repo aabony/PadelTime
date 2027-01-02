@@ -13,6 +13,7 @@ import { ownPhoto } from "../../shared/photo";
 import { parseAsked } from "../../shared/activate";
 import { photoRoutes } from "./photos";
 import { claimRoutes } from "./claims";
+import { parseNotify } from "../../shared/notify";
 import { gameTextRoutes } from "./gameTexts";
 import { groupRoutes } from "./groups";
 import { nightPhotoRoutes } from "./nightPhotos";
@@ -69,6 +70,7 @@ api.use("*", async (c, next) => {
         gameTexts: row.gameTexts,
         gameEmail: row.gameEmail,
         publicPhoto: row.publicPhoto,
+        notify: parseNotify(row.notify),
         asked: parseAsked(row.profileAsked),
       };
     }

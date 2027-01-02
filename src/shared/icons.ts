@@ -5,6 +5,7 @@ export type IconName =
   | "back"
   | "ball"
   | "beginner"
+  | "bell"
   | "cake"
   | "camera"
   | "check"
