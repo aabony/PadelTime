@@ -123,8 +123,7 @@ publicRoutes.get("/join/:code", async (c) => {
     charging: session.priceCents != null,
     myPriceCents: payment ? payment.amountCents : quoted,
     myPaymentStatus: payment?.status ?? null,
-    // Approved players see who else is in before they pay.
-    crowd: onTheNight && (!owes || needsApproval(session)) ? crowdOf(roster) : null,
+    crowd: onTheNight && !owes ? crowdOf(roster) : null,
     standby: mine?.status === "waitlist" ? standbyOf(roster, mine.id) : null,
   };
   return c.json(info);

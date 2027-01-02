@@ -1,4 +1,4 @@
-import { PlayersBoard, StandbyList, WhosPlaying } from "../components/WhosPlaying";
+import { HiddenBoard, PlayersBoard, StandbyList, WhosPlaying } from "../components/WhosPlaying";
 import { ClaimAdmin } from "../components/ClaimAdmin";
 import { ClaimList } from "../components/ClaimList";
 import { HowTeamsPlay, PartnerInvite, PartnerNight, TeamNightBadge } from "../components/PartnerNight";
@@ -122,25 +122,27 @@ function YoureIn({
       <div className="bg-royal px-6 pb-9 pt-11 text-center text-white">
         <img src="/icon.svg" alt="BH Padel" className="mx-auto size-20 rounded-[18px] ring-4 ring-white" />
         <h1 className="mt-5 break-words text-4xl font-black leading-tight tracking-tight">
-          {waiting ? "You're on the waitlist" : approved ? "You're approved" : "You're in"}
-          {name && `, ${name}`}
+          {waiting ? "You're on the waitlist" : approved ? "You're Approved" : "You're in"}
+          {name && !approved && `, ${name}`}
         </h1>
         {place > 0 && (
           <p className="mx-auto mt-4 inline-flex items-baseline gap-2 rounded-full bg-lime px-5 py-1.5 font-black text-navy">
             <span className="tabular text-3xl leading-tight">#{place}</span> in line
           </p>
         )}
-        <p className={place > 0 ? "mt-3 text-[17px]" : "mt-2 text-[17px]"}>
-          {waiting ? "If a spot opens up, it's yours automatically." : approved && owes ? "One thing left: pay the entry fee." : `${night.confirmedCount} of ${night.maxPlayers} spots are taken.`}
-        </p>
+        {!approved && (
+          <p className={place > 0 ? "mt-3 text-[17px]" : "mt-2 text-[17px]"}>
+            {waiting ? "If a spot opens up, it's yours automatically." : `${night.confirmedCount} of ${night.maxPlayers} spots are taken.`}
+          </p>
+        )}
       </div>
       <div className="mx-auto max-w-lg space-y-3.5 px-5 pt-5">
         {approved && owes && (
           <Card className="border-2 border-go-dark/40">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl font-black leading-tight tracking-tight text-navy">Pay to confirm your spot</h2>
-                <p className="mt-1 text-muted">Entry fee</p>
+                <h2 className="text-xl font-black leading-tight tracking-tight text-navy">{night.myGender === "woman" ? "Ladies' Entry Fee" : night.myGender === "man" ? "Men's Entry Fee" : "Entry Fee"}</h2>
+                <p className="mt-1 text-muted">Pay to confirm your spot</p>
               </div>
               <span className="tabular text-3xl font-black text-navy">{money(price)}</span>
             </div>
@@ -189,7 +191,7 @@ function YoureIn({
             <span className="tabular text-3xl font-black text-navy">{price === 0 ? "Free" : money(price)}</span>
           </Card>
         )}
-        {approved && night.crowd && <PlayersBoard crowd={night.crowd} max={night.maxPlayers} />}
+        {approved && (owes ? <HiddenBoard /> : night.crowd && <PlayersBoard crowd={night.crowd} max={night.maxPlayers} />)}
         <ErrorNote message={error} />
         {/* The night's own page is where they pay. */}
         {owes && !approved && (
@@ -197,10 +199,11 @@ function YoureIn({
             Pay {money(price)}
           </Button>
         )}
-        {night.startsAt != null && !waiting && (
+        {/* Once they've paid: until then the spot isn't sure. */}
+        {night.startsAt != null && !waiting && !owes && (
           <a
             href={`/api/join/${code}/calendar.ics`}
-            className={`${linkButton} ${owes ? "border-2 border-royal bg-white text-royal hover:bg-royal-soft" : "bg-royal text-white hover:bg-royal-dark"}`}
+            className={`${linkButton} bg-royal text-white hover:bg-royal-dark`}
           >
             Add to my calendar
           </a>
@@ -215,7 +218,7 @@ function YoureIn({
             }
           />
         )}
-        {/* The player list opens once they've paid, except for approved players, who see it above. */}
+        {/* The player list opens once they've paid, blurred above for approved players. */}
         {!owes && !approved && night.crowd && <WhosPlaying crowd={night.crowd} onOpen={onOpen} />}
         {leaving ? (
           <Card>

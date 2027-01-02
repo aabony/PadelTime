@@ -77,7 +77,7 @@ function PayCard({ p, method, setMethod }: { p: MyPayment; method: PayMethod | n
   const zelle = zelleLink(p.payout);
   // Set once the Zelle button is tapped, when the browser let the memo be copied.
   const [memoCopied, setMemoCopied] = useState(false);
-  const button = "mt-3 flex h-[52px] w-full items-center justify-center rounded-full text-base font-bold text-white";
+  const button = "mt-4 flex h-[52px] w-full items-center justify-center rounded-full text-base font-bold text-white";
   return (
     <Card>
       <div className="flex items-center justify-between">
@@ -103,6 +103,17 @@ function PayCard({ p, method, setMethod }: { p: MyPayment; method: PayMethod | n
                 {m === method && ways.length > 1 && <Icon name="check" className="text-royal" />}
               </button>
             ))}
+          </div>
+          <div className="mt-4 space-y-1.5">
+            {method === "venmo" && venmo && <Detail label="Venmo" value={`@${venmo}`} copy={venmo} />}
+            {method === "zelle" && (
+              <>
+                {zelleName && <Detail label="Name" value={zelleName} />}
+                {zelleEmail && <Detail label="Email" value={zelleEmail} copy={zelleEmail} />}
+                {zellePhone && <Detail label="Phone number" value={formatPhone(zellePhone)} copy={zellePhone} />}
+              </>
+            )}
+            <Detail label="Memo" value={p.note} copy={p.note} />
           </div>
           {method === "venmo" && venmo && (
             <>
@@ -135,17 +146,6 @@ function PayCard({ p, method, setMethod }: { p: MyPayment; method: PayMethod | n
               </p>
             </>
           )}
-          <div className="mt-4 space-y-1.5 border-t border-line pt-3">
-            {method === "venmo" && venmo && <Detail label="Venmo" value={`@${venmo}`} copy={venmo} />}
-            {method === "zelle" && (
-              <>
-                {zelleName && <Detail label="Name" value={zelleName} />}
-                {zelleEmail && <Detail label="Email" value={zelleEmail} copy={zelleEmail} />}
-                {zellePhone && <Detail label="Phone number" value={formatPhone(zellePhone)} copy={zellePhone} />}
-              </>
-            )}
-            <Detail label="Memo" value={p.note} copy={p.note} />
-          </div>
           {method === "zelle" && zelle && (
             <div className="mt-4 flex items-center gap-3 border-t border-line pt-4">
               <ZelleCode link={zelle} className="size-44 shrink-0" />
@@ -243,6 +243,11 @@ export function MyPaymentCard({ d, p, run, busyKey }: { d: SessionDetail; p: MyP
           </p>
         </div>
       </div>
+      {d.status === "open" && d.startsAt != null && (
+        <a href={`/api/join/${d.inviteCode}/calendar.ics`} className="mt-4 flex w-full items-center justify-center rounded-full bg-royal px-6 py-3.5 text-base font-bold text-white transition-colors hover:bg-royal-dark">
+          Add to my calendar
+        </a>
+      )}
       {!paid && (
         <>
           <p className="mt-3 text-sm text-muted">{p.organizerName} will confirm when the money arrives.</p>

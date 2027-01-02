@@ -171,10 +171,11 @@ ok("waitlisted by choice, with room to spare", (await info(dan)).myStatus === "w
 
 // Approved while the page is open: straight on to paying
 await org.page.getByRole("button", { name: "Approve Noa Levin" }).click();
-await noa.page.getByRole("heading", { name: /You're approved/ }).waitFor({ timeout: 15000 });
-ok("the approved page lists who's in", (await noa.page.getByTestId("players-board").innerText()).includes("Noa L."));
+await noa.page.getByRole("heading", { name: /^You're Approved$/ }).waitFor({ timeout: 15000 });
+ok("who's playing is blurred until she pays, with nothing real behind it", (await noa.page.getByTestId("hidden-board").isVisible()) && !(await noa.page.locator("body").innerText()).includes("Noa L.") && (await info(noa)).crowd === null);
+ok("her entry fee is named", await noa.page.getByText("Ladies' Entry Fee").isVisible());
 await noa.page.reload();
-await noa.page.getByRole("heading", { name: /You're approved/ }).waitFor();
+await noa.page.getByRole("heading", { name: /^You're Approved$/ }).waitFor();
 await shot(noa.page, "6-approved", true);
 await noa.page.getByRole("button", { name: "Pay $8" }).click();
 await noa.page.waitForURL(/\/app\/sessions\//);
@@ -182,9 +183,16 @@ await noa.page.getByText("Payment Details").waitFor();
 await shot(noa.page, "6b-pay-venmo", true);
 await noa.page.getByRole("button", { name: "Zelle" }).click();
 await noa.page.getByRole("link", { name: "Pay Zelle here" }).waitFor();
+ok("the pay button comes after the memo", await noa.page.getByRole("link", { name: "Pay Zelle here" }).evaluate((a) => !!([...document.querySelectorAll("button")].find((b) => b.ariaLabel === "Copy the memo").compareDocumentPosition(a) & 4)));
 await shot(noa.page, "6c-pay-zelle", true);
-ok("told on WhatsApp, with the message that's already approved", (await message(noa, "waitlist_spot_open"))?.values[3].endsWith(`/join/${code}`));
+const calendar = noa.page.getByRole("link", { name: "Add to my calendar" });
 ok("approved and owes her price", (await info(noa)).myPaymentStatus === "unpaid" && (await info(noa)).myPriceCents === 800);
+ok("no calendar before paying", (await calendar.count()) === 0);
+await noa.page.getByRole("button", { name: /Confirm Payment/ }).click();
+await calendar.waitFor();
+await shot(noa.page, "6d-paid");
+ok("the calendar file opens", (await noa.page.request.get(`${BASE}/api/join/${code}/calendar.ics`)).ok());
+ok("told on WhatsApp, with the message that's already approved", (await message(noa, "waitlist_spot_open"))?.values[3].endsWith(`/join/${code}`));
 
 // Declined
 await answer("decline", una);
@@ -222,8 +230,8 @@ ok("the next in line got the place", (await info(eli)).myStatus === "confirmed",
 
 // The link in the message
 await noa.page.goto(`${BASE}/join/${code}`);
-await noa.page.getByRole("heading", { name: /You're approved/ }).waitFor();
-ok("the message's link opens the approved page", true);
+await noa.page.getByRole("heading", { name: /^You're in/ }).waitFor();
+ok("once she's paid, the message's link says she's in", await calendar.isVisible());
 
 // Approval off: the link works as it always did. Making a night has it on.
 await org.api("PATCH", path, { approval: false });

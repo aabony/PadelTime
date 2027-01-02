@@ -67,6 +67,31 @@ export function PlayersBoard({ crowd, max }: { crowd: CrowdFace[]; max: number }
   );
 }
 
+const NOBODY = ["Andrea M.", "Jon B.", "Carolina", "Sam T.", "Michelle", "Leo R.", "Daniela P.", "Max"];
+
+/** Before they've paid: the same board out of focus. Made-up names, always as many, so there's nothing real behind the blur. */
+export function HiddenBoard() {
+  return (
+    <Card>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-xl font-black tracking-tight text-navy">Who's playing</h2>
+        <span aria-hidden="true" className="select-none font-bold text-royal blur-[6px]">
+          10 of 10
+        </span>
+      </div>
+      <p className="mt-1 text-muted">You see everyone once you've paid.</p>
+      <ul aria-hidden="true" className="mt-3 grid select-none grid-cols-2 gap-x-3 gap-y-2.5 blur-[6px]" data-testid="hidden-board">
+        {NOBODY.map((name, i) => (
+          <li key={name} className="flex min-w-0 items-center gap-2.5">
+            <span className={cls("size-8 shrink-0 rounded-full", COLORS[i % COLORS.length])} />
+            <span className="min-w-0 truncate font-bold text-navy">{name}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 /** The waitlist like an airline's standby list: numbered, with the player's own row circled. */
 export function StandbyList({ rows, note }: { rows: StandbyRow[]; note?: string }) {
   const [all, setAll] = useState(false);
