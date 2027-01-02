@@ -8,7 +8,7 @@ import { SignInSteps } from "./SignInSteps";
 import { Card } from "./ui";
 
 const waiting = [
-  { Picture: SignUpScene, title: "Sign up for BH Padel games", text: "Every open night is in one place. Pick one and save your spot." },
+  { Picture: SignUpScene, title: "Sign up for BH Padel games", text: "Every open night is in one place. Pick the one you want to play." },
   { Picture: PointsScene, title: "Your points", text: "See your points won, your games played and how many of them you won." },
   { Picture: PageScene, title: "Your player page", text: "Add your photo, look back at your nights and share your page with friends." },
   { Picture: LevelScene, title: "Your level", text: "Tell us how you play, and the organizer can put you in games that fit." },
