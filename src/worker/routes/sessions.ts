@@ -21,10 +21,12 @@ import { emailAboutNight } from "../lib/nightEmails";
 import { notifyOffWaitlist, timeZoneOf } from "../lib/whatsapp";
 import { startFinals, stopFinals } from "../lib/finals";
 import { emailPartners, leaveTeams, loadRoster, makeTeams } from "../lib/teams";
-import { normalizeTeamFinals, promotableTeams } from "../../shared/teamNight";
+import { isIn, normalizeTeamFinals, promotableTeams } from "../../shared/teamNight";
 import { sidesAfter } from "./partners";
 import { deleteNightPhotos } from "../lib/nightPhotos";
 import { deletePayments, movePayment, myPayment } from "../lib/payments";
+import { placesAfter } from "../../shared/joinRequests";
+import { declineRequest, loadRequests, settleRequest } from "../lib/joinRequests";
 import { normalizePrices } from "../../shared/payments";
 
 export const sessionRoutes = new Hono<ApiCtx>();
@@ -38,21 +40,23 @@ export async function canManage(db: DB, session: SessionRow, u: AuthedUser | nul
 }
 
 /** Fill freed confirmed spots from the waitlist, oldest joiners first, and tell them on WhatsApp and by email (in the background). */
-async function promoteWaitlist(c: Context<ApiCtx>, db: DB, session: SessionRow): Promise<void> {
+async function promoteWaitlist(c: Context<ApiCtx>, db: DB, session: SessionRow, freed: number): Promise<void> {
   const players = await db
     .select()
     .from(sessionPlayers)
     .where(eq(sessionPlayers.sessionId, session.id));
+  const inNow = players.filter((p) => p.status === "confirmed" || p.status === "checked_in").length;
+  const places = placesAfter(session.approval, session.maxPlayers, inNow, freed);
   // A waitlisted newbie only comes in while a newbie place is open (the cap).
   const promoted: string[] = [];
   if (session.fixedTeams) {
     // A pair goes in together, or keeps its place while a single spot goes to someone alone.
-    const { ids, splits } = promotableTeams(players, session.maxPlayers);
+    const { ids, splits } = promotableTeams(players, places);
     if (splits.length > 0) await leaveTeams(db, players, splits, { names: new Map((await loadPlayers(db, session.id)).map((p) => [p.id, p.name])) });
     if (ids.length > 0) await db.update(sessionPlayers).set({ status: "confirmed" }).where(inArray(sessionPlayers.id, ids));
     return tellOffWaitlist(c, session.id, ids);
   }
-  for (const p of promotable(players, session.maxPlayers, newbieSpotsLeft(session, players))) {
+  for (const p of promotable(players, places, newbieSpotsLeft(session, players))) {
     await db.update(sessionPlayers).set({ status: "confirmed" }).where(eq(sessionPlayers.id, p.id));
     promoted.push(p.id);
   }
@@ -84,6 +88,7 @@ sessionRoutes.get("/sessions/:id", async (c) => {
   if (!allowed) return c.json({ error: "You don't have access to this session" }, 403);
 
   const detail = await buildDetail(db, session, groupName, u.id, groupIsPersonal, u.isAdmin, await canManage(db, session, u));
+  if (detail.myRole === "organizer") detail.requests = await loadRequests(db, session);
   return c.json({ ...detail, myPayment: await myPayment(db, session, detail.players.find((p) => p.id === detail.myPlayerId), timeZoneOf(c.env)) });
 });
 
@@ -123,6 +128,8 @@ sessionRoutes.patch("/sessions/:id", async (c) => {
     if (!format) return c.json({ error: `Unknown format "${body.format}"` }, 400);
     patch.format = format.key;
   }
+  if (typeof body.approval === "boolean") patch.approval = body.approval;
+  if (typeof body.whatsappCheck === "boolean") patch.whatsappCheck = body.whatsappCheck;
   if (typeof body.mixedPairs === "boolean") patch.mixedPairs = body.mixedPairs;
   if (typeof body.groupByLevel === "boolean") patch.groupByLevel = body.groupByLevel;
   // The beginner court and competitive sit-outs apply from the next round dealt.
@@ -166,7 +173,7 @@ sessionRoutes.patch("/sessions/:id", async (c) => {
   patch.updatedAt = now();
   await db.update(gameSessions).set(patch).where(eq(gameSessions.id, session.id));
   if (patch.maxPlayers != null && patch.maxPlayers > session.maxPlayers) {
-    await promoteWaitlist(c, db, { ...session, maxPlayers: patch.maxPlayers });
+    await promoteWaitlist(c, db, { ...session, maxPlayers: patch.maxPlayers }, patch.maxPlayers - session.maxPlayers);
   }
   // The beginner court changed under its game in waiting (another court, coaching, switched off, teams):
   // that game is re-dealt under the new settings, or dropped. A game with a score on it stays.
@@ -372,6 +379,7 @@ sessionRoutes.post("/sessions/:id/players", async (c) => {
     if (!membership) {
       await db.insert(groupMembers).values({ id: newId(), groupId: session.groupId, userId: member.id, role: "member", createdAt: now() });
     }
+    await settleRequest(db, session.id, member.id);
     if (newbie) await keepBeginnerGame(db, session);
     return c.json({ ok: true });
   }
@@ -598,7 +606,29 @@ sessionRoutes.patch("/sessions/:id/players/:pid", async (c) => {
       } else {
         await db.delete(sessionPlayers).where(eq(sessionPlayers.id, player.id));
       }
-      if (["draft", "open", "checkin"].includes(session.status)) await promoteWaitlist(c, db, session);
+      if (["draft", "open", "checkin"].includes(session.status)) await promoteWaitlist(c, db, session, isIn(player) ? 1 : 0);
+      break;
+    }
+    // Before the night only: changing where someone stands, from the organizer's list.
+    case "waitlist":
+    case "cant_go":
+    case "decline": {
+      if (!["draft", "open"].includes(session.status)) return c.json({ error: "The game has started. Remove them instead" }, 400);
+      await leaveTheirTeams(c, session, [player.id]);
+      if (body.action === "waitlist") {
+        // To the back of the line, and nobody takes the place on their own: the organizer is choosing who's in.
+        await db.update(sessionPlayers).set({ status: "waitlist", joinedAt: now(), checkedInAt: null }).where(eq(sessionPlayers.id, player.id));
+        inBackground(c, emailAboutNight(c.env, db, session.id, "waitlisted", [player.id]));
+        break;
+      }
+      if (body.action === "decline") {
+        if (!player.userId) return c.json({ error: "They have no account. Remove them instead" }, 400);
+        await db.delete(sessionPlayers).where(eq(sessionPlayers.id, player.id));
+        await declineRequest(db, session.id, player, u.id);
+      } else {
+        await db.update(sessionPlayers).set({ status: "dropped", checkedInAt: null }).where(eq(sessionPlayers.id, player.id));
+      }
+      await promoteWaitlist(c, db, session, isIn(player) ? 1 : 0);
       break;
     }
     case "restore": {
@@ -607,6 +637,7 @@ sessionRoutes.patch("/sessions/:id/players/:pid", async (c) => {
         .update(sessionPlayers)
         .set({ status: live ? "checked_in" : "confirmed", checkedInAt: live ? now() : null })
         .where(eq(sessionPlayers.id, player.id));
+      if (player.userId) await settleRequest(db, session.id, player.userId);
       break;
     }
     case "promote":
@@ -800,7 +831,7 @@ sessionRoutes.post("/sessions/:id/leave", async (c) => {
     .set({ status: "dropped", checkedInAt: null })
     .where(eq(sessionPlayers.id, me.id));
   await leaveTheirTeams(c, session, [me.id]);
-  await promoteWaitlist(c, db, session);
+  await promoteWaitlist(c, db, session, isIn(me) ? 1 : 0);
   return c.json({ ok: true });
 });
 

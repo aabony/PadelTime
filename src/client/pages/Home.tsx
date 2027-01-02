@@ -24,6 +24,7 @@ import { FinalsPicker, TeamSummary } from "../components/TeamSetup";
 import { PriceFields, priceProblem } from "../components/PriceFields";
 import { STANDARD_PRICES, money } from "../../shared/payments";
 import type { NightPrices } from "../../shared/payments";
+import { ApprovalToggle } from "../components/ApprovalToggle";
 import { TeamsToggle } from "../components/TeamsToggle";
 import { Badge, Button, Card, ErrorNote, Field, Input, Modal, PageSpinner, ProgressBar, StepperField, cls } from "../components/ui";
 
@@ -52,6 +53,8 @@ function DateBlock({ ms, muted = false }: { ms: number | null; muted?: boolean }
   );
 }
 
+const requestsText = (n: number) => `${n} request${n === 1 ? "" : "s"} to join`;
+
 /** Where a night opens: one they aren't in yet opens its sign-up page, with the price and the join button. */
 const nightPath = (s: SessionSummary, invite: boolean) => (invite && s.status === "open" ? `/join/${s.inviteCode}` : `/app/sessions/${s.id}`);
 
@@ -68,7 +71,10 @@ function SessionCard({ s, invite = false }: { s: SessionSummary; invite?: boolea
             {joined && (
               <Badge tone={s.myStatus === "waitlist" ? "amber" : "emerald"}>{s.myStatus === "waitlist" ? "On the waitlist" : "You're in"}</Badge>
             )}
-            {invite && s.status === "open" && full ? (
+            {s.pendingRequests > 0 && <Badge tone="lime">{requestsText(s.pendingRequests)}</Badge>}
+            {invite && s.myRequest === "pending" ? (
+              <Badge tone="amber">Waiting for approval</Badge>
+            ) : invite && s.status === "open" && full ? (
               <Badge tone="amber">Full, join the waitlist</Badge>
             ) : (
               // Once they're in, "open for signup" is news for other people.
@@ -115,6 +121,8 @@ function NextNight({ s, invite, now }: { s: SessionSummary; invite: boolean; now
             )}
           </span>
         )}
+        {s.pendingRequests > 0 && <span className={cls(PILL, "bg-white text-royal")}>{requestsText(s.pendingRequests)}</span>}
+        {invite && s.myRequest === "pending" && <span className={cls(PILL, "bg-white text-royal")}>Waiting for approval</span>}
         {s.status === "draft" && <span className={cls(PILL, "bg-white/20")}>{SESSION_STATUS_LABEL.draft}</span>}
       </div>
       <h2 className="mt-4 break-words text-3xl font-black leading-[1.05] tracking-tight sm:text-4xl">{s.name}</h2>
@@ -130,7 +138,7 @@ function NextNight({ s, invite, now }: { s: SessionSummary; invite: boolean; now
           </span>
         </div>
         <span className={cls(LIME_BUTTON, "group-hover:bg-lime-dark")}>
-          {live ? "Open the live night" : invite && s.status === "open" ? (full ? "Join the waitlist" : "Join this night") : "Open the night"}
+          {live ? "Open the live night" : !invite || s.status !== "open" ? "Open the night" : s.myRequest === "pending" ? "See your request" : s.approval ? "Ask to join" : full ? "Join the waitlist" : "Join this night"}
         </span>
       </div>
     </Link>
@@ -233,7 +241,7 @@ export function Home() {
   const { isOrganizer, isAdmin } = data.user;
   const myGroups = new Set(data.groups.filter((g) => g.role === "organizer").map((g) => g.id));
   const now = Date.now();
-  const { upNext, canJoin, past } = homeNights(data.sessions, (s) => isAdmin || (isOrganizer && myGroups.has(s.groupId)), now);
+  const { upNext, canJoin, past } = homeNights(data.sessions.filter((s) => s.myRequest !== "declined" || s.status === "complete"), (s) => isAdmin || (isOrganizer && myGroups.has(s.groupId)), now);
   const top = headlineNight(upNext, canJoin, now);
   const moreComing = upNext.filter((s) => s !== top);
   const moreToJoin = canJoin.filter((s) => s !== top);
@@ -345,6 +353,7 @@ export function NewSessionModal({
     competitiveSitouts: last?.competitiveSitouts ?? false,
     competitiveAfterRound: DEFAULT_DROP_AFTER,
     prices: STANDARD_PRICES as NightPrices,
+    approval: true,
   });
   // What a night type other than teams starts from.
   const startPoints = initial?.pointsPerMatch ?? (planned || last?.fixedTeams ? null : last?.pointsPerMatch) ?? 24;
@@ -378,6 +387,7 @@ export function NewSessionModal({
         maxNewbies: form.beginnerCourt && !form.fixedTeams ? form.maxNewbies : null,
         competitiveSitouts: form.competitiveSitouts,
         competitiveAfterRound: form.competitiveAfterRound,
+        approval: form.approval,
         ...form.prices,
       });
       onClose();
@@ -409,6 +419,7 @@ export function NewSessionModal({
           <StepperField label="Courts" value={form.courts} min={1} max={12} onChange={(courts) => setForm({ ...form, courts, courtLabels: fitCourtLabels(parseCourtLabels(form.courtLabels), courts).join(", ") })} />
           <StepperField label="Court time (min)" presets={[60, 90, 120]} step={15} value={form.durationMin} min={15} max={600} onChange={(durationMin) => setForm({ ...form, durationMin })} />
         </div>
+        <ApprovalToggle checked={form.approval} onChange={(approval) => setForm({ ...form, approval })} />
         <NightTypePicker compact flags={form} courts={form.courts} onChange={(key) => setForm(pickNightType(form, key, startPoints))} />
         {form.fixedTeams && (
           <>

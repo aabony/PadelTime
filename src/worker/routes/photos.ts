@@ -59,7 +59,7 @@ photoRoutes.delete("/admin/members/:id/photo", async (c) => {
 /**
  * We promise players their photo is private to their game night: it opens for the
  * player, an admin, and people on the same night as them (signed up or waitlisted,
- * not dropped out). Everyone else is told it doesn't exist, unless the player chose
+ * not dropped out), and the organizer of a night they're asking to join. Everyone else is told it doesn't exist, unless the player chose
  * to have it on the public version of their profile (user.public_photo).
  */
 photoRoutes.get("/photos/:id", async (c) => {
@@ -67,9 +67,10 @@ photoRoutes.get("/photos/:id", async (c) => {
   const row = await c.env.DB.prepare(
     `SELECT data FROM user_photos p WHERE id = ?1 AND (?3 = 1 OR user_id = ?2 OR EXISTS (SELECT 1 FROM user WHERE id = p.user_id AND public_photo = 1) OR EXISTS (
        SELECT 1 FROM session_players theirs JOIN session_players mine ON mine.session_id = theirs.session_id
-       WHERE theirs.user_id = p.user_id AND mine.user_id = ?2 AND theirs.status <> 'dropped' AND mine.status <> 'dropped'))`,
+       WHERE theirs.user_id = p.user_id AND mine.user_id = ?2 AND theirs.status <> 'dropped' AND mine.status <> 'dropped')
+       OR (?4 = 1 AND EXISTS (SELECT 1 FROM join_requests r JOIN game_sessions g ON g.id = r.session_id WHERE r.user_id = p.user_id AND r.status = 'pending' AND g.created_by = ?2)))`,
   )
-    .bind(c.req.param("id"), u?.id ?? "", u?.isAdmin ? 1 : 0)
+    .bind(c.req.param("id"), u?.id ?? "", u?.isAdmin ? 1 : 0, u?.isOrganizer ? 1 : 0)
     .first<{ data: number[] }>();
   if (!row) return u ? c.json({ error: "Not found" }, 404) : c.json({ error: "Sign in required" }, 401);
   return c.body(new Uint8Array(row.data), 200, {

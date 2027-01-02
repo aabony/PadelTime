@@ -43,6 +43,9 @@ import { belowTheCut, dropOn } from "../../shared/drop";
 import { FineTune, NightTypePicker } from "../components/NightTypePicker";
 import { NIGHT_TYPES, nightTypeOf, pickNightType } from "../../shared/nightTypes";
 import { Duo } from "../components/TeamFaces";
+import { ApprovalToggle, WhatsappToggle } from "../components/ApprovalToggle";
+import { GuestFilters, GuestStatus, RequestRows, RequestsCard, defaultFilter, guestLists } from "../components/Guests";
+import type { GuestFilter } from "../components/Guests";
 import { TeamsCard } from "../components/TeamsCard";
 import { TeamCourt } from "../components/TeamCourt";
 import { FinalsPicker, TeamSummary } from "../components/TeamSetup";
@@ -503,6 +506,7 @@ function SettingsModal({
     competitiveSitouts: d.competitiveSitouts,
     competitiveAfterRound: d.competitiveAfterRound,
     prices: { priceCents: d.priceCents, priceWomenCents: d.priceWomenCents ?? d.priceCents },
+    approval: d.approval,
   });
   const pricesWrong = priceProblem(form.prices);
   // Every score on the board adds up to the points per game, so they can't change once one is in.
@@ -544,6 +548,13 @@ function SettingsModal({
           />
           <StepperField label="Court time (min)" presets={[60, 90, 120]} step={15} value={form.durationMin} min={0} max={600} onChange={(durationMin) => setForm({ ...form, durationMin })} />
         </div>
+        {d.status !== "complete" && (
+          <ApprovalToggle
+            checked={form.approval}
+            onChange={(approval) => setForm({ ...form, approval })}
+            note={d.approval ? undefined : "People ask to join. They get a spot, and see how to pay, once you approve them. Everyone already in stays in."}
+          />
+        )}
         <FineTune custom={nightTypeOf(form) == null} what="price, style, mixed pairs, levels, beginner court, teams">
           <PriceFields value={form.prices} onChange={(prices) => setForm({ ...form, prices })} />
           {d.status !== "complete" && <StylePicker value={form.format} onChange={(format) => setForm({ ...form, format })} teams={form.fixedTeams} />}
@@ -620,6 +631,7 @@ function SettingsModal({
                 maxNewbies: form.maxNewbies,
                 competitiveSitouts: form.competitiveSitouts,
                 competitiveAfterRound: form.competitiveAfterRound,
+                approval: form.approval,
                 ...form.prices,
               });
               onClose();
@@ -668,7 +680,7 @@ function SettingsModal({
 // ---------------------------------------------------------------------------
 // Shared cards
 
-function InviteCard({ d }: { d: SessionDetail }) {
+function InviteCard({ d, run, busyKey }: { d: SessionDetail; run: Run; busyKey: string | null }) {
   const joinUrl = `${window.location.origin}/join/${d.inviteCode}`;
   const { share, copied } = useShare(d);
   return (
@@ -687,6 +699,11 @@ function InviteCard({ d }: { d: SessionDetail }) {
           </>
         )}
       </Button>
+      {d.approval && d.myRole === "organizer" && (
+        <div className="mt-3">
+          <WhatsappToggle checked={d.whatsappCheck} busy={busyKey === "wa-check"} onChange={(whatsappCheck) => run("wa-check", () => Api.updateSession(d.id, { whatsappCheck }))} />
+        </div>
+      )}
     </Card>
   );
 }
@@ -840,8 +857,16 @@ function playerStatusBadge(p: PlayerRow) {
 function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
   const pools = d.beginnerCourt && !d.fixedTeams && d.courts >= 2;
   const [editing, setEditing] = useState<string | null>(null);
-  const visible = d.players.filter((p) => p.status !== "dropped");
-  const dropped = d.players.filter((p) => p.status === "dropped");
+  // With approval on, the organizer gets the guest list: filters for where everyone stands, and a status to change on each row.
+  const lists = isOrganizer && (d.approval || d.requests.some((r) => r.status === "pending")) ? guestLists(d) : null;
+  const [picked, setPicked] = useState<GuestFilter | null>(null);
+  const [find, setFind] = useState("");
+  const filter = picked ?? (lists ? defaultFilter(lists) : "approved");
+  const matches = (x: { name: string }) => x.name.toLowerCase().includes(find.trim().toLowerCase());
+  const everyone = d.players.filter((p) => p.status !== "dropped");
+  const visible = lists ? lists[filter].players.filter(matches) : everyone;
+  const asking = lists ? lists[filter].requests.filter(matches) : [];
+  const dropped = lists ? [] : d.players.filter((p) => p.status === "dropped");
   const inCount = d.counts.confirmed + d.counts.checkedIn;
   const { courts } = roundCapacity(d, signedUp(d));
   return (
@@ -865,9 +890,15 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
       )}
       <NewbieSpotsNote d={d} />
       <div className="mb-3" />
-      {isOrganizer && d.groupByLevel && visible.length > 0 && <LevelHint players={visible} />}
+      {isOrganizer && d.groupByLevel && everyone.length > 0 && <LevelHint players={everyone} />}
 
-      {visible.length === 0 && <p className="py-4 text-center text-sm text-muted">Nobody yet — share the invite link or add names below.</p>}
+      {lists && <GuestFilters lists={lists} filter={filter} onFilter={setPicked} find={find} onFind={setFind} />}
+      {lists && filter !== "approved" && <RequestRows d={d} rows={asking} run={run} busyKey={busyKey} spotsLeft={d.maxPlayers - inCount} />}
+      {visible.length + asking.length === 0 && (
+        <p className="py-4 text-center text-sm text-muted">
+          {find.trim() ? "Nobody by that name here" : filter !== "approved" ? "Nobody here" : "Nobody yet — share the invite link or add names below."}
+        </p>
+      )}
       <ul className="divide-y divide-line">
         {visible.map((p) => (
           <li key={p.id} className="flex items-center gap-3 py-2.5">
@@ -887,8 +918,14 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
             </span>
             <div className="flex shrink-0 items-center gap-1.5">
               {/* Everyone listed is "in": only the waitlist gets a badge. */}
-              {p.status === "waitlist" && playerStatusBadge(p)}
-              {isOrganizer && p.status === "waitlist" && (
+              {lists && filter !== "cantgo" && ["draft", "open"].includes(d.status) && <GuestStatus d={d} p={p} run={run} busy={busyKey === `p-${p.id}`} />}
+              {lists && filter === "cantgo" && (
+                <Button size="sm" variant="subtle" busy={busyKey === `p-${p.id}`} onClick={() => run(`p-${p.id}`, () => Api.playerAction(d.id, p.id, "restore"))}>
+                  Bring back
+                </Button>
+              )}
+              {!lists && p.status === "waitlist" && playerStatusBadge(p)}
+              {isOrganizer && p.status === "waitlist" && !(lists && ["draft", "open"].includes(d.status)) && (
                 <Button
                   size="sm"
                   variant="subtle"
@@ -898,7 +935,7 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
                   Bring in
                 </Button>
               )}
-              {isOrganizer && (
+              {isOrganizer && !(lists && ["draft", "open"].includes(d.status)) && (
                 <button
                   type="button"
                   className="flex size-8 items-center justify-center rounded-full text-faint hover:bg-rose-soft hover:text-rose-dark disabled:pointer-events-none"
@@ -928,7 +965,7 @@ function PlayersCard({ d, isOrganizer, run, busyKey }: ViewProps) {
       )}
       {editing && <EditPlayer d={d} id={editing} run={run} busyKey={busyKey} onClose={() => setEditing(null)} />}
       {isOrganizer && <AddPlayerForm d={d} run={run} busyKey={busyKey} pools={pools} placeholder="Add player by name" />}
-      {isOrganizer && pools && visible.length > 0 && <NewbieHint d={d} players={visible} />}
+      {isOrganizer && pools && everyone.length > 0 && <NewbieHint d={d} players={everyone} />}
     </Card>
   );
 }
@@ -1070,11 +1107,15 @@ function DraftView({ d, isOrganizer, run, busyKey }: ViewProps) {
 }
 
 function OpenView({ d, isOrganizer, run, busyKey }: ViewProps) {
+  // Decided once: answering the last request shouldn't make the list jump down the page.
+  const [waiting] = useState(() => d.requests.some((r) => r.status === "pending"));
   return (
     <div className="space-y-4">
       <PartnerStrip d={d} />
       <MyStatusCard d={d} run={run} busyKey={busyKey} />
-      <InviteCard d={d} />
+      {/* People waiting for an answer come before everything else. */}
+      {waiting && <PlayersCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />}
+      <InviteCard d={d} run={run} busyKey={busyKey} />
       {isOrganizer && <AnnounceCard d={d} />}
       {isOrganizer && (
         <Card className="border-royal/30">
@@ -1094,7 +1135,7 @@ function OpenView({ d, isOrganizer, run, busyKey }: ViewProps) {
       )}
       {isOrganizer && d.fixedTeams && d.counts.confirmed + d.counts.checkedIn > 0 && <TeamsCard d={d} run={run} busyKey={busyKey} />}
       {isOrganizer && d.priceCents != null && d.rounds.length === 0 && <PaymentsCard d={d} />}
-      <PlayersCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />
+      {!waiting && <PlayersCard d={d} isOrganizer={isOrganizer} run={run} busyKey={busyKey} />}
       {isOrganizer && <RemindersCard night={d} players={d.players.length} />}
     </div>
   );
@@ -1150,7 +1191,7 @@ function CheckinView({ d, isOrganizer, run, busyKey }: ViewProps) {
           <StandingsTable players={d.players} standings={d.teamStandings ?? d.standings} highlightId={d.myPlayerId} compact perGameFirst={d.teamFinals > 0} />
         </Card>
       )}
-      <InviteCard d={d} />
+      <InviteCard d={d} run={run} busyKey={busyKey} />
       {isOrganizer && !paused && <RemindersCard night={d} players={d.players.length} />}
     </div>
   );
@@ -1220,6 +1261,7 @@ function ActiveView({ d, isOrganizer, run, busyKey }: ViewProps) {
 
   return (
     <div className="space-y-4">
+      {isOrganizer && <RequestsCard d={d} run={run} busyKey={busyKey} />}
       {!latest && (
         <Card className="border-royal/30">
           <SectionHeader title="No rounds on the board" />

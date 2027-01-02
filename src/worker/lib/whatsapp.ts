@@ -82,7 +82,8 @@ async function sendOnce(
   language: string,
   fetcher: typeof fetch,
 ): Promise<SendResult & { code?: number }> {
-  const url = `https://graph.facebook.com/${GRAPH_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`;
+  const api = (env.DEV_MODE === "1" && env.WHATSAPP_TEST_API) || "https://graph.facebook.com";
+  const url = `${api}/${GRAPH_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`;
   const body = JSON.stringify(templateMessage(to, kind, values, language));
   let problem = "";
   let code: number | undefined;

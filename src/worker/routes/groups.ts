@@ -16,6 +16,8 @@ import { normalizeNewbieCap } from "../../shared/newbieCap";
 import { normalizePrices } from "../../shared/payments";
 import { gameSessions, groupMembers, groups, matches, playerResults, rounds, sessionPlayers, user } from "../db/schema";
 import type { DB } from "../lib/detail";
+import { myRequestOn, pendingCounts, requestsOf } from "../lib/joinRequests";
+import type { MyRequest } from "../../shared/joinRequests";
 import { pagePathFor } from "../lib/playerPage";
 import { isGroupOrganizer, loadPlayersFor, loadTracksFor } from "../lib/detail";
 import { PHONE_TAKEN, phoneTakenByAnother } from "../lib/phoneOwner";
@@ -117,6 +119,7 @@ function toSummary(
   confirmedCount: number,
   winnerName: string | null = null,
   myStatus: PlayerStatus | null = null,
+  requests: { mine: MyRequest | null; pending: number } = { mine: null, pending: 0 },
 ): SessionSummary {
   return {
     id: s.id,
@@ -142,6 +145,9 @@ function toSummary(
     confirmedCount,
     winnerName,
     myStatus,
+    approval: s.approval,
+    myRequest: requests.mine,
+    pendingRequests: requests.pending,
   };
 }
 
@@ -209,6 +215,7 @@ async function createSession(
         competitiveSitouts: body.competitiveSitouts === true,
         competitiveAfterRound: normalizeDropAfter(body.competitiveAfterRound),
         ...normalizePrices(body),
+        approval: body.approval === true,
         status: "draft",
         inviteCode: inviteCode(),
         createdBy: u.id,
@@ -380,6 +387,9 @@ groupRoutes.get("/me", async (c) => {
     db,
     rows.filter((r) => r.s.status === "complete").map((r) => r.s),
   );
+  const runs = (s: typeof gameSessions.$inferSelect) => u.isAdmin || (u.isOrganizer && s.createdBy === u.id);
+  const coming = rows.map((r) => r.s).filter((s) => !["complete", "cancelled"].includes(s.status));
+  const [pending, asked] = await Promise.all([pendingCounts(db, coming.filter(runs).map((s) => s.id)), requestsOf(db, u.id)]);
   const sessions = rows.map((r) =>
     toSummary(
       r.s,
@@ -387,6 +397,7 @@ groupRoutes.get("/me", async (c) => {
       counts.get(r.s.id) ?? 0,
       winners.get(r.s.id) ?? null,
       myStatus.get(r.s.id) ?? null,
+      { mine: myRequestOn(r.s, asked.get(r.s.id)), pending: pending.get(r.s.id) ?? 0 },
     ),
   );
 
